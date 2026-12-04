@@ -43,6 +43,7 @@ import com.akash.agni.ui.components.SectionLabel
 import com.akash.agni.ui.theme.AgniTheme
 import com.akash.agni.ui.theme.NumberStyle
 import com.akash.agni.ui.today.TodayContent
+import com.akash.agni.ui.rewards.RewardsContent
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Rule
 import org.junit.Test
@@ -88,7 +89,8 @@ class ScreenshotTest {
     @Composable
     private fun Screen(mode: ThemeMode, content: @Composable () -> Unit) {
         AgniTheme(mode) {
-            Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) { content() }
+            // Same as the app: content sits on a background-colored surface that sets the text color.
+            androidx.compose.material3.Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { content() }
         }
     }
 
@@ -106,6 +108,12 @@ class ScreenshotTest {
     fun todayLight() = shoot("today_light", ThemeMode.LIGHT) {
         TodayContent(snapshot(), HealthConnectManager.Today(steps = 6420L, activeKcal = 310.0), connected = true, tips = tips)
     }
+
+    @Test
+    fun rewardsDark() = shoot("rewards_dark", ThemeMode.DARK) { RewardsContent(snapshot()) }
+
+    @Test
+    fun rewardsLight() = shoot("rewards_light", ThemeMode.LIGHT) { RewardsContent(snapshot()) }
 
     @Test
     fun componentsDark() = shoot("components_dark", ThemeMode.DARK) { Gallery() }

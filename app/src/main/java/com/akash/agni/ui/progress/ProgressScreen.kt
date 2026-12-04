@@ -113,7 +113,7 @@ fun ProgressScreen() {
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Progress", Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall)
+            Text("Progress", Modifier.weight(1f), style = MaterialTheme.typography.headlineLarge)
             SingleChoiceSegmentedButtonRow {
                 Range.entries.forEachIndexed { i, r ->
                     SegmentedButton(
@@ -194,13 +194,15 @@ private fun MeasureTile(label: String, values: List<Double>, st: Settings, modif
 private fun WeightChart(points: List<Measurement>, st: Settings) {
     val line = MaterialTheme.colorScheme.primary
     val grid = MaterialTheme.colorScheme.outlineVariant
+    val bg = MaterialTheme.colorScheme.surface
+    val stops = com.akash.agni.ui.theme.Agni.colors.emberColors
     val ws = points.map { it.weightKg!! }
     val minW = ws.min() - 0.5
     val maxW = ws.max() + 0.5
     val minD = points.first().day
     val spanD = (points.last().day - minD).coerceAtLeast(1)
     Canvas(
-        Modifier.fillMaxWidth().height(120.dp).semantics {
+        Modifier.fillMaxWidth().height(150.dp).semantics {
             contentDescription = "Weight trend from ${st.weight(ws.first())} to ${st.weight(ws.last())}"
         }
     ) {
@@ -208,11 +210,25 @@ private fun WeightChart(points: List<Measurement>, st: Settings) {
             x = (m.day - minD).toFloat() / spanD * size.width,
             y = ((maxW - m.weightKg!!) / (maxW - minW)).toFloat() * (size.height - 8f) + 4f,
         )
-        drawLine(grid, Offset(0f, size.height - 1f), Offset(size.width, size.height - 1f), strokeWidth = 2f)
+        // Dashed guide lines, a soft gradient area under the trend, then the line and the latest point.
+        val dash = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(6f, 10f))
+        for (k in 0..2) {
+            val y = size.height * (0.15f + 0.35f * k)
+            drawLine(grid, Offset(0f, y), Offset(size.width, y), strokeWidth = 2f, pathEffect = dash)
+        }
         val path = Path()
         points.forEachIndexed { i, m -> val p = pos(m); if (i == 0) path.moveTo(p.x, p.y) else path.lineTo(p.x, p.y) }
-        drawPath(path, line, style = Stroke(width = 6f, cap = StrokeCap.Round, join = StrokeJoin.Round))
-        drawCircle(line, radius = 10f, center = pos(points.last()))
+        val area = Path().apply {
+            addPath(path)
+            lineTo(pos(points.last()).x, size.height)
+            lineTo(pos(points.first()).x, size.height)
+            close()
+        }
+        drawPath(area, androidx.compose.ui.graphics.Brush.verticalGradient(listOf(line.copy(alpha = 0.28f), line.copy(alpha = 0f))))
+        drawPath(path, androidx.compose.ui.graphics.Brush.horizontalGradient(stops), style = Stroke(width = 7f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+        drawCircle(line.copy(alpha = 0.25f), radius = 20f, center = pos(points.last()))
+        drawCircle(bg, radius = 11f, center = pos(points.last()))
+        drawCircle(line, radius = 7f, center = pos(points.last()))
     }
 }
 

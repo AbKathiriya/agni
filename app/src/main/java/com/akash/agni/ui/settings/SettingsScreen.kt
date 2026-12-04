@@ -81,7 +81,7 @@ fun SettingsScreen(onBack: () -> Unit) {
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back") }
-            Text("Settings", style = MaterialTheme.typography.headlineSmall)
+            Text("Settings", style = MaterialTheme.typography.headlineLarge)
         }
 
         AgniCard {

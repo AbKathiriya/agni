@@ -43,6 +43,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
@@ -125,7 +126,7 @@ fun WorkoutScreen(nav: NavHostController) {
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item {
-            Text("Next 7 days", style = MaterialTheme.typography.headlineSmall)
+            Text("Next 7 days", style = MaterialTheme.typography.headlineLarge)
             Muted("Playing a sport or short on time? Tap Change on any day to swap it, move it, or replace it.")
         }
         items((0L..6L).map { today.plusDays(it) }, key = { it.toEpochDay() }) { date ->
@@ -280,18 +281,32 @@ private fun DayCard(
     onStart: () -> Unit,
     onChange: () -> Unit,
 ) {
-    AgniCard(
-        onClick = onToggle,
-        color = if (isToday) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
-    ) {
+    val ac = com.akash.agni.ui.theme.Agni.colors
+    AgniCard(onClick = onToggle, padding = 14.dp) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Muted(
-                    date.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.getDefault()) +
-                        (if (isToday) " · Today" else "") + if (changed) " · Changed" else ""
+            // Date badge: ember for today, quiet for other days.
+            Column(
+                Modifier.size(52.dp).clip(RoundedCornerShape(16.dp))
+                    .background(if (isToday) ac.ember else androidx.compose.ui.graphics.SolidColor(MaterialTheme.colorScheme.surfaceVariant)),
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
+            ) {
+                val fg = if (isToday) ac.onEmber else MaterialTheme.colorScheme.onSurface
+                Text(
+                    date.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.getDefault()).uppercase(),
+                    style = MaterialTheme.typography.labelSmall, color = fg.copy(alpha = 0.8f),
                 )
+                Text("${date.dayOfMonth}", style = com.akash.agni.ui.theme.NumberStyle.copy(fontSize = 20.sp, lineHeight = 22.sp), color = fg)
+            }
+            Column(Modifier.weight(1f).padding(start = 14.dp)) {
                 Text(workout?.title ?: "Rest", style = MaterialTheme.typography.titleMedium)
-                if (workout != null) Muted(workout.summary, style = MaterialTheme.typography.bodySmall)
+                Muted(
+                    listOfNotNull(
+                        if (isToday) "Today" else null,
+                        workout?.let { "${it.minutes} min" },
+                        if (changed) "Changed" else null,
+                    ).joinToString(" · ").ifEmpty { "Recovery" },
+                    style = MaterialTheme.typography.bodySmall,
+                )
             }
             TextButton(onClick = onChange) { Text("Change") }
             if (workout != null && workout.id != Plan.activity.id) {

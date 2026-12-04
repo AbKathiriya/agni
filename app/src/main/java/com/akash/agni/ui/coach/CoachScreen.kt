@@ -111,7 +111,7 @@ fun CoachScreen(onBack: () -> Unit) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back") }
-                Text("Coach", style = MaterialTheme.typography.headlineSmall)
+                Text("Coach", style = MaterialTheme.typography.headlineLarge)
             }
             Muted(
                 "Based on your last 7 days of food, workouts, steps, weight and sleep. Updates as you log. " +

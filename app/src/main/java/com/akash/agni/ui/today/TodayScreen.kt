@@ -4,6 +4,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -18,7 +20,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.DirectionsWalk
 import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.EggAlt
+import androidx.compose.material.icons.rounded.Egg
 import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.MonitorWeight
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -168,7 +170,7 @@ private fun Header(s: Snapshot, onLevel: () -> Unit, onSettings: () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             SectionLabel(s.today.format(DateTimeFormatter.ofPattern("EEEE, d MMM")))
-            Text("$greeting,\nAkash", style = MaterialTheme.typography.headlineLarge)
+            Text("$greeting,\nAkash", style = MaterialTheme.typography.headlineLarge, color = MaterialTheme.colorScheme.onBackground)
         }
         Surface(onClick = onLevel, shape = CircleShape, color = MaterialTheme.colorScheme.tertiaryContainer) {
             Row(Modifier.padding(start = 10.dp, end = 14.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -250,15 +252,15 @@ private fun HeroStat(label: String, value: String, accent: Color, modifier: Modi
 private fun StatsGrid(s: Snapshot, health: HealthConnectManager.Today?) {
     val c = Agni.colors
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            StatTile("Streak", Modifier.weight(1f), Icons.Rounded.LocalFireDepartment, c.gold) {
+        Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            StatTile("Streak", Modifier.weight(1f).fillMaxHeight(), Icons.Rounded.LocalFireDepartment, c.gold) {
                 Row(verticalAlignment = Alignment.Bottom) {
                     AnimatedCount(s.streak, NumberStyle.copy(fontSize = 30.sp))
                     Muted(if (s.streak == 1) " day" else " days", Modifier.padding(bottom = 4.dp))
                 }
                 Muted("${s.freezes} " + (if (s.freezes == 1) "freeze" else "freezes") + " saved", style = MaterialTheme.typography.bodySmall)
             }
-            StatTile("Protein", Modifier.weight(1f), Icons.Rounded.EggAlt, c.protein) {
+            StatTile("Protein", Modifier.weight(1f).fillMaxHeight(), Icons.Rounded.Egg, c.protein) {
                 Row(verticalAlignment = Alignment.Bottom) {
                     AnimatedCount(s.protein.roundToInt(), NumberStyle.copy(fontSize = 30.sp))
                     Muted(" / ${s.settings.proteinTarget} g", Modifier.padding(bottom = 4.dp))
@@ -266,14 +268,14 @@ private fun StatsGrid(s: Snapshot, health: HealthConnectManager.Today?) {
                 ProgressBar((s.protein / s.settings.proteinTarget).toFloat(), color = c.protein, height = 6.dp)
             }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            StatTile("Steps", Modifier.weight(1f), Icons.AutoMirrored.Rounded.DirectionsWalk, c.steps) {
+        Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            StatTile("Steps", Modifier.weight(1f).fillMaxHeight(), Icons.AutoMirrored.Rounded.DirectionsWalk, c.steps) {
                 val steps = health?.steps
                 if (steps == null) Text("—", style = NumberStyle.copy(fontSize = 30.sp))
                 else AnimatedCount(steps.toInt(), NumberStyle.copy(fontSize = 30.sp))
                 ProgressBar(((steps ?: 0L).toFloat() / s.settings.stepGoal), color = c.steps, height = 6.dp)
             }
-            StatTile("Weight", Modifier.weight(1f), Icons.Rounded.MonitorWeight, MaterialTheme.colorScheme.primary) {
+            StatTile("Weight", Modifier.weight(1f).fillMaxHeight(), Icons.Rounded.MonitorWeight, MaterialTheme.colorScheme.primary) {
                 Text(s.settings.weight(s.currentWeight), style = NumberStyle.copy(fontSize = 26.sp))
                 val delta = s.currentWeight - s.settings.startWeightKg
                 Muted(

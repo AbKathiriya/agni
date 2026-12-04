@@ -50,6 +50,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.akash.agni.ui.theme.Agni
+import com.akash.agni.ui.components.Ring
+import com.akash.agni.ui.components.IconBadge
+import com.akash.agni.ui.components.AnimatedCount
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.Color
+import androidx.compose.material.icons.rounded.LunchDining
+import androidx.compose.material.icons.rounded.FreeBreakfast
+import androidx.compose.material.icons.rounded.DinnerDining
+import androidx.compose.material.icons.rounded.Cookie
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
@@ -110,7 +120,7 @@ fun FoodScreen() {
     ) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Food", Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall)
+                Text("Food", Modifier.weight(1f), style = MaterialTheme.typography.headlineLarge)
                 IconButton(onClick = { vm.shiftDay(-1) }) { Icon(Icons.Rounded.ChevronLeft, "Previous day") }
                 Text(
                     if (day == LocalDate.now()) "Today" else day.format(DateTimeFormatter.ofPattern("EEE d MMM")),
@@ -121,7 +131,7 @@ fun FoodScreen() {
                 }
             }
         }
-        item { Totals(logs, target) }
+        item { Totals(logs, target, snap?.settings?.proteinTarget ?: 100) }
         item {
             OutlinedTextField(
                 value = query,
@@ -288,42 +298,60 @@ private fun MyFoodsSheet(foods: List<Food>, onEdit: (Food) -> Unit, onDismiss: (
 }
 
 @Composable
-private fun Totals(logs: List<FoodLog>, target: Int) {
+private fun Totals(logs: List<FoodLog>, target: Int, proteinTarget: Int) {
     val eaten = logs.sumOf { it.kcal }
-    AgniCard {
+    val ac = Agni.colors
+    AgniCard(padding = 20.dp) {
         Row(verticalAlignment = Alignment.Bottom) {
-            Text(eaten.kcal(), style = NumberStyle.copy(fontSize = 26.sp))
-            Muted(" / ${target.commas()} kcal", Modifier.weight(1f))
+            AnimatedCount(eaten.roundToInt(), NumberStyle.copy(fontSize = 34.sp))
+            Muted(" / ${target.commas()} kcal", Modifier.weight(1f).padding(bottom = 5.dp))
             val left = target - eaten.roundToInt()
             Text(
                 if (left >= 0) "${left.commas()} left" else "${(-left).commas()} over",
                 color = if (left >= 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
                 style = MaterialTheme.typography.titleSmall,
+                modifier = Modifier.padding(bottom = 6.dp),
             )
         }
-        ProgressBar((eaten / target).toFloat())
-        Row {
-            Macro("Protein", logs.sumOf { it.protein }, Modifier.weight(1f))
-            Macro("Carbs", logs.sumOf { it.carbs }, Modifier.weight(1f))
-            Macro("Fat", logs.sumOf { it.fat }, Modifier.weight(1f))
+        ProgressBar((eaten / target).toFloat(), height = 10.dp)
+        // Rough guide split of the calorie target: 45% carbs, 30% fat; protein uses your own goal.
+        Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+            MacroRing("Protein", logs.sumOf { it.protein }, proteinTarget.toDouble(), ac.protein)
+            MacroRing("Carbs", logs.sumOf { it.carbs }, target * 0.45 / 4, ac.gold)
+            MacroRing("Fat", logs.sumOf { it.fat }, target * 0.30 / 9, ac.steps)
         }
     }
 }
 
 @Composable
-private fun Macro(label: String, grams: Double, modifier: Modifier) {
-    Row(modifier) {
-        Muted("$label ", style = MaterialTheme.typography.bodySmall)
-        Text("${grams.roundToInt()} g", style = MaterialTheme.typography.labelLarge)
+private fun MacroRing(label: String, grams: Double, goal: Double, color: Color) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Ring((grams / goal).toFloat(), 68.dp, 7.dp, color = color) {
+            Text("${grams.roundToInt()}g", style = NumberStyle.copy(fontSize = 16.sp))
+        }
+        Muted(label, style = MaterialTheme.typography.labelMedium)
     }
+}
+
+private fun Meal.icon(): ImageVector = when (this) {
+    Meal.BREAKFAST -> Icons.Rounded.FreeBreakfast
+    Meal.LUNCH -> Icons.Rounded.LunchDining
+    Meal.SNACKS -> Icons.Rounded.Cookie
+    Meal.DINNER -> Icons.Rounded.DinnerDining
 }
 
 @Composable
 private fun MealSection(meal: Meal, items: List<FoodLog>, onAdd: () -> Unit, onItem: (FoodLog) -> Unit, onSave: () -> Unit) {
-    AgniCard(padding = 14.dp) {
+    AgniCard(padding = 16.dp) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(meal.label, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-            if (items.isNotEmpty()) Text(items.sumOf { it.kcal }.kcal(), style = MaterialTheme.typography.titleSmall)
+            IconBadge(meal.icon(), MaterialTheme.colorScheme.primary, size = 36.dp)
+            Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                Text(meal.label, style = MaterialTheme.typography.titleMedium)
+                Muted(
+                    if (items.isEmpty()) "Nothing logged yet" else "${items.sumOf { it.kcal }.kcal()} kcal",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
             FilledTonalIconButton(onClick = onAdd, modifier = Modifier.padding(start = 8.dp)) {
                 Icon(Icons.Rounded.Add, contentDescription = "Add to ${meal.label}")
             }

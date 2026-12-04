@@ -45,6 +45,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -180,17 +181,23 @@ fun Ring(
             val topLeft = Offset(s / 2, s / 2)
             drawArc(track, 0f, 360f, false, topLeft, arcSize, style = Stroke(s))
             if (animated <= 0.001f) return@Canvas
-            val brush = if (color == Color.Unspecified) {
+            val gradient = color == Color.Unspecified
+            val brush: Brush = if (gradient) {
                 val end = animated.coerceAtLeast(0.02f)
                 Brush.sweepGradient(
                     0f to stops[0], end * 0.55f to stops[1], end to stops[2], 1f to stops[2],
                     center = center,
                 )
-            } else Brush.sweepGradient(listOf(color.copy(alpha = 0.7f), color), center = center)
+            } else SolidColor(color)
             // Soft halo under the arc, then the arc itself.
-            val haloColor = if (color == Color.Unspecified) stops[1] else color
-            drawArc(haloColor.copy(alpha = 0.16f), 0f, 360f * animated, false, topLeft, arcSize, style = Stroke(s * 1.9f, cap = StrokeCap.Round))
+            val haloColor = if (gradient) stops[1] else color
+            drawArc(haloColor.copy(alpha = 0.10f), 0f, 360f * animated, false, topLeft, arcSize, style = Stroke(s * 1.9f, cap = StrokeCap.Round))
             drawArc(brush, 0f, 360f * animated, false, topLeft, arcSize, style = Stroke(s, cap = StrokeCap.Round))
+            // The sweep gradient wraps at 0°, which would tint the rounded start cap with the end color.
+            if (gradient) {
+                val r = arcSize.width / 2
+                drawCircle(stops[0], radius = s / 2, center = Offset(center.x + r, center.y))
+            }
         }
         content()
     }

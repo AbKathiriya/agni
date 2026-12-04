@@ -37,6 +37,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.material.icons.rounded.LocalFireDepartment
+import com.akash.agni.domain.Snapshot
+import com.akash.agni.ui.components.SectionLabel
+import com.akash.agni.ui.components.IconBadge
+import com.akash.agni.ui.theme.Agni
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -89,71 +95,11 @@ fun RewardsScreen() {
     var editing by remember { mutableStateOf<Reward?>(null) }
     val s = snap ?: return
 
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        Text("Rewards", style = MaterialTheme.typography.headlineSmall)
-
-        AgniCard {
-            Row(verticalAlignment = Alignment.Bottom) {
-                Text("Level ${s.level.level}", style = NumberStyle.copy(fontSize = 24.sp))
-                Muted("  ·  ${s.level.name}")
-            }
-            ProgressBar(s.level.progress, height = 8.dp)
-            Row {
-                Muted("${s.level.totalXp.commas()} XP", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
-                Muted("${s.level.toNext.commas()} XP to level ${s.level.level + 1}", style = MaterialTheme.typography.bodySmall)
-            }
-        }
-
-        AgniCard(color = MaterialTheme.colorScheme.tertiaryContainer) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Rounded.Restaurant, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
-                Text("  Calorie bank", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
-            }
-            Text(s.settings.treatName, style = MaterialTheme.typography.titleLarge)
-            ProgressBar(s.treatProgress, height = 8.dp)
-            val banked = s.bank.coerceAtLeast(0)
-            Text(
-                when {
-                    s.bank < 0 -> "You're ${abs(s.bank).commas()} kcal over for the week. A lighter day or two gets you back."
-                    banked >= s.settings.treatKcal -> "${banked.commas()} kcal banked. ${s.settings.treatName} fits this week. Enjoy it."
-                    else -> "${banked.commas()} of ${s.settings.treatKcal.commas()} kcal banked. Eat a little under target on weekdays and it fits."
-                },
-                style = MaterialTheme.typography.bodyMedium,
-            )
-            Muted("Resets every Monday. Change the treat in Settings.", style = MaterialTheme.typography.bodySmall)
-        }
-
-        AgniCard {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("${s.streak}-day streak", style = MaterialTheme.typography.titleMedium)
-                    Muted("On track = food logged, within calories, workout done on training days", style = MaterialTheme.typography.bodySmall)
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Rounded.AcUnit, null, tint = MaterialTheme.colorScheme.secondary, modifier = Modifier.size(18.dp))
-                    Text(" ${s.freezes}", color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.titleMedium)
-                }
-            }
-            Calendar(s.history)
-            Muted("Freezes cover a missed day automatically. You earn one every 7 days on track (max 3).", style = MaterialTheme.typography.bodySmall)
-        }
-
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Milestones", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-            TextButton(onClick = {
-                editing = Reward(title = "", goalType = GoalType.WAIST_DOWN_IN, target = 1.0, createdDay = LocalDate.now().toEpochDay())
-            }) { Text("+ Add") }
-        }
-        AgniCard(padding = 6.dp) {
-            s.rewards.forEachIndexed { i, rp ->
-                if (i > 0) HorizontalDivider(Modifier.padding(horizontal = 10.dp), color = MaterialTheme.colorScheme.outlineVariant)
-                MilestoneRow(rp, s.settings, onClick = { editing = rp.reward })
-            }
-        }
-    }
+    RewardsContent(
+        s,
+        onEdit = { editing = it },
+        onAdd = { editing = Reward(title = "", goalType = GoalType.WAIST_DOWN_IN, target = 1.0, createdDay = LocalDate.now().toEpochDay()) },
+    )
 
     editing?.let { r ->
         RewardDialog(
@@ -166,12 +112,95 @@ fun RewardsScreen() {
     }
 }
 
+/** Rewards layout without data loading (previewable / screenshot-tested). */
 @Composable
-private fun Calendar(history: List<DayStatus>) {
+fun RewardsContent(s: Snapshot, onEdit: (Reward) -> Unit = {}, onAdd: () -> Unit = {}) {
+    val ac = Agni.colors
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Text("Rewards", style = MaterialTheme.typography.headlineLarge, modifier = Modifier.padding(top = 4.dp))
+
+        AgniCard(padding = 20.dp) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                Ring(s.level.progress, 104.dp, 10.dp) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        SectionLabel("Level")
+                        Text("${s.level.level}", style = NumberStyle.copy(fontSize = 40.sp, lineHeight = 42.sp))
+                    }
+                }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(s.level.name, style = MaterialTheme.typography.titleLarge)
+                    Text("${s.level.totalXp.commas()} XP", style = MaterialTheme.typography.titleSmall, color = ac.gold)
+                    Muted("${s.level.toNext.commas()} XP to level ${s.level.level + 1}", style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+
+        AgniCard(padding = 20.dp) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                IconBadge(Icons.Rounded.Restaurant, MaterialTheme.colorScheme.primary, size = 30.dp)
+                SectionLabel("Calorie bank")
+            }
+            Text(s.settings.treatName, style = MaterialTheme.typography.headlineSmall)
+            ProgressBar(s.treatProgress, height = 10.dp)
+            val banked = s.bank.coerceAtLeast(0)
+            Text(
+                when {
+                    s.bank < 0 -> "You're ${abs(s.bank).commas()} kcal over for the week. A lighter day or two gets you back."
+                    banked >= s.settings.treatKcal -> "${banked.commas()} kcal banked. ${s.settings.treatName} fits this week. Enjoy it."
+                    else -> "${banked.commas()} of ${s.settings.treatKcal.commas()} kcal banked. Eat a little under target on weekdays and it fits."
+                },
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            Muted("Resets every Monday. Change the treat in Settings.", style = MaterialTheme.typography.bodySmall)
+        }
+
+        AgniCard(padding = 20.dp) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconBadge(Icons.Rounded.LocalFireDepartment, ac.gold, size = 30.dp)
+                Row(Modifier.weight(1f).padding(start = 10.dp), verticalAlignment = Alignment.Bottom) {
+                    Text("${s.streak}", style = NumberStyle.copy(fontSize = 30.sp))
+                    Muted(" day streak", Modifier.padding(bottom = 4.dp))
+                }
+                Row(
+                    Modifier.clip(CircleShape).background(ac.protein.copy(alpha = 0.14f)).padding(horizontal = 10.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(Icons.Rounded.AcUnit, null, tint = ac.protein, modifier = Modifier.size(16.dp))
+                    Text(" ${s.freezes} " + if (s.freezes == 1) "freeze" else "freezes", color = ac.protein, style = MaterialTheme.typography.labelLarge)
+                }
+            }
+            Calendar(s.history, s.today)
+            Muted(
+                "On track = food logged, within calories, workout done on training days. Freezes cover a missed day; " +
+                    "you earn one every 7 days on track (max 3).",
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
+
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
+            Text("Milestones", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+            TextButton(onClick = onAdd) { Text("+ Add") }
+        }
+        AgniCard(padding = 8.dp) {
+            s.rewards.forEachIndexed { i, rp ->
+                if (i > 0) HorizontalDivider(Modifier.padding(horizontal = 12.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                MilestoneRow(rp, s.settings, onClick = { onEdit(rp.reward) })
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+    }
+}
+
+@Composable
+private fun Calendar(history: List<DayStatus>, today: LocalDate) {
     // Pad to start on Monday so columns line up with weekdays.
     val first = history.firstOrNull()?.day ?: return
     val pad = first.dayOfWeek.value - 1
     val cells: List<DayStatus?> = List(pad) { null } + history
+    val ac = Agni.colors
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             listOf("M", "T", "W", "T", "F", "S", "S").forEach {
@@ -182,12 +211,16 @@ private fun Calendar(history: List<DayStatus>) {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 (0 until 7).forEach { i ->
                     val d = week.getOrNull(i)
-                    val shape = RoundedCornerShape(6.dp)
+                    val shape = RoundedCornerShape(10.dp)
                     val base = Modifier.weight(1f).aspectRatio(1f).clip(shape)
+                    val isToday = d?.day == today
                     when {
                         d == null -> Box(base)
-                        d.onTrack -> Box(base.background(MaterialTheme.colorScheme.primary))
-                        d.usedFreeze -> Box(base.border(2.dp, MaterialTheme.colorScheme.secondary, shape))
+                        d.onTrack -> Box(base.background(ac.ember))
+                        d.usedFreeze -> Box(base.background(ac.protein.copy(alpha = 0.14f)), contentAlignment = Alignment.Center) {
+                            Icon(Icons.Rounded.AcUnit, contentDescription = "Freeze used", tint = ac.protein, modifier = Modifier.size(14.dp))
+                        }
+                        isToday -> Box(base.border(1.5.dp, MaterialTheme.colorScheme.primary, shape))
                         else -> Box(base.background(MaterialTheme.colorScheme.surfaceVariant))
                     }
                 }
@@ -200,19 +233,19 @@ private fun Calendar(history: List<DayStatus>) {
 private fun MilestoneRow(rp: RewardProgress, st: Settings, onClick: () -> Unit) {
     val r = rp.reward
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 64.dp).clickable(onClick = onClick).padding(horizontal = 10.dp),
+        Modifier.fillMaxWidth().heightIn(min = 68.dp).clip(RoundedCornerShape(16.dp)).clickable(onClick = onClick).padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (r.unlockedDay != null) {
-            Box(Modifier.size(40.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary), contentAlignment = Alignment.Center) {
-                Icon(Icons.Rounded.Check, null, tint = MaterialTheme.colorScheme.onPrimary)
+            Box(Modifier.size(44.dp).clip(CircleShape).background(Agni.colors.ember), contentAlignment = Alignment.Center) {
+                Icon(Icons.Rounded.Check, null, tint = Agni.colors.onEmber)
             }
         } else {
-            Ring(rp.fraction, 40.dp, 4.dp) {
+            Ring(rp.fraction, 44.dp, 5.dp) {
                 Text("${(rp.fraction * 100).roundToInt()}%", style = MaterialTheme.typography.labelSmall)
             }
         }
-        Column(Modifier.weight(1f).padding(start = 12.dp)) {
+        Column(Modifier.weight(1f).padding(start = 14.dp)) {
             Text(goalLabel(r, st), style = MaterialTheme.typography.titleSmall)
             Muted(
                 (if (r.unlockedDay != null) "Unlocked: " else "") + r.title +

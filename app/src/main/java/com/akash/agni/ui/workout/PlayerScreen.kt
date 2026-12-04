@@ -54,6 +54,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.akash.agni.ui.theme.Agni
+import com.akash.agni.ui.components.SectionLabel
+import com.akash.agni.ui.components.EmberButton
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.material.icons.rounded.Lightbulb
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.clickable
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -156,26 +166,41 @@ fun PlayerScreen(workoutId: String, onExit: () -> Unit) {
         }
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             repeat(vm.blockCount) { i ->
-                val color = when {
-                    i < s.blockIndex -> MaterialTheme.colorScheme.primary
-                    i == s.blockIndex -> MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)
-                    else -> MaterialTheme.colorScheme.surfaceVariant
+                val seg = Modifier.weight(1f).height(5.dp).clip(CircleShape)
+                when {
+                    i < s.blockIndex -> Box(seg.background(Agni.colors.ember))
+                    i == s.blockIndex -> Box(seg.background(MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)))
+                    else -> Box(seg.background(MaterialTheme.colorScheme.surfaceVariant))
                 }
-                Box(Modifier.weight(1f).height(4.dp).clip(RoundedCornerShape(2.dp)).background(color))
             }
         }
 
         DemoMedia(shownBlock, onVideo = { videoUrl = shownBlock.exercise.youtubeUrl })
 
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            if (s.phase == Phase.REST) Muted("Up next")
-            Text(shownBlock.exercise.name, style = NumberStyle.copy(fontSize = 28.sp))
+            if (s.phase == Phase.REST) SectionLabel("Up next", color = MaterialTheme.colorScheme.primary)
+            Text(shownBlock.exercise.name, style = MaterialTheme.typography.headlineMedium)
             val setNo = if (s.phase == Phase.REST) s.nextSet else s.set
-            Muted("Set $setNo of ${shownBlock.sets} · ${shownBlock.prescription} · ${shownBlock.exercise.muscles}")
-            shownBlock.exercise.cues.forEach { Text("•  $it", style = MaterialTheme.typography.bodyMedium) }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                PlayerTag("Set $setNo of ${shownBlock.sets}", highlight = true)
+                PlayerTag(shownBlock.prescription)
+            }
+            Muted(shownBlock.exercise.muscles, style = MaterialTheme.typography.bodySmall)
+            Column(Modifier.padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                shownBlock.exercise.cues.forEach { cue ->
+                    Row(verticalAlignment = Alignment.Top) {
+                        Box(Modifier.padding(top = 7.dp).size(6.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary))
+                        Text(cue, Modifier.padding(start = 10.dp), style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+            }
             if (s.phase == Phase.WORK && s.hint != null) {
-                Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = RoundedCornerShape(12.dp)) {
-                    Text(s.hint!!, Modifier.padding(horizontal = 12.dp, vertical = 8.dp), style = MaterialTheme.typography.bodySmall)
+                Row(
+                    Modifier.padding(top = 4.dp).clip(RoundedCornerShape(14.dp)).background(Agni.colors.gold.copy(alpha = 0.12f)).padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(Icons.Rounded.Lightbulb, null, tint = Agni.colors.gold, modifier = Modifier.size(18.dp))
+                    Text(s.hint!!, Modifier.padding(start = 8.dp), style = MaterialTheme.typography.bodySmall)
                 }
             }
         }
@@ -190,8 +215,16 @@ fun PlayerScreen(workoutId: String, onExit: () -> Unit) {
             FilledTonalIconButton(onClick = vm::previousExercise, modifier = Modifier.size(52.dp)) {
                 Icon(Icons.Rounded.SkipPrevious, contentDescription = "Previous exercise")
             }
-            FilledIconButton(onClick = vm::toggleRunning, modifier = Modifier.size(64.dp)) {
-                Icon(if (s.running) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, contentDescription = if (s.running) "Pause" else "Resume")
+            Box(
+                Modifier.size(72.dp).clip(CircleShape).background(Agni.colors.ember)
+                    .clickable(role = Role.Button, onClickLabel = if (s.running) "Pause" else "Resume", onClick = vm::toggleRunning),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    if (s.running) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                    contentDescription = if (s.running) "Pause" else "Resume",
+                    tint = Agni.colors.onEmber, modifier = Modifier.size(32.dp),
+                )
             }
             FilledTonalIconButton(onClick = vm::skipExercise, modifier = Modifier.size(52.dp)) {
                 Icon(Icons.Rounded.SkipNext, contentDescription = "Skip exercise")
@@ -225,7 +258,7 @@ private fun DemoMedia(block: Block, onVideo: () -> Unit) {
         }
     }
     Box(
-        Modifier.fillMaxWidth().aspectRatio(16f / 10f).clip(RoundedCornerShape(20.dp))
+        Modifier.fillMaxWidth().aspectRatio(16f / 10f).clip(RoundedCornerShape(24.dp))
             .background(MaterialTheme.colorScheme.surfaceVariant),
         contentAlignment = Alignment.Center,
     ) {
@@ -241,43 +274,49 @@ private fun DemoMedia(block: Block, onVideo: () -> Unit) {
                 )
             }
         }
-        FilledTonalButton(onClick = onVideo, modifier = Modifier.align(Alignment.BottomEnd).padding(10.dp)) {
-            Icon(Icons.Rounded.SmartDisplay, null, Modifier.size(18.dp))
+        Box(
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(72.dp)
+                .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.45f))))
+        )
+        Row(
+            Modifier.align(Alignment.BottomEnd).padding(12.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.6f))
+                .clickable(role = Role.Button, onClick = onVideo).padding(horizontal = 14.dp, vertical = 9.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(Icons.Rounded.SmartDisplay, null, Modifier.size(18.dp), tint = Color.White)
             Spacer(Modifier.width(6.dp))
-            Text("Video")
+            Text("Watch video", color = Color.White, style = MaterialTheme.typography.labelLarge)
         }
     }
 }
 
 @Composable
 private fun RepsPanel(s: PlayerState, vm: PlayerViewModel) {
-    AgniCard {
+    AgniCard(padding = 14.dp) {
         Stepper("Reps", s.reps.toString(), onMinus = { vm.setReps(-1) }, onPlus = { vm.setReps(1) })
         val u by vm.unit.collectAsStateWithLifecycle()
         Stepper("Weight", "${u.fromKg(s.weightKg).oneDp()} ${u.label}", onMinus = { vm.stepWeight(-1) }, onPlus = { vm.stepWeight(1) })
     }
-    Button(onClick = vm::completeSet, modifier = Modifier.fillMaxWidth().height(56.dp)) {
-        Text("Done set", style = MaterialTheme.typography.titleMedium)
-    }
+    EmberButton("Done set", vm::completeSet, icon = Icons.Rounded.Check)
 }
 
 @Composable
 private fun TimedPanel(s: PlayerState, vm: PlayerViewModel, block: Block) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-        Ring(fraction = if (s.phaseTotal > 0) s.secondsLeft.toFloat() / s.phaseTotal else 0f, size = 180.dp, stroke = 12.dp) {
+        Ring(fraction = if (s.phaseTotal > 0) s.secondsLeft.toFloat() / s.phaseTotal else 0f, size = 212.dp, stroke = 14.dp) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Muted(
+                SectionLabel(
                     when {
                         block.kind == Kind.CARDIO -> "Keep moving"
                         s.switchSides -> "Switch sides"
                         else -> "Hold"
                     }
                 )
-                Text(clock(s.secondsLeft), style = NumberStyle.copy(fontSize = 44.sp))
+                Text(clock(s.secondsLeft), style = NumberStyle.copy(fontSize = 52.sp, lineHeight = 56.sp))
             }
         }
     }
-    OutlinedButton(onClick = vm::completeSet, modifier = Modifier.fillMaxWidth().height(52.dp)) {
+    OutlinedButton(onClick = vm::completeSet, shape = CircleShape, modifier = Modifier.fillMaxWidth().height(52.dp)) {
         Text(if (block.kind == Kind.CARDIO) "Finish this block" else "Done")
     }
 }
@@ -285,16 +324,19 @@ private fun TimedPanel(s: PlayerState, vm: PlayerViewModel, block: Block) {
 @Composable
 private fun RestPanel(s: PlayerState, vm: PlayerViewModel) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-        Ring(fraction = if (s.phaseTotal > 0) s.secondsLeft.toFloat() / s.phaseTotal else 0f, size = 180.dp, stroke = 12.dp) {
+        Ring(
+            fraction = if (s.phaseTotal > 0) s.secondsLeft.toFloat() / s.phaseTotal else 0f, size = 212.dp, stroke = 14.dp,
+            color = Agni.colors.protein,
+        ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Muted("Rest")
-                Text(clock(s.secondsLeft), style = NumberStyle.copy(fontSize = 44.sp))
+                SectionLabel("Rest")
+                Text(clock(s.secondsLeft), style = NumberStyle.copy(fontSize = 52.sp, lineHeight = 56.sp))
             }
         }
     }
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        OutlinedButton(onClick = { vm.addRest(15) }, modifier = Modifier.weight(1f).height(52.dp)) { Text("+15 s") }
-        Button(onClick = vm::skipRest, modifier = Modifier.weight(1f).height(52.dp)) { Text("Skip rest") }
+        OutlinedButton(onClick = { vm.addRest(15) }, modifier = Modifier.weight(1f).height(56.dp), shape = CircleShape) { Text("+15 s") }
+        EmberButton("Skip rest", vm::skipRest, Modifier.weight(1f))
     }
 }
 
@@ -305,7 +347,7 @@ private fun Stepper(label: String, value: String, onMinus: () -> Unit, onPlus: (
         IconButton(onClick = onMinus, colors = IconButtonDefaults.filledTonalIconButtonColors()) {
             Icon(Icons.Rounded.Remove, contentDescription = "Less $label")
         }
-        Text(value, Modifier.width(96.dp), style = NumberStyle.copy(fontSize = 22.sp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        Text(value, Modifier.width(110.dp), style = NumberStyle.copy(fontSize = 26.sp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         IconButton(onClick = onPlus, colors = IconButtonDefaults.filledTonalIconButtonColors()) {
             Icon(Icons.Rounded.Add, contentDescription = "More $label")
         }
@@ -319,9 +361,12 @@ private fun SummaryView(title: String, summary: Summary, onExit: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(if (summary.completed) "Workout done" else "Workout saved", style = MaterialTheme.typography.headlineMedium)
+        Ring(1f, 120.dp, 10.dp) {
+            Icon(Icons.Rounded.Check, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(48.dp))
+        }
+        Text(if (summary.completed) "Workout done" else "Workout saved", style = MaterialTheme.typography.headlineLarge)
         Muted(title)
-        if (summary.xp > 0) Text("+${summary.xp} XP", style = NumberStyle.copy(fontSize = 40.sp), color = MaterialTheme.colorScheme.primary)
+        if (summary.xp > 0) Text("+${summary.xp} XP", style = NumberStyle.copy(fontSize = 40.sp), color = Agni.colors.gold)
         AgniCard(Modifier.fillMaxWidth()) {
             com.akash.agni.ui.components.KeyValue("Time", "${summary.minutes} min")
             com.akash.agni.ui.components.KeyValue("Sets", summary.sets.toString())
@@ -329,8 +374,20 @@ private fun SummaryView(title: String, summary: Summary, onExit: () -> Unit) {
             com.akash.agni.ui.components.KeyValue("Active calories", summary.kcal?.let { "$it kcal" } ?: "Syncing from watch")
         }
         if (!summary.completed) Muted("Do at least half the sets for it to count toward your streak.")
-        Button(onClick = onExit, modifier = Modifier.fillMaxWidth().height(52.dp)) { Text("Back") }
+        EmberButton("Back to today", onExit)
     }
+}
+
+@Composable
+private fun PlayerTag(text: String, highlight: Boolean = false) {
+    Text(
+        text,
+        Modifier.clip(CircleShape)
+            .background(if (highlight) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant)
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+        style = MaterialTheme.typography.labelLarge,
+        color = if (highlight) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+    )
 }
 
 private fun clock(sec: Int): String = "%d:%02d".format(sec.coerceAtLeast(0) / 60, sec.coerceAtLeast(0) % 60)
