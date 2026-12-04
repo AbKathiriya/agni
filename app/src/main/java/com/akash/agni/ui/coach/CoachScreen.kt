@@ -66,12 +66,14 @@ fun TipKind.icon(): ImageVector = when (this) {
 
 @Composable
 fun TipRow(tip: Tip) {
+    val tint = when (tip.kind) {
+        TipKind.WIN -> com.akash.agni.ui.theme.Agni.colors.success
+        TipKind.ACTIVITY -> com.akash.agni.ui.theme.Agni.colors.steps
+        TipKind.HABIT -> com.akash.agni.ui.theme.Agni.colors.protein
+        TipKind.FOOD -> MaterialTheme.colorScheme.primary
+    }
     Row(verticalAlignment = Alignment.Top) {
-        Icon(
-            tip.kind.icon(), contentDescription = tip.kind.label,
-            tint = if (tip.kind == TipKind.WIN) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.primary,
-            modifier = Modifier.padding(top = 2.dp, end = 12.dp).size(20.dp),
-        )
+        com.akash.agni.ui.components.IconBadge(tip.kind.icon(), tint, Modifier.padding(end = 12.dp), size = 34.dp)
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(tip.title, style = MaterialTheme.typography.titleSmall)
             Muted(tip.detail, style = MaterialTheme.typography.bodyMedium)
@@ -84,10 +86,10 @@ fun TipRow(tip: Tip) {
 fun CoachCard(tips: List<Tip>, onSeeAll: () -> Unit) {
     val top = tips.filter { it.kind != TipKind.WIN }.take(2).ifEmpty { tips.take(1) }
     if (top.isEmpty()) return
-    AgniCard {
+    AgniCard(padding = 20.dp) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Rounded.Lightbulb, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
-            Text("  Coach", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+            com.akash.agni.ui.components.IconBadge(Icons.Rounded.Lightbulb, com.akash.agni.ui.theme.Agni.colors.gold, size = 30.dp)
+            com.akash.agni.ui.components.SectionLabel("Coach", Modifier.weight(1f).padding(start = 10.dp))
             if (tips.size > top.size) TextButton(onClick = onSeeAll) { Text("See all ${tips.size}") }
         }
         top.forEach { TipRow(it) }

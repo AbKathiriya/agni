@@ -1,6 +1,26 @@
 package com.akash.agni.ui
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Surface
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
+import com.akash.agni.ui.theme.Agni
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.FitnessCenter
@@ -9,9 +29,6 @@ import androidx.compose.material.icons.rounded.Insights
 import androidx.compose.material.icons.rounded.Restaurant
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -53,6 +70,47 @@ fun NavHostController.goTab(route: String) = navigate(route) {
 
 fun NavHostController.startWorkout(workoutId: String) = navigate("player/$workoutId")
 
+/** Floating pill bar: the active tab gets a tinted capsule behind its icon. */
+@Composable
+private fun AgniBottomBar(route: String?, onSelect: (String) -> Unit) {
+    Box(
+        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background)
+            .navigationBarsPadding().padding(horizontal = 14.dp, vertical = 10.dp)
+    ) {
+        Surface(
+            shape = RoundedCornerShape(28.dp),
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(1.dp, Agni.colors.cardBorder),
+            shadowElevation = if (Agni.colors.dark) 0.dp else 6.dp,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Row(Modifier.padding(horizontal = 6.dp, vertical = 8.dp).selectableGroup()) {
+                tabs.forEach { t ->
+                    val selected = route == t.route
+                    val pill by animateColorAsState(
+                        if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent, label = "tab pill",
+                    )
+                    val tint by animateColorAsState(
+                        if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant, label = "tab tint",
+                    )
+                    Column(
+                        Modifier.weight(1f).clip(RoundedCornerShape(20.dp))
+                            .selectable(selected = selected, role = Role.Tab, onClick = { onSelect(t.route) })
+                            .padding(vertical = 2.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Box(
+                            Modifier.size(width = 52.dp, height = 32.dp).clip(CircleShape).background(pill),
+                            contentAlignment = Alignment.Center,
+                        ) { Icon(t.icon, contentDescription = null, tint = tint, modifier = Modifier.size(22.dp)) }
+                        Text(t.label, style = MaterialTheme.typography.labelMedium, color = tint, modifier = Modifier.padding(top = 2.dp))
+                    }
+                }
+            }
+        }
+    }
+}
+
 @Composable
 fun AgniNav() {
     val nav = rememberNavController()
@@ -64,21 +122,7 @@ fun AgniNav() {
         containerColor = MaterialTheme.colorScheme.background,
         bottomBar = {
             if (showBar) {
-                NavigationBar(containerColor = MaterialTheme.colorScheme.background) {
-                    tabs.forEach { t ->
-                        NavigationBarItem(
-                            selected = route == t.route,
-                            onClick = { nav.goTab(t.route) },
-                            icon = { Icon(t.icon, contentDescription = null) },
-                            label = { Text(t.label) },
-                            colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = MaterialTheme.colorScheme.primary,
-                                selectedTextColor = MaterialTheme.colorScheme.primary,
-                                indicatorColor = MaterialTheme.colorScheme.primaryContainer,
-                            ),
-                        )
-                    }
-                }
+                AgniBottomBar(route, onSelect = { nav.goTab(it) })
             }
         },
     ) { padding ->

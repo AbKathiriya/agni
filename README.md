@@ -77,3 +77,11 @@ The app checks GitHub for a newer build when you open Today, and Settings has a 
 ## Not built yet
 
 Progress photos, barcode scanning, reminders/notifications, a Wear OS companion for live heart rate, data export.
+
+## Fonts
+
+Space Grotesk and Inter are bundled under `res/font` (static weights cut from the Google Fonts variable files). Both are licensed under the SIL Open Font License 1.1.
+
+## Screenshots
+
+`./gradlew recordRoborazziDebug` renders key screens to `app/build/outputs/roborazzi/` (Roborazzi + Robolectric, no device needed). The Screenshots workflow publishes them as a `screens-N` pre-release on every push.
