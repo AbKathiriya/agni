@@ -72,7 +72,7 @@ class ScreenshotTest {
             todayLogs = emptyList(), eaten = 1120.0, protein = 68.0, carbs = 140.0, fat = 38.0,
             bank = 260, todaysWorkout = Plan.lowerCore, workoutDoneToday = false, sessionsThisWeek = 2,
             streak = 12, freezes = 2,
-            history = (0L..27L).map { DayStatus(today.minusDays(27 - it), onTrack = it % 9 != 4, usedFreeze = it == 13L) },
+            history = (0L..27L).map { DayStatus(today.minusDays(27 - it), onTrack = it % 9 != 4L, usedFreeze = it == 13L) },
             level = Levels.of(420), measurements = emptyList(),
             rewards = listOf(RewardProgress(Reward(title = "New shoes", goalType = GoalType.WAIST_DOWN_IN, target = 2.0, createdDay = 0), 1.4)),
             workoutsDone = 14, todayWorkoutKcal = 0.0,
