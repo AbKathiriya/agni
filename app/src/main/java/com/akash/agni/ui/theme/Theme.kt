@@ -232,7 +232,7 @@ private val AppShapes = Shapes(
 @Composable
 fun AgniTheme(
     mode: ThemeMode = ThemeMode.SYSTEM,
-    palette: AccentPalette = AccentPalette.EMBER,
+    palette: AccentPalette = AccentPalette.PULSE,
     content: @Composable () -> Unit,
 ) {
     val dark = when (mode) {

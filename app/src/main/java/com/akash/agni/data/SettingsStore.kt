@@ -20,7 +20,7 @@ enum class AccentPalette { EMBER, PULSE, VOLT, AURORA }
 
 data class Settings(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
-    val palette: AccentPalette = AccentPalette.EMBER,
+    val palette: AccentPalette = AccentPalette.PULSE,
     val heightCm: Double = 168.9,  // 5'6.5"
     val age: Int = 33,
     val male: Boolean = true,
