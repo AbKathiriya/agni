@@ -15,8 +15,12 @@ import java.time.LocalDate
 
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
 
+/** Accent color palette for the whole app. */
+enum class AccentPalette { EMBER, PULSE, VOLT, AURORA }
+
 data class Settings(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    val palette: AccentPalette = AccentPalette.EMBER,
     val heightCm: Double = 168.9,  // 5'6.5"
     val age: Int = 33,
     val male: Boolean = true,
@@ -40,6 +44,7 @@ private val Context.dataStore by preferencesDataStore("settings")
 class SettingsStore(private val context: Context) {
     private object K {
         val theme = stringPreferencesKey("theme")
+        val palette = stringPreferencesKey("palette")
         val height = doublePreferencesKey("height_cm")
         val age = intPreferencesKey("age")
         val male = intPreferencesKey("male")
@@ -63,6 +68,7 @@ class SettingsStore(private val context: Context) {
         val d = Settings()
         return Settings(
             themeMode = p[K.theme]?.let { runCatching { ThemeMode.valueOf(it) }.getOrNull() } ?: d.themeMode,
+            palette = p[K.palette]?.let { runCatching { AccentPalette.valueOf(it) }.getOrNull() } ?: d.palette,
             heightCm = p[K.height] ?: d.heightCm,
             age = p[K.age] ?: d.age,
             male = (p[K.male] ?: 1) == 1,
@@ -86,6 +92,7 @@ class SettingsStore(private val context: Context) {
 
     private fun write(p: MutablePreferences, s: Settings) {
         p[K.theme] = s.themeMode.name
+        p[K.palette] = s.palette.name
         p[K.height] = s.heightCm
         p[K.age] = s.age
         p[K.male] = if (s.male) 1 else 0

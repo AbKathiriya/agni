@@ -20,7 +20,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.shape.RoundedCornerShape
 import com.akash.agni.R
+import com.akash.agni.data.AccentPalette
 import com.akash.agni.data.ThemeMode
+import androidx.compose.ui.graphics.lerp
 
 /* ---------- Type ---------- */
 
@@ -61,29 +63,88 @@ val NumberStyle = TextStyle(
 
 /* ---------- Color ---------- */
 
-private val Ember = Color(0xFFFF7A2F)
-private val EmberDeep = Color(0xFFF0442A)
-private val Amber = Color(0xFFFFB547)
+/**
+ * One accent palette. Every palette keeps the same neutral backgrounds; what changes is the hero
+ * gradient (rings, buttons, progress), the primary color and the per-metric colors.
+ */
+@Immutable
+data class Palette(
+    val label: String,
+    val gradDark: List<Color>,
+    val gradLight: List<Color>,
+    val primaryDark: Color,
+    val primaryLight: Color,
+    val onGradDark: Color,
+    val onGradLight: Color,
+    val proteinDark: Color, val proteinLight: Color,
+    val stepsDark: Color, val stepsLight: Color,
+    val goldDark: Color, val goldLight: Color,
+)
 
-private val Dark = darkColorScheme(
-    primary = Color(0xFFFF8A3D),
-    onPrimary = Color(0xFF1C0D03),
-    primaryContainer = Color(0xFF33200F),
-    onPrimaryContainer = Color(0xFFFFDCC4),
-    secondary = Color(0xFF7CC0FF),
+val Palettes: Map<AccentPalette, Palette> = mapOf(
+    AccentPalette.EMBER to Palette(
+        "Ember",
+        gradDark = listOf(Color(0xFFFFB547), Color(0xFFFF7A2F), Color(0xFFF0442A)),
+        gradLight = listOf(Color(0xFFFF9A3D), Color(0xFFE8551A), Color(0xFFC8360F)),
+        primaryDark = Color(0xFFFF8A3D), primaryLight = Color(0xFFB9470A),
+        onGradDark = Color(0xFF1C0D03), onGradLight = Color.White,
+        proteinDark = Color(0xFF7CC0FF), proteinLight = Color(0xFF1F6FC5),
+        stepsDark = Color(0xFF7BE0B0), stepsLight = Color(0xFF13845A),
+        goldDark = Color(0xFFFFC15E), goldLight = Color(0xFF9A6500),
+    ),
+    AccentPalette.PULSE to Palette(
+        "Pulse",
+        gradDark = listOf(Color(0xFFFF9F45), Color(0xFFFF3D7F), Color(0xFFB04DFF)),
+        gradLight = listOf(Color(0xFFFF8A2B), Color(0xFFE91E63), Color(0xFF8E24D9)),
+        primaryDark = Color(0xFFFF5C93), primaryLight = Color(0xFFC2185B),
+        onGradDark = Color.White, onGradLight = Color.White,
+        proteinDark = Color(0xFF4CC9F0), proteinLight = Color(0xFF0B7FAB),
+        stepsDark = Color(0xFF2EE6A8), stepsLight = Color(0xFF0E8A63),
+        goldDark = Color(0xFFFFC857), goldLight = Color(0xFF9A6500),
+    ),
+    AccentPalette.VOLT to Palette(
+        "Volt",
+        gradDark = listOf(Color(0xFFF2FF6B), Color(0xFFB8F23A), Color(0xFF4ED66B)),
+        gradLight = listOf(Color(0xFFC9EE2E), Color(0xFF8BD12B), Color(0xFF3BB55A)),
+        primaryDark = Color(0xFFC6F24E), primaryLight = Color(0xFF3F6E00),
+        onGradDark = Color(0xFF0E1405), onGradLight = Color(0xFF0E1405),
+        proteinDark = Color(0xFFA18CFF), proteinLight = Color(0xFF5B45D6),
+        stepsDark = Color(0xFF5EEAD4), stepsLight = Color(0xFF0F7C70),
+        goldDark = Color(0xFFFFD166), goldLight = Color(0xFF9A6500),
+    ),
+    AccentPalette.AURORA to Palette(
+        "Aurora",
+        gradDark = listOf(Color(0xFF4FE3F5), Color(0xFF5B8CFF), Color(0xFFA66BFF)),
+        gradLight = listOf(Color(0xFF14B8D4), Color(0xFF3D6DF2), Color(0xFF8A4DF0)),
+        primaryDark = Color(0xFF7FA8FF), primaryLight = Color(0xFF2F5BD8),
+        onGradDark = Color.White, onGradLight = Color.White,
+        proteinDark = Color(0xFFFF8A65), proteinLight = Color(0xFFC2471B),
+        stepsDark = Color(0xFF4ADE80), stepsLight = Color(0xFF15803D),
+        goldDark = Color(0xFFFFD166), goldLight = Color(0xFF9A6500),
+    ),
+)
+
+private val DarkBg = Color(0xFF0B0C0E)
+
+private fun darkScheme(p: Palette) = darkColorScheme(
+    primary = p.primaryDark,
+    onPrimary = p.onGradDark,
+    primaryContainer = lerp(DarkBg, p.primaryDark, 0.20f),
+    onPrimaryContainer = lerp(p.primaryDark, Color.White, 0.55f),
+    secondary = p.proteinDark,
     onSecondary = Color(0xFF06192B),
-    secondaryContainer = Color(0xFF10263A),
-    onSecondaryContainer = Color(0xFFCFE6FF),
-    tertiary = Color(0xFFFFC15E),
-    tertiaryContainer = Color(0xFF2E2414),
-    onTertiaryContainer = Color(0xFFFFE6BD),
-    background = Color(0xFF0C0D0F),
-    onBackground = Color(0xFFF4F1EA),
+    secondaryContainer = lerp(DarkBg, p.proteinDark, 0.16f),
+    onSecondaryContainer = lerp(p.proteinDark, Color.White, 0.6f),
+    tertiary = p.goldDark,
+    tertiaryContainer = lerp(DarkBg, p.goldDark, 0.16f),
+    onTertiaryContainer = lerp(p.goldDark, Color.White, 0.5f),
+    background = DarkBg,
+    onBackground = Color(0xFFF4F2EE),
     surface = Color(0xFF16181B),
-    onSurface = Color(0xFFF4F1EA),
+    onSurface = Color(0xFFF4F2EE),
     surfaceVariant = Color(0xFF24272B),
     onSurfaceVariant = Color(0xFFA3A8AE),
-    surfaceContainerLowest = Color(0xFF0C0D0F),
+    surfaceContainerLowest = DarkBg,
     surfaceContainerLow = Color(0xFF131518),
     surfaceContainer = Color(0xFF16181B),
     surfaceContainerHigh = Color(0xFF1C1F22),
@@ -93,35 +154,35 @@ private val Dark = darkColorScheme(
     error = Color(0xFFFF6B6B),
 )
 
-private val Light = lightColorScheme(
-    primary = Color(0xFFB9470A),
-    onPrimary = Color(0xFFFFFFFF),
-    primaryContainer = Color(0xFFFFE7D6),
-    onPrimaryContainer = Color(0xFF3A1600),
-    secondary = Color(0xFF1F6FC5),
-    onSecondary = Color(0xFFFFFFFF),
-    secondaryContainer = Color(0xFFE1EEFC),
-    onSecondaryContainer = Color(0xFF07294D),
-    tertiary = Color(0xFF8A5A00),
+private fun lightScheme(p: Palette) = lightColorScheme(
+    primary = p.primaryLight,
+    onPrimary = Color.White,
+    primaryContainer = lerp(Color.White, p.primaryLight, 0.12f),
+    onPrimaryContainer = lerp(p.primaryLight, Color.Black, 0.45f),
+    secondary = p.proteinLight,
+    onSecondary = Color.White,
+    secondaryContainer = lerp(Color.White, p.proteinLight, 0.12f),
+    onSecondaryContainer = lerp(p.proteinLight, Color.Black, 0.5f),
+    tertiary = p.goldLight,
     tertiaryContainer = Color(0xFFFFF0D6),
     onTertiaryContainer = Color(0xFF2B1C00),
-    background = Color(0xFFF6F3EE),
+    background = Color(0xFFF6F4F0),
     onBackground = Color(0xFF16171A),
-    surface = Color(0xFFFFFFFF),
+    surface = Color.White,
     onSurface = Color(0xFF16171A),
-    surfaceVariant = Color(0xFFEFEBE4),
+    surfaceVariant = Color(0xFFEFECE6),
     onSurfaceVariant = Color(0xFF5B6067),
-    surfaceContainerLowest = Color(0xFFFFFFFF),
-    surfaceContainerLow = Color(0xFFFBF9F6),
-    surfaceContainer = Color(0xFFF6F3EE),
-    surfaceContainerHigh = Color(0xFFFFFFFF),
-    surfaceContainerHighest = Color(0xFFEFEBE4),
+    surfaceContainerLowest = Color.White,
+    surfaceContainerLow = Color(0xFFFBFAF7),
+    surfaceContainer = Color(0xFFF6F4F0),
+    surfaceContainerHigh = Color.White,
+    surfaceContainerHighest = Color(0xFFEFECE6),
     outline = Color(0xFFD3CEC5),
-    outlineVariant = Color(0xFFE9E5DD),
+    outlineVariant = Color(0xFFE9E6DF),
     error = Color(0xFFB3261E),
 )
 
-/** Brand extras Material's scheme doesn't have: the ember gradient and per-metric accents. */
+/** Brand extras Material's scheme doesn't have: the hero gradient and per-metric accents. */
 @Immutable
 data class AgniColors(
     val dark: Boolean,
@@ -133,35 +194,27 @@ data class AgniColors(
     val gold: Color,
     val success: Color,
     val cardBorder: Color,
+    /** Soft color for the glow behind the top of main screens. */
+    val glow: Color,
 )
 
-private val emberStops = listOf(Amber, Ember, EmberDeep)
+private fun extras(p: Palette, dark: Boolean): AgniColors {
+    val grad = if (dark) p.gradDark else p.gradLight
+    return AgniColors(
+        dark = dark,
+        ember = Brush.linearGradient(grad),
+        emberColors = grad,
+        onEmber = if (dark) p.onGradDark else p.onGradLight,
+        protein = if (dark) p.proteinDark else p.proteinLight,
+        steps = if (dark) p.stepsDark else p.stepsLight,
+        gold = if (dark) p.goldDark else p.goldLight,
+        success = if (dark) Color(0xFF6FD69C) else Color(0xFF13845A),
+        cardBorder = if (dark) Color(0x14FFFFFF) else Color(0x0F000000),
+        glow = grad[1].copy(alpha = if (dark) 0.22f else 0.16f),
+    )
+}
 
-private val DarkExtras = AgniColors(
-    dark = true,
-    ember = Brush.linearGradient(emberStops),
-    emberColors = emberStops,
-    onEmber = Color(0xFF1C0D03),
-    protein = Color(0xFF7CC0FF),
-    steps = Color(0xFF7BE0B0),
-    gold = Color(0xFFFFC15E),
-    success = Color(0xFF6FD69C),
-    cardBorder = Color(0x14FFFFFF),
-)
-
-private val LightExtras = AgniColors(
-    dark = false,
-    ember = Brush.linearGradient(listOf(Color(0xFFFF9A3D), Color(0xFFE8551A), Color(0xFFC8360F))),
-    emberColors = listOf(Color(0xFFFF9A3D), Color(0xFFE8551A), Color(0xFFC8360F)),
-    onEmber = Color(0xFFFFFFFF),
-    protein = Color(0xFF1F6FC5),
-    steps = Color(0xFF13845A),
-    gold = Color(0xFF9A6500),
-    success = Color(0xFF13845A),
-    cardBorder = Color(0x0F000000),
-)
-
-val LocalAgniColors = staticCompositionLocalOf { DarkExtras }
+val LocalAgniColors = staticCompositionLocalOf { extras(Palettes.getValue(AccentPalette.EMBER), true) }
 
 object Agni {
     val colors: AgniColors
@@ -177,15 +230,20 @@ private val AppShapes = Shapes(
 )
 
 @Composable
-fun AgniTheme(mode: ThemeMode = ThemeMode.SYSTEM, content: @Composable () -> Unit) {
+fun AgniTheme(
+    mode: ThemeMode = ThemeMode.SYSTEM,
+    palette: AccentPalette = AccentPalette.EMBER,
+    content: @Composable () -> Unit,
+) {
     val dark = when (mode) {
         ThemeMode.SYSTEM -> isSystemInDarkTheme()
         ThemeMode.LIGHT -> false
         ThemeMode.DARK -> true
     }
-    CompositionLocalProvider(LocalAgniColors provides if (dark) DarkExtras else LightExtras) {
+    val p = Palettes.getValue(palette)
+    CompositionLocalProvider(LocalAgniColors provides extras(p, dark)) {
         MaterialTheme(
-            colorScheme = if (dark) Dark else Light,
+            colorScheme = if (dark) darkScheme(p) else lightScheme(p),
             typography = AppTypography,
             shapes = AppShapes,
             content = content,

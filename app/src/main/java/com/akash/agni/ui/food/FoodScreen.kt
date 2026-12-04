@@ -50,6 +50,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.akash.agni.ui.components.topGlow
 import com.akash.agni.ui.theme.Agni
 import com.akash.agni.ui.components.Ring
 import com.akash.agni.ui.components.IconBadge
@@ -114,7 +115,7 @@ fun FoodScreen() {
     val focus = remember { FocusRequester() }
 
     LazyColumn(
-        Modifier.fillMaxSize(),
+        Modifier.fillMaxSize().topGlow(),
         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {

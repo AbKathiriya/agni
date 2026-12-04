@@ -39,6 +39,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
@@ -84,6 +85,21 @@ fun AgniCard(
         )
     } else {
         Surface(modifier = modifier, shape = CardShape, color = color, border = border, content = inner)
+    }
+}
+
+/** Soft palette-colored glow at the top of a screen; stays put while content scrolls over it. */
+@Composable
+fun Modifier.topGlow(): Modifier {
+    val glow = Agni.colors.glow
+    return drawBehind {
+        drawRect(
+            Brush.radialGradient(
+                listOf(glow, Color.Transparent),
+                center = Offset(size.width * 0.75f, -size.width * 0.15f),
+                radius = size.width * 1.05f,
+            )
+        )
     }
 }
 

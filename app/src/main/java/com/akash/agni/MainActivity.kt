@@ -17,7 +17,7 @@ class MainActivity : ComponentActivity() {
         val settingsFlow = container.settings.settings
         setContent {
             val settings by settingsFlow.collectAsStateWithLifecycle(initialValue = Settings())
-            AgniTheme(settings.themeMode) {
+            AgniTheme(settings.themeMode, settings.palette) {
                 AgniNav()
             }
         }

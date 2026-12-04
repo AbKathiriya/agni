@@ -68,6 +68,7 @@ import com.akash.agni.ui.components.ProgressBar
 import com.akash.agni.ui.components.Ring
 import com.akash.agni.ui.components.SectionLabel
 import com.akash.agni.ui.components.StatTile
+import com.akash.agni.ui.components.topGlow
 import com.akash.agni.ui.components.commas
 import com.akash.agni.ui.goTab
 import com.akash.agni.ui.startWorkout
@@ -134,7 +135,7 @@ fun TodayContent(
     banner: @Composable () -> Unit = {},
 ) {
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 16.dp),
+        Modifier.fillMaxSize().topGlow().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Header(s, onLevel, onSettings)

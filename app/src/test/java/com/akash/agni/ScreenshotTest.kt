@@ -26,6 +26,7 @@ import com.akash.agni.data.Plan
 import com.akash.agni.data.Reward
 import com.akash.agni.data.Settings
 import com.akash.agni.data.ThemeMode
+import com.akash.agni.data.AccentPalette
 import com.akash.agni.domain.DayStatus
 import com.akash.agni.domain.Levels
 import com.akash.agni.domain.RewardProgress
@@ -87,15 +88,15 @@ class ScreenshotTest {
     )
 
     @Composable
-    private fun Screen(mode: ThemeMode, content: @Composable () -> Unit) {
-        AgniTheme(mode) {
+    private fun Screen(mode: ThemeMode, palette: AccentPalette, content: @Composable () -> Unit) {
+        AgniTheme(mode, palette) {
             // Same as the app: content sits on a background-colored surface that sets the text color.
             androidx.compose.material3.Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { content() }
         }
     }
 
-    private fun shoot(name: String, mode: ThemeMode, content: @Composable () -> Unit) {
-        compose.setContent { Screen(mode, content) }
+    private fun shoot(name: String, mode: ThemeMode, palette: AccentPalette = AccentPalette.EMBER, content: @Composable () -> Unit) {
+        compose.setContent { Screen(mode, palette, content) }
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/$name.png")
     }
 
@@ -108,6 +109,19 @@ class ScreenshotTest {
     fun todayLight() = shoot("today_light", ThemeMode.LIGHT) {
         TodayContent(snapshot(), HealthConnectManager.Today(steps = 6420L, activeKcal = 310.0), connected = true, tips = tips)
     }
+
+    private fun today(name: String, mode: ThemeMode, palette: AccentPalette) = shoot(name, mode, palette) {
+        TodayContent(snapshot(), HealthConnectManager.Today(steps = 6420L, activeKcal = 310.0), connected = true, tips = tips)
+    }
+
+    @Test fun pulseDark() = today("palette_pulse_dark", ThemeMode.DARK, AccentPalette.PULSE)
+    @Test fun pulseLight() = today("palette_pulse_light", ThemeMode.LIGHT, AccentPalette.PULSE)
+    @Test fun voltDark() = today("palette_volt_dark", ThemeMode.DARK, AccentPalette.VOLT)
+    @Test fun voltLight() = today("palette_volt_light", ThemeMode.LIGHT, AccentPalette.VOLT)
+    @Test fun auroraDark() = today("palette_aurora_dark", ThemeMode.DARK, AccentPalette.AURORA)
+    @Test fun auroraLight() = today("palette_aurora_light", ThemeMode.LIGHT, AccentPalette.AURORA)
+    @Test fun pulseRewardsDark() = shoot("palette_pulse_rewards_dark", ThemeMode.DARK, AccentPalette.PULSE) { RewardsContent(snapshot()) }
+    @Test fun voltRewardsDark() = shoot("palette_volt_rewards_dark", ThemeMode.DARK, AccentPalette.VOLT) { RewardsContent(snapshot()) }
 
     @Test
     fun rewardsDark() = shoot("rewards_dark", ThemeMode.DARK) { RewardsContent(snapshot()) }

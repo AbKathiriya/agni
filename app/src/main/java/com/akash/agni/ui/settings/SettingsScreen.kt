@@ -31,6 +31,21 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.akash.agni.ui.theme.Palettes
+import com.akash.agni.data.AccentPalette
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.clip
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.border
+import androidx.compose.foundation.background
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -96,6 +111,8 @@ fun SettingsScreen(onBack: () -> Unit) {
                     )
                 }
             }
+            Muted("Colors")
+            PalettePicker(s.palette) { pal -> update { it.copy(palette = pal) } }
         }
 
         AgniCard {
@@ -203,4 +220,34 @@ private fun SettingNumber(label: String, value: String, suffix: String, onCommit
         // Wait until the number is complete ("168." is still being typed).
         if (it.isNotEmpty() && !it.endsWith(".")) onCommit(it)
     }, Modifier.fillMaxWidth(), suffix)
+}
+
+/** Four gradient swatches; the selected one gets a ring and a check. */
+@Composable
+private fun PalettePicker(selected: AccentPalette, onSelect: (AccentPalette) -> Unit) {
+    val dark = com.akash.agni.ui.theme.Agni.colors.dark
+    Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.SpaceBetween) {
+        AccentPalette.entries.forEach { ap ->
+            val p = Palettes.getValue(ap)
+            val isSel = ap == selected
+            Column(
+                Modifier.clip(RoundedCornerShape(16.dp))
+                    .selectable(selected = isSel, role = Role.RadioButton, onClick = { onSelect(ap) })
+                    .padding(6.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Box(
+                    Modifier.size(56.dp)
+                        .border(2.5.dp, if (isSel) MaterialTheme.colorScheme.onSurface else Color.Transparent, CircleShape)
+                        .padding(5.dp).clip(CircleShape)
+                        .background(Brush.linearGradient(if (dark) p.gradDark else p.gradLight)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (isSel) Icon(Icons.Rounded.Check, null, tint = if (dark) p.onGradDark else p.onGradLight)
+                }
+                Text(p.label, style = MaterialTheme.typography.labelMedium)
+            }
+        }
+    }
 }

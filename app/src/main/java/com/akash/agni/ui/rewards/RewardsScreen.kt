@@ -41,6 +41,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.material.icons.rounded.LocalFireDepartment
 import com.akash.agni.domain.Snapshot
 import com.akash.agni.ui.components.SectionLabel
+import com.akash.agni.ui.components.topGlow
 import com.akash.agni.ui.components.IconBadge
 import com.akash.agni.ui.theme.Agni
 import androidx.compose.ui.draw.clip
@@ -117,7 +118,7 @@ fun RewardsScreen() {
 fun RewardsContent(s: Snapshot, onEdit: (Reward) -> Unit = {}, onAdd: () -> Unit = {}) {
     val ac = Agni.colors
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 16.dp),
+        Modifier.fillMaxSize().topGlow().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Text("Rewards", style = MaterialTheme.typography.headlineLarge, modifier = Modifier.padding(top = 4.dp))
