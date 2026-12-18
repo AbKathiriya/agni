@@ -13,9 +13,8 @@ import com.akash.agni.data.Kind
 import com.akash.agni.data.Plan
 import com.akash.agni.data.SetLog
 import com.akash.agni.data.WeightUnit
-import com.akash.agni.data.oneDp
+import com.akash.agni.domain.prefillFor
 import kotlinx.coroutines.flow.first
-import com.akash.agni.data.WorkoutSession
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -56,7 +55,6 @@ class PlayerViewModel(private val c: AppContainer, private val appContext: Conte
     private val blocks = workout.blocks
     private val startedAt = Instant.now()
     private val sets = mutableListOf<SetLog>()
-    private val totalSets = blocks.sumOf { it.sets }
 
     private val _state = MutableStateFlow(PlayerState())
     val state = _state.asStateFlow()
@@ -133,22 +131,8 @@ class PlayerViewModel(private val c: AppContainer, private val appContext: Conte
         _state.update { it.copy(hint = null) }
         mediaJob = viewModelScope.launch {
             if (b.kind == Kind.REPS) {
-                val recent = c.db.workouts().recentSets(b.exerciseId)
-                val lastDay = recent.firstOrNull()?.day
-                val lastSession = recent.filter { it.day == lastDay }
-                val lastWeight = lastSession.firstOrNull()?.weightKg ?: 0.0
-                val target = if (b.repsMax > 0) b.repsMax else b.repsMin
-                val hitTop = lastSession.size >= b.sets && lastSession.all { it.reps >= target }
-                val u = c.settings.settings.first().weightUnit
-                val next = lastWeight + u.stepKg
-                fun show(kg: Double) = "${u.fromKg(kg).oneDp()} ${u.label}"
-                val hint = when {
-                    lastSession.isEmpty() -> "First time: pick a weight you could lift 2–3 more reps with."
-                    hitTop && lastWeight > 0 -> "You hit $target on every set last time. Try ${show(next)}."
-                    lastWeight > 0 -> "Last time: ${show(lastWeight)} × ${lastSession.joinToString("/") { it.reps.toString() }}"
-                    else -> null
-                }
-                _state.update { it.copy(weightKg = if (hitTop) next else lastWeight, hint = hint) }
+                val p = prefillFor(c.db, c.settings.settings.first().weightUnit, b)
+                _state.update { it.copy(weightKg = p.weightKg, hint = p.hint) }
             }
         }
     }
@@ -222,25 +206,12 @@ class PlayerViewModel(private val c: AppContainer, private val appContext: Conte
         _state.update { it.copy(phase = Phase.DONE, running = false) }
         viewModelScope.launch {
             val end = Instant.now()
-            val completed = sets.size * 2 >= totalSets
-            val stats = c.health.sessionStats(startedAt, end, c.engine.currentBmr())
-            val day = LocalDate.now().toEpochDay()
-            val id = c.db.workouts().insertSession(
-                WorkoutSession(
-                    day = day, workoutId = workout.id, title = workout.title,
-                    startedAt = startedAt.toEpochMilli(), endedAt = end.toEpochMilli(),
-                    kcal = stats.activeKcal, avgHr = stats.avgHr, completed = completed,
-                )
-            )
-            c.db.workouts().insertSets(sets.map { it.copy(sessionId = id) })
-            if (completed) {
-                c.engine.awardWorkout(day, workout)
-                c.health.writeWorkout(id, workout.title, startedAt, end, workout.cardioOnly)
-            }
+            val saved = c.sessions.save(workout, startedAt, end, sets.toList())
             val minutes = ((end.toEpochMilli() - startedAt.toEpochMilli()) / 60_000).toInt()
             _state.update {
-                it.copy(summary = Summary(minutes, sets.size, if (completed) workout.xp else 0, stats.avgHr, stats.activeKcal?.toInt(), completed))
+                it.copy(summary = Summary(minutes, sets.size, if (saved.completed) workout.xp else 0, saved.avgHr, saved.activeKcal?.toInt(), saved.completed))
             }
+            c.wear.pushToday()
         }
     }
 

@@ -43,7 +43,7 @@ Every push to `main` builds an APK and a Play bundle (.aab) on GitHub Actions an
 
 ## Things to know
 
-- **Heart rate during workouts**: Samsung Health syncs Galaxy Watch data into Health Connect in batches, so the player's heart rate can lag a few minutes behind the watch. Start a "Weight training" workout on the watch at the same time for the most accurate numbers; the session summary reads average heart rate and calories from Health Connect afterward. Truly live heart rate would need a small Wear OS companion app.
+- **Heart rate during workouts**: the phone player reads heart rate from Health Connect, which Samsung Health fills in batches, so it can lag a few minutes. For truly live heart rate, run the workout from the Galaxy Watch app instead (see below).
 - **Exercise photos** come from [free-exercise-db](https://github.com/yuhonas/free-exercise-db) (public domain) and are bundled in `assets/exercises`, so they work offline at the gym. Bird dog has no photo; use the Video button.
 - **Video button** opens YouTube's mobile site inside the app on a search for that exercise. Tap a result to play it; close to return to your set.
 - **Food values are home-cooking averages.** Your mom's thepla may be oilier than mine. Adjust any value in `app/src/main/assets/foods.json` before first launch, or add a custom food in the app.
@@ -62,21 +62,45 @@ Settings › Units switches body and lifting weight between kg and lb, and heigh
 
 Workouts recorded on the Galaxy Watch (or anything else that writes to Health Connect) are imported into Workout › History with duration, calories, average heart rate, steps and distance. Each one is imported once; deleting it here hides it without touching Samsung Health. If it overlaps a workout run in Agni, its watch stats are merged into that workout instead of creating a duplicate. An imported session counts for the day's plan when it lasts 20+ minutes, and on strength days only when it's a strength-type session. The Workout tab also shows the last 7 days of steps.
 
+## Galaxy Watch app
+
+`wear/` is Agni for Wear OS (built for the Galaxy Watch Ultra, works on any Wear OS 3+ watch). Run the whole workout from your wrist:
+
+- Opens on today's workout from the phone (including swaps and activities); other workouts are one swipe down. Without the phone nearby it falls back to the default weekly plan.
+- Same player as the phone: reps and weight steppers pre-filled from your last session with the same progression hint, rest timer with buzzes, timed sets with "switch sides", cardio countdowns.
+- Live heart rate about once a second from the watch sensors (Health Services), plus total calories.
+- Keeps running with the screen off; an icon on the watch face brings you back.
+- When you finish, the workout goes to the phone app: sets and weights (so next time's pre-fill is right), average heart rate, active calories, XP, streak and the Health Connect exercise entry. If the phone isn't connected, the watch holds it and sends it later.
+
+### Install it on the watch
+
+The watch app isn't on Google Play, so you install it once with `adb` (later builds install the same way, over the old one).
+
+1. Update the phone app to the same build first. Both must be signed with the same key (the `AGNI_KEYSTORE_PASSWORD` secret), or the watch and phone can't see each other.
+2. Watch: Settings › About watch › Software information › tap **Software version** 5 times. Then Settings › Developer options › turn on **ADB debugging** and **Wireless debugging**. Keep the watch on the same Wi-Fi as your computer.
+3. In Wireless debugging, tap **Pair new device**. On the computer: `adb pair <ip>:<pairing port>` and type the code, then `adb connect <ip>:<port>` (the port on the main Wireless debugging screen).
+4. Download `agni-wear-N.apk` from the latest release and run `adb install -r agni-wear-N.apk`.
+5. Open Agni on the phone once, then Agni on the watch. The bottom line says "Synced with your phone" when the plan has arrived. Allow the sensor and physical activity permissions when you start the first workout.
+
+Turn ADB debugging off afterwards to save battery. Branch builds (the "Check branch" workflow) put both APKs in the run's artifacts instead of a release.
+
 ## Updates
 
 The app checks GitHub for a newer build when you open Today, and Settings has a "Check for updates" button. Tap **Update now**, then **Install**. The first time, Android asks you to allow Agni to install apps; allow it, come back and tap Install again. Your data is kept.
 
 ## Changing things
 
-- Workout plan and exercises: `data/Training.kt`
+- Workout plan and exercises: `shared/src/main/java/com/akash/agni/data/Training.kt`
 - Food list: `assets/foods.json` (seeded on first launch only; uninstall/clear data to reseed)
 - XP values, streak and bank rules: `domain/Engine.kt`
 - Colors: `ui/theme/Theme.kt`
 - App icon: `res/drawable/ic_launcher_foreground.xml`
+- Watch screens: `wear/src/main/java/com/akash/agni/wear/ui/`; phone ↔ watch sync format: `shared/.../sync/WearProtocol.kt`
+- The workout plan and units live in `shared/` because both apps use them
 
 ## Not built yet
 
-Progress photos, barcode scanning, reminders/notifications, a Wear OS companion for live heart rate, data export.
+Progress photos, barcode scanning, reminders/notifications, data export, watch tiles/complications.
 
 ## Fonts
 

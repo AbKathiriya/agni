@@ -51,7 +51,7 @@ class Updater(private val context: Context) {
             val build = json.getString("tag_name").removePrefix("build-").toIntOrNull() ?: return@runCatching null
             val assets = json.getJSONArray("assets")
             val apk = (0 until assets.length()).map { assets.getJSONObject(it) }
-                .firstOrNull { it.getString("name").endsWith(".apk") } ?: return@runCatching null
+                .firstOrNull { it.getString("name").let { n -> n.endsWith(".apk") && !n.contains("wear") } } ?: return@runCatching null
             Release(build, apk.getString("browser_download_url"), apk.optLong("size"))
         }.getOrNull()
         lastCheck = System.currentTimeMillis()
