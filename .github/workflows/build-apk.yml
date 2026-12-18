@@ -34,6 +34,7 @@ jobs:
         run: |
           cp app/build/outputs/apk/release/app-release.apk agni-${{ github.run_number }}.apk
           cp app/build/outputs/bundle/release/app-release.aab agni-${{ github.run_number }}.aab
+          cp wear/build/outputs/apk/release/wear-release.apk agni-wear-${{ github.run_number }}.apk
           if [ -n "$AGNI_KEYSTORE_PASSWORD" ]; then echo "SIGNED=upload key" >> $GITHUB_ENV; else echo "SIGNED=temporary debug key (add the AGNI_KEYSTORE_PASSWORD secret)" >> $GITHUB_ENV; fi
 
       - uses: actions/upload-artifact@v4
@@ -42,6 +43,7 @@ jobs:
           path: |
             agni-${{ github.run_number }}.apk
             agni-${{ github.run_number }}.aab
+            agni-wear-${{ github.run_number }}.apk
 
       - name: Publish release
         uses: softprops/action-gh-release@v2
@@ -50,8 +52,10 @@ jobs:
           name: Agni build ${{ github.run_number }}
           body: |
             Open this page on your phone, tap the .apk below to download, then install it.
-            The .aab is for Google Play. Signed with: ${{ env.SIGNED }}
+            The .aab is for Google Play. agni-wear-N.apk is the Galaxy Watch app (install it with adb, see the README).
+            Signed with: ${{ env.SIGNED }}
           files: |
             agni-${{ github.run_number }}.apk
             agni-${{ github.run_number }}.aab
+            agni-wear-${{ github.run_number }}.apk
           make_latest: true

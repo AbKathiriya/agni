@@ -21,4 +21,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "Agni"
-include(":app")
+include(":app", ":shared", ":wear")
