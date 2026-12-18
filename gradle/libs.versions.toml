@@ -20,6 +20,7 @@ healthServices = "1.0.0"
 playServicesWearable = "18.2.0"
 wearOngoing = "1.0.0"
 concurrentFutures = "1.2.0"
+guava = "33.3.1-android"
 androidxTestExt = "1.2.1"
 
 [libraries]
@@ -51,6 +52,7 @@ wear-compose-foundation = { group = "androidx.wear.compose", name = "compose-fou
 wear-compose-navigation = { group = "androidx.wear.compose", name = "compose-navigation", version.ref = "wearCompose" }
 wear-ongoing = { group = "androidx.wear", name = "wear-ongoing", version.ref = "wearOngoing" }
 health-services = { group = "androidx.health", name = "health-services-client", version.ref = "healthServices" }
+guava = { group = "com.google.guava", name = "guava", version.ref = "guava" }
 concurrent-futures-ktx = { group = "androidx.concurrent", name = "concurrent-futures-ktx", version.ref = "concurrentFutures" }
 
 roborazzi = { group = "io.github.takahirom.roborazzi", name = "roborazzi", version.ref = "roborazzi" }

@@ -66,6 +66,8 @@ dependencies {
     implementation(libs.androidx.lifecycle.service)
     implementation(libs.health.services)
     implementation(libs.concurrent.futures.ktx)
+    // Health Services returns Guava ListenableFutures
+    implementation(libs.guava)
     implementation(libs.play.services.wearable)
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.coroutines.play.services)
