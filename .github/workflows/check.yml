@@ -27,6 +27,24 @@ jobs:
           chmod +x gradlew
           ./gradlew :app:assembleRelease :wear:assembleRelease --stacktrace
 
+      # Android key rotation, see signing/sign.sh. Without the two AGNI_NEW_* secrets the builds keep the old key.
+      - name: Sign with the new key
+        env:
+          OLD_KS: signing/agni-upload.jks
+          OLD_KS_PASS: ${{ secrets.AGNI_KEYSTORE_PASSWORD }}
+          NEW_KS_B64: ${{ secrets.AGNI_NEW_KEYSTORE_B64 }}
+          NEW_KS_PASS: ${{ secrets.AGNI_NEW_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$NEW_KS_B64" ]; then echo "No new key yet: the builds keep the old key."; exit 0; fi
+          export NEW_KS="$RUNNER_TEMP/new.p12"
+          printf '%s' "$NEW_KS_B64" | base64 -d > "$NEW_KS"
+          for apk in app/build/outputs/apk/release/app-release.apk wear/build/outputs/apk/release/wear-release.apk; do
+            signing/sign.sh "$apk" "$RUNNER_TEMP/signed.apk"
+            mv "$RUNNER_TEMP/signed.apk" "$apk"
+          done
+          rm -f "$NEW_KS"
+          echo "ROTATED=1" >> "$GITHUB_ENV"
+
       - uses: actions/upload-artifact@v4
         with:
           name: agni-branch-apks
