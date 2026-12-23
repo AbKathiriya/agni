@@ -3,6 +3,7 @@ package com.akash.agni.ui.today
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.akash.agni.AppContainer
+import com.akash.agni.coach.UsualTime
 import com.akash.agni.data.Measurement
 import com.akash.agni.domain.Snapshot
 import com.akash.agni.domain.Tip
@@ -12,7 +13,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.drop
@@ -29,26 +29,43 @@ import java.time.LocalDate
 @OptIn(ExperimentalCoroutinesApi::class)
 class TodayViewModel(private val c: AppContainer) : ViewModel() {
 
-    val snapshot: StateFlow<Snapshot?> = c.engine.snapshot()
+    private val snapshot: StateFlow<Snapshot?> = c.engine.snapshot()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    private val _health = MutableStateFlow<HealthConnectManager.Today?>(null)
-    val health = _health.asStateFlow()
-
-    private val _connected = MutableStateFlow(true)
-    val connected = _connected.asStateFlow()
-
-    private val _tips = MutableStateFlow<List<Tip>>(emptyList())
-    val tips = _tips.asStateFlow()
+    private val health = MutableStateFlow<HealthConnectManager.Today?>(null)
+    private val connected = MutableStateFlow(true)
+    private val tips = MutableStateFlow<List<Tip>>(emptyList())
 
     /** The day [health] was read, so yesterday's steps are never counted for today. */
     private var healthDay: LocalDate? = null
     private val refreshing = Mutex()
 
+    private val history = c.today.date.flatMapLatest { day ->
+        val to = day.toEpochDay()
+        combine(c.db.workouts().sessions(to - UsualTime.WEEKS * 7, to), c.db.dayRecords().all(), ::Pair)
+    }
+
+    /** Null until the first data is read. */
+    val state: StateFlow<TodayUi?> = combine(
+        combine(c.brain.plan, snapshot.filterNotNull(), history, ::Triple),
+        combine(c.workout.session, c.workout.finished, ::Pair),
+        health, connected, tips,
+    ) { (plan, snap, past), (session, finished), h, linked, t ->
+        val today = healthDay == plan.date
+        todayUi(
+            TodayData(
+                plan = plan, snap = snap, session = session, saveFailed = finished?.failed == true,
+                sessions = past.first, records = past.second,
+                steps = h?.steps?.takeIf { today }, burnedKcal = h?.activeKcal?.takeIf { today },
+                tips = t, connected = linked,
+            ),
+        )
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
     init {
         viewModelScope.launch {
             val journal = c.today.date.flatMapLatest { day -> c.db.journal().forDay(day.toEpochDay()).map { day to it } }
-            combine(snapshot.filterNotNull(), _health, journal) { s, h, j -> Triple(s, h, j) }
+            combine(snapshot.filterNotNull(), health, journal) { s, h, j -> Triple(s, h, j) }
                 .collectLatest { (s, h, j) ->
                     delay(600) // let bursts of edits settle
                     val (journalDay, entry) = j
@@ -57,7 +74,7 @@ class TodayViewModel(private val c: AppContainer) : ViewModel() {
                         steps = h?.steps?.takeIf { healthDay == s.today },
                         hasJournal = journalDay == s.today && entry?.text?.isNotBlank() == true,
                     )
-                    _tips.value = runCatching { c.coach.tips(s.settings, s) }.getOrDefault(emptyList())
+                    tips.value = runCatching { c.coach.tips(s.settings, s) }.getOrDefault(emptyList())
                 }
         }
         // A new day with the screen open: read the steps again.
@@ -67,17 +84,21 @@ class TodayViewModel(private val c: AppContainer) : ViewModel() {
     fun refresh() = viewModelScope.launch {
         refreshing.withLock {
             val day = c.today.now()
-            _connected.value = c.health.status() == HealthConnectManager.Status.AVAILABLE && c.health.hasAll()
+            connected.value = c.health.status() == HealthConnectManager.Status.AVAILABLE && c.health.hasAll()
             val bmr = c.engine.currentBmr()
             healthDay = day
-            _health.value = c.health.today(bmr)
+            health.value = c.health.today(bmr)
             importWeightFromHealth()
             c.importer.sync()
             // Watch data may have just arrived with the import; read the day's burn again.
-            _health.value = c.health.today(bmr) ?: _health.value
+            health.value = c.health.today(bmr) ?: health.value
             c.engine.recordSteps(c.health.stepsByDay(STEP_DAYS))
         }
     }
+
+    fun saveWorkout() = c.workout.finish()
+    fun discardWorkout() = c.workout.discard()
+    fun retrySave() = c.workout.retrySave()
 
     /** Pulls a newer weigh-in (e.g. from a Samsung Health scale entry) into the progress log. */
     private suspend fun importWeightFromHealth() {
