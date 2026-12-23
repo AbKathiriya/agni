@@ -16,6 +16,7 @@ import com.akash.agni.data.Muscle
 import com.akash.agni.data.WeightUnit
 import com.akash.agni.ui.AppNav
 import com.akash.agni.ui.LocalDark
+import com.akash.agni.ui.form.formCheckAction
 import com.akash.agni.ui.player.Past
 import com.akash.agni.ui.poster.PosterTheme
 import com.akash.agni.ui.workout.VideoDialog
@@ -53,6 +54,7 @@ fun GuideScreen(exerciseId: String, nav: AppNav) {
             onVideo = { video = true },
             onUse = {},
             onOffer = nav::guide,
+            onCheckForm = formCheckAction(exerciseId) { nav.form(exerciseId) },
         )
         if (video && url != null) VideoDialog(url, onClose = { video = false })
     }

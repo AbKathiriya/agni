@@ -38,6 +38,7 @@ import com.akash.agni.data.Kind
 import com.akash.agni.player.Phase
 import com.akash.agni.ui.AppNav
 import com.akash.agni.ui.LocalDark
+import com.akash.agni.ui.form.formCheckAction
 import com.akash.agni.ui.guide.GuideContent
 import com.akash.agni.ui.guide.guideUi
 import com.akash.agni.ui.poster.PillButton
@@ -181,6 +182,11 @@ fun WorkoutPlayer(planValue: String, nav: AppNav) {
                             onUse = { vm.swap(it) },
                             onOffer = { if (it in block.swaps) vm.swap(it) else nav.guide(it) },
                             topTrailing = { VoiceButton(voiceOn) { toggleVoice() } },
+                            // A timer that this view holds stays paused, so that the check can't log a set.
+                            onCheckForm = formCheckAction(block.exerciseId) {
+                                if (vm.isHeld) vm.pauseFromMenu()
+                                nav.form(block.exerciseId)
+                            },
                             action = {
                                 PillButton(
                                     when {
