@@ -36,7 +36,10 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            // R8 removes unused code and resources. smoke.yml starts the result on an emulator, because a
+            // rule that R8 needs and does not have shows up only at run time.
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             // Signed with the fixed upload key when the secret is present, so each new APK installs
             // over the last one (and the same key works for Google Play). Falls back to the debug key.
