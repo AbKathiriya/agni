@@ -206,6 +206,7 @@ fun SettingsScreen(onBack: () -> Unit) {
             )
             SettingNumber("Extra calories it needs", s.treatKcal.toString(), "kcal") { v -> v.toIntOrNull()?.let { n -> update { it.copy(treatKcal = n) } } }
         }
+        BackupCard()
         UpdateCard(manual = true)
 
         Muted("Agni · data stays on this phone", Modifier.padding(bottom = 16.dp), style = MaterialTheme.typography.bodySmall)
