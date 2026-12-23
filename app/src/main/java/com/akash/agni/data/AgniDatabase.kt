@@ -13,7 +13,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         WorkoutSession::class, SetLog::class, Measurement::class, JournalEntry::class,
         XpEvent::class, Reward::class, ExerciseMedia::class, DayRecord::class,
     ],
-    version = 3,
+    version = 4,
     exportSchema = true,
 )
 abstract class AgniDatabase : RoomDatabase() {
@@ -53,9 +53,14 @@ abstract class AgniDatabase : RoomDatabase() {
             }
         }
 
+        /** TEMP placeholder for schema 4 (branch c2-alerts). Replace with the real migration at the merge. */
+        private val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) = Unit
+        }
+
         fun build(context: Context): AgniDatabase =
             Room.databaseBuilder(context, AgniDatabase::class.java, "agni.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                 .build()
     }
 }
