@@ -232,23 +232,6 @@ fun Muted(text: String, modifier: Modifier = Modifier, style: TextStyle = Materi
 }
 
 @Composable
-fun StatTile(
-    label: String,
-    modifier: Modifier = Modifier,
-    icon: ImageVector? = null,
-    tint: Color = MaterialTheme.colorScheme.primary,
-    content: @Composable ColumnScope.() -> Unit,
-) {
-    AgniCard(modifier, padding = 16.dp) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (icon != null) IconBadge(icon, tint, size = 30.dp)
-            SectionLabel(label)
-        }
-        content()
-    }
-}
-
-@Composable
 fun <T> ChipRow(options: List<T>, selected: T, label: (T) -> String, onSelect: (T) -> Unit, modifier: Modifier = Modifier) {
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         options.forEach { o ->
@@ -282,18 +265,6 @@ fun NumberField(
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
         modifier = modifier,
     )
-}
-
-@Composable
-fun KeyValue(key: String, value: String, modifier: Modifier = Modifier, dot: Color? = null) {
-    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        if (dot != null) {
-            Box(Modifier.size(8.dp).clip(CircleShape).background(dot))
-            Spacer(Modifier.width(8.dp))
-        }
-        Muted(key, Modifier.weight(1f))
-        Text(value, style = MaterialTheme.typography.titleSmall)
-    }
 }
 
 fun Int.commas(): String = NumberFormat.getIntegerInstance().format(this)

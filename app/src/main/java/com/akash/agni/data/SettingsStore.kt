@@ -14,6 +14,7 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.akash.agni.backup.AutoBackupState
 import com.akash.agni.coach.UsualTime
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -23,12 +24,8 @@ import java.time.LocalTime
 
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
 
-/** Accent color palette for the whole app. */
-enum class AccentPalette { EMBER, PULSE, VOLT, AURORA }
-
 data class Settings(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
-    val palette: AccentPalette = AccentPalette.PULSE,
     val heightCm: Double = 168.9,  // 5'6.5"
     val age: Int = 33,
     val male: Boolean = true,
@@ -73,7 +70,6 @@ class SettingsStore(private val store: DataStore<Preferences>) {
 
     private object K {
         val theme = stringPreferencesKey("theme")
-        val palette = stringPreferencesKey("palette")
         val height = doublePreferencesKey("height_cm")
         val age = intPreferencesKey("age")
         val male = intPreferencesKey("male")
@@ -98,7 +94,6 @@ class SettingsStore(private val store: DataStore<Preferences>) {
         val d = Settings()
         return Settings(
             themeMode = p[K.theme]?.let { runCatching { ThemeMode.valueOf(it) }.getOrNull() } ?: d.themeMode,
-            palette = p[K.palette]?.let { runCatching { AccentPalette.valueOf(it) }.getOrNull() } ?: d.palette,
             heightCm = p[K.height] ?: d.heightCm,
             age = p[K.age] ?: d.age,
             male = (p[K.male] ?: 1) == 1,
@@ -123,7 +118,6 @@ class SettingsStore(private val store: DataStore<Preferences>) {
 
     private fun write(p: MutablePreferences, s: Settings) {
         p[K.theme] = s.themeMode.name
-        p[K.palette] = s.palette.name
         p[K.height] = s.heightCm
         p[K.age] = s.age
         p[K.male] = if (s.male) 1 else 0
@@ -235,5 +229,49 @@ class SettingsStore(private val store: DataStore<Preferences>) {
     companion object {
         const val LAST_EXPORT = "last_export_day"
         const val PLAN_START = "plan_start_day"
+
+        /** Keys of the weekly backup. They belong to this phone, so a restore keeps them. */
+        const val BACKUP_PREFIX = "backup_"
     }
+
+    // ---- weekly backup (plan item 7.5) ----
+
+    private object B {
+        val on = booleanPreferencesKey("${BACKUP_PREFIX}on")
+        val folder = stringPreferencesKey("${BACKUP_PREFIX}folder")
+        val folderName = stringPreferencesKey("${BACKUP_PREFIX}folder_name")
+        val lastDay = longPreferencesKey("${BACKUP_PREFIX}last_day")
+        val error = stringPreferencesKey("${BACKUP_PREFIX}error")
+        val failedWeeks = intPreferencesKey("${BACKUP_PREFIX}failed_weeks")
+        val failedDay = longPreferencesKey("${BACKUP_PREFIX}failed_day")
+        val notified = booleanPreferencesKey("${BACKUP_PREFIX}notified")
+    }
+
+    val autoBackup: Flow<AutoBackupState> = store.data.map(::readBackup)
+
+    suspend fun updateAutoBackup(transform: (AutoBackupState) -> AutoBackupState) {
+        store.edit { p ->
+            val s = transform(readBackup(p))
+            fun <T> set(key: Preferences.Key<T>, value: T?) { if (value == null) p.remove(key) else p[key] = value }
+            set(B.on, s.on)
+            set(B.folder, s.folder)
+            set(B.folderName, s.folderName)
+            set(B.lastDay, s.lastDay)
+            set(B.error, s.error)
+            set(B.failedWeeks, s.failedWeeks)
+            set(B.failedDay, s.failedDay)
+            set(B.notified, s.notified)
+        }
+    }
+
+    private fun readBackup(p: Preferences) = AutoBackupState(
+        on = p[B.on] ?: false,
+        folder = p[B.folder],
+        folderName = p[B.folderName],
+        lastDay = p[B.lastDay],
+        error = p[B.error],
+        failedWeeks = p[B.failedWeeks] ?: 0,
+        failedDay = p[B.failedDay],
+        notified = p[B.notified] ?: false,
+    )
 }

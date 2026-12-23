@@ -20,9 +20,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.shape.RoundedCornerShape
 import com.akash.agni.R
-import com.akash.agni.data.AccentPalette
 import com.akash.agni.data.ThemeMode
 import androidx.compose.ui.graphics.lerp
+
+/*
+ * The theme of the screens that the poster design replaces. Delete this file, and the Inter and Space Grotesk
+ * fonts, with the last of those screens. New screens use ui/poster/PosterTheme.
+ */
 
 /* ---------- Type ---------- */
 
@@ -63,13 +67,8 @@ val NumberStyle = TextStyle(
 
 /* ---------- Color ---------- */
 
-/**
- * One accent palette. Every palette keeps the same neutral backgrounds; what changes is the hero
- * gradient (rings, buttons, progress), the primary color and the per-metric colors.
- */
-@Immutable
-data class Palette(
-    val label: String,
+/** The one accent set of the screens that are not redrawn yet. */
+private class Palette(
     val gradDark: List<Color>,
     val gradLight: List<Color>,
     val primaryDark: Color,
@@ -81,47 +80,14 @@ data class Palette(
     val goldDark: Color, val goldLight: Color,
 )
 
-val Palettes: Map<AccentPalette, Palette> = mapOf(
-    AccentPalette.EMBER to Palette(
-        "Ember",
-        gradDark = listOf(Color(0xFFFFB547), Color(0xFFFF7A2F), Color(0xFFF0442A)),
-        gradLight = listOf(Color(0xFFFF9A3D), Color(0xFFE8551A), Color(0xFFC8360F)),
-        primaryDark = Color(0xFFFF8A3D), primaryLight = Color(0xFFB9470A),
-        onGradDark = Color(0xFF1C0D03), onGradLight = Color.White,
-        proteinDark = Color(0xFF7CC0FF), proteinLight = Color(0xFF1F6FC5),
-        stepsDark = Color(0xFF7BE0B0), stepsLight = Color(0xFF13845A),
-        goldDark = Color(0xFFFFC15E), goldLight = Color(0xFF9A6500),
-    ),
-    AccentPalette.PULSE to Palette(
-        "Pulse",
-        gradDark = listOf(Color(0xFFFF9F45), Color(0xFFFF3D7F), Color(0xFFB04DFF)),
-        gradLight = listOf(Color(0xFFFF8A2B), Color(0xFFE91E63), Color(0xFF8E24D9)),
-        primaryDark = Color(0xFFFF5C93), primaryLight = Color(0xFFC2185B),
-        onGradDark = Color.White, onGradLight = Color.White,
-        proteinDark = Color(0xFF4CC9F0), proteinLight = Color(0xFF0B7FAB),
-        stepsDark = Color(0xFF2EE6A8), stepsLight = Color(0xFF0E8A63),
-        goldDark = Color(0xFFFFC857), goldLight = Color(0xFF9A6500),
-    ),
-    AccentPalette.VOLT to Palette(
-        "Volt",
-        gradDark = listOf(Color(0xFFF2FF6B), Color(0xFFB8F23A), Color(0xFF4ED66B)),
-        gradLight = listOf(Color(0xFFC9EE2E), Color(0xFF8BD12B), Color(0xFF3BB55A)),
-        primaryDark = Color(0xFFC6F24E), primaryLight = Color(0xFF3F6E00),
-        onGradDark = Color(0xFF0E1405), onGradLight = Color(0xFF0E1405),
-        proteinDark = Color(0xFFA18CFF), proteinLight = Color(0xFF5B45D6),
-        stepsDark = Color(0xFF5EEAD4), stepsLight = Color(0xFF0F7C70),
-        goldDark = Color(0xFFFFD166), goldLight = Color(0xFF9A6500),
-    ),
-    AccentPalette.AURORA to Palette(
-        "Aurora",
-        gradDark = listOf(Color(0xFF4FE3F5), Color(0xFF5B8CFF), Color(0xFFA66BFF)),
-        gradLight = listOf(Color(0xFF14B8D4), Color(0xFF3D6DF2), Color(0xFF8A4DF0)),
-        primaryDark = Color(0xFF7FA8FF), primaryLight = Color(0xFF2F5BD8),
-        onGradDark = Color.White, onGradLight = Color.White,
-        proteinDark = Color(0xFFFF8A65), proteinLight = Color(0xFFC2471B),
-        stepsDark = Color(0xFF4ADE80), stepsLight = Color(0xFF15803D),
-        goldDark = Color(0xFFFFD166), goldLight = Color(0xFF9A6500),
-    ),
+private val Look = Palette(
+    gradDark = listOf(Color(0xFFFF9F45), Color(0xFFFF3D7F), Color(0xFFB04DFF)),
+    gradLight = listOf(Color(0xFFFF8A2B), Color(0xFFE91E63), Color(0xFF8E24D9)),
+    primaryDark = Color(0xFFFF5C93), primaryLight = Color(0xFFC2185B),
+    onGradDark = Color.White, onGradLight = Color.White,
+    proteinDark = Color(0xFF4CC9F0), proteinLight = Color(0xFF0B7FAB),
+    stepsDark = Color(0xFF2EE6A8), stepsLight = Color(0xFF0E8A63),
+    goldDark = Color(0xFFFFC857), goldLight = Color(0xFF9A6500),
 )
 
 private val DarkBg = Color(0xFF0B0C0E)
@@ -214,7 +180,7 @@ private fun extras(p: Palette, dark: Boolean): AgniColors {
     )
 }
 
-val LocalAgniColors = staticCompositionLocalOf { extras(Palettes.getValue(AccentPalette.EMBER), true) }
+val LocalAgniColors = staticCompositionLocalOf { extras(Look, true) }
 
 object Agni {
     val colors: AgniColors
@@ -232,7 +198,6 @@ private val AppShapes = Shapes(
 @Composable
 fun AgniTheme(
     mode: ThemeMode = ThemeMode.SYSTEM,
-    palette: AccentPalette = AccentPalette.PULSE,
     content: @Composable () -> Unit,
 ) {
     val dark = when (mode) {
@@ -240,7 +205,7 @@ fun AgniTheme(
         ThemeMode.LIGHT -> false
         ThemeMode.DARK -> true
     }
-    val p = Palettes.getValue(palette)
+    val p = Look
     CompositionLocalProvider(LocalAgniColors provides extras(p, dark)) {
         MaterialTheme(
             colorScheme = if (dark) darkScheme(p) else lightScheme(p),

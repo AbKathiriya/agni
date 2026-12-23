@@ -257,7 +257,7 @@ class BackupTest {
     fun settingsAndPlanChangesComeBack() = runBlocking {
         addRealRows()
         val wanted = Settings(
-            themeMode = ThemeMode.DARK, palette = AccentPalette.VOLT, heightCm = 170.0, age = 34,
+            themeMode = ThemeMode.DARK, heightCm = 170.0, age = 34,
             treatName = "Pizza = \"yes\"\nplease", startDay = today - 10, weightUnit = WeightUnit.LB,
             planOverrides = mapOf(today to "rest", today + 1 to "activity:Cricket"),
         )

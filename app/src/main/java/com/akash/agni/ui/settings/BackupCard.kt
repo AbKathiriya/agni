@@ -5,23 +5,37 @@ import android.net.Uri
 import android.provider.DocumentsContract
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.akash.agni.backup.AutoBackup
+import com.akash.agni.backup.AutoBackupState
+import com.akash.agni.backup.BackupRules
 import com.akash.agni.container
 import com.akash.agni.data.Backup
-import com.akash.agni.ui.components.AgniCard
-import com.akash.agni.ui.components.Muted
+import com.akash.agni.ui.poster.PillButton
+import com.akash.agni.ui.poster.PillStyle
+import com.akash.agni.ui.poster.PosterTheme
+import com.akash.agni.ui.poster.PosterType
+import com.akash.agni.ui.poster.SheetCard
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -41,14 +55,37 @@ private object BackupTask {
     val state = MutableStateFlow(State())
 }
 
-/** Export, restore and undo for all of the user's data. */
+/** What "Your data" shows about the export, the restore and the weekly backup. */
+data class BackupUi(
+    val lastExport: String? = null,
+    val busy: Boolean = false,
+    val message: String? = null,
+    val failed: Boolean = false,
+    val canUndo: Boolean = false,
+    val weekly: AutoBackupState = AutoBackupState(),
+    val running: Boolean = false,
+)
+
+class BackupActions(
+    val export: () -> Unit = {},
+    val restore: () -> Unit = {},
+    val undo: () -> Unit = {},
+    val setWeekly: (Boolean) -> Unit = {},
+    val backUpNow: () -> Unit = {},
+    val pickFolder: () -> Unit = {},
+)
+
+/** Export, restore, undo and the weekly copy of all of the user's data. */
 @Composable
 fun BackupCard() {
     val context = LocalContext.current.applicationContext
     val c = context.container
     val backup = remember { Backup(context, c.db, c.settings) { c.wear.pushToday() } }
+    val auto = remember { AutoBackup(context, c.settings, backup) }
     val state by BackupTask.state.collectAsStateWithLifecycle()
     val lastExport by c.settings.lastExportDay.collectAsStateWithLifecycle(initialValue = null)
+    val weekly by c.settings.autoBackup.collectAsStateWithLifecycle(initialValue = AutoBackupState())
+    val running by AutoBackup.running.collectAsStateWithLifecycle()
     val canUndo = remember(state) { backup.safetyCopy.exists() }
 
     /** Runs [work] on the app scope; it returns the next state. */
@@ -88,53 +125,102 @@ fun BackupCard() {
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) check(uri, undo = false)
     }
-
-    AgniCard {
-        Text("Your data", style = MaterialTheme.typography.titleMedium)
-        Muted("Save everything in one file, and bring it back later. The file is not locked, so keep it somewhere private.")
-        Muted(
-            lastExport?.let { "Last export: ${day(LocalDate.ofEpochDay(it))}" } ?: "You have no export yet",
-            style = MaterialTheme.typography.bodySmall,
-        )
-        Button(onClick = { exporter.launch("agni-${LocalDate.now()}.json") }, enabled = !state.busy, modifier = Modifier.fillMaxWidth()) {
-            Text("Export")
-        }
-        OutlinedButton(onClick = { picker.launch(arrayOf("*/*")) }, enabled = !state.busy, modifier = Modifier.fillMaxWidth()) {
-            Text("Restore")
-        }
-        if (canUndo) {
-            TextButton(onClick = { check(Uri.fromFile(backup.safetyCopy), undo = true) }, enabled = !state.busy) {
-                Text("Undo restore")
-            }
-        }
-        if (state.busy) Muted("Working…")
-        state.message?.let {
-            Text(
-                it, style = MaterialTheme.typography.bodyMedium,
-                color = if (state.failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
-            )
+    val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri != null) c.scope.launch {
+            // A provider that won't keep the permission can't be used; the switch stays as it was.
+            if (runCatching { auto.choose(uri) }.isSuccess) auto.run()
         }
     }
+    // Puts the weekly job back if it got lost. An existing one is left as it is.
+    LaunchedEffect(weekly.on) { if (weekly.on && weekly.folder != null) auto.schedule() }
+
+    BackupContent(
+        BackupUi(
+            lastExport = lastExport?.let { day(LocalDate.ofEpochDay(it)) },
+            busy = state.busy, message = state.message, failed = state.failed,
+            canUndo = canUndo, weekly = weekly, running = running,
+        ),
+        BackupActions(
+            export = { exporter.launch("agni-${LocalDate.now()}.json") },
+            restore = { picker.launch(arrayOf("*/*")) },
+            undo = { check(Uri.fromFile(backup.safetyCopy), undo = true) },
+            setWeekly = { on ->
+                if (on && weekly.folder == null) folderPicker.launch(null) else c.scope.launch { auto.setOn(on) }
+            },
+            backUpNow = { c.scope.launch { auto.run() } },
+            pickFolder = { folderPicker.launch(null) },
+        ),
+    )
 
     state.pending?.let { pending ->
         val dismiss = { BackupTask.state.value = BackupTask.State() }
         val summary = checkNotNull(pending.info.summary)
         val date = pending.info.exportedAt?.let { day(it.atZone(ZoneId.systemDefault()).toLocalDate()) }
         val what = if (pending.undo) "Your data before the last restore" else "Export of ${date ?: "an unknown date"}"
-        AlertDialog(
-            onDismissRequest = dismiss,
-            title = { Text(if (pending.undo) "Undo restore?" else "Restore?") },
-            text = { Text("$what: ${describe(summary)}. This replaces everything in the app now.") },
-            confirmButton = {
-                TextButton(onClick = {
-                    run("Could not restore. Your data did not change.") {
-                        val done = open(context, pending.uri).use { backup.restore(it) }
-                        BackupTask.State(message = "Restored ${describe(done)}.")
-                    }
-                }) { Text("Replace my data") }
+        RestoreDialog(
+            title = if (pending.undo) "Undo restore?" else "Restore?",
+            text = "$what: ${describe(summary)}. This replaces everything in the app now.",
+            onConfirm = {
+                run("Could not restore. Your data did not change.") {
+                    val done = open(context, pending.uri).use { backup.restore(it) }
+                    BackupTask.State(message = "Restored ${describe(done)}.")
+                }
             },
-            dismissButton = { TextButton(onClick = dismiss) { Text("Cancel") } },
+            onDismiss = dismiss,
         )
+    }
+}
+
+@Composable
+fun RestoreDialog(title: String, text: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = { Text(text) },
+        confirmButton = { TextButton(onClick = onConfirm) { Text("Replace my data") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
+}
+
+@Composable
+fun BackupContent(ui: BackupUi, actions: BackupActions, modifier: Modifier = Modifier) {
+    val colors = PosterTheme.colors
+    val busy = ui.busy || ui.running
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Quiet("Save everything in one file, and bring it back later. The file is not locked, so keep it somewhere private.")
+        Quiet(ui.lastExport?.let { "Last export: $it" } ?: "You have no export yet.")
+        PillButton("Export", actions.export, Modifier.fillMaxWidth(), enabled = !ui.busy)
+        PillButton("Restore", actions.restore, Modifier.fillMaxWidth(), style = PillStyle.Mist, enabled = !ui.busy)
+        if (ui.canUndo) {
+            PillButton("Undo restore", actions.undo, Modifier.fillMaxWidth(), style = PillStyle.Mist, enabled = !ui.busy)
+        }
+        if (ui.busy) Quiet("Working…")
+        ui.message?.let { Text(it, color = if (ui.failed) MaterialTheme.colorScheme.error else colors.onSheet, style = PosterType.detail) }
+
+        Row(
+            Modifier.fillMaxWidth().toggleable(ui.weekly.on, enabled = !busy, role = Role.Switch, onValueChange = actions.setWeekly)
+                .heightIn(min = 56.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text("Back up each week", Modifier.weight(1f), style = PosterType.strong)
+            Switch(checked = ui.weekly.on, onCheckedChange = null, enabled = !busy)
+        }
+        Quiet(
+            "Keeps the newest ${BackupRules.KEEP} files in a folder you pick. Google Drive usually can't be picked here, " +
+                "and a folder on this phone is lost with the phone, so export to Drive now and then.",
+        )
+        if (ui.weekly.folder != null) {
+            SheetCard(Modifier.fillMaxWidth()) {
+                Text("Folder: ${ui.weekly.folderName ?: "chosen folder"}", style = PosterType.strong)
+                Quiet(ui.weekly.lastDay?.let { "Last backup: ${day(LocalDate.ofEpochDay(it))}" } ?: "No backup yet")
+                ui.weekly.error?.let {
+                    Text(BackupRules.failureText(it), color = MaterialTheme.colorScheme.error, style = PosterType.detail)
+                }
+            }
+            PillButton(if (ui.running) "Backing up…" else "Back up now", actions.backUpNow, Modifier.fillMaxWidth(), style = PillStyle.Mist, enabled = !busy)
+            PillButton("Change folder", actions.pickFolder, Modifier.fillMaxWidth(), style = PillStyle.Mist, enabled = !busy)
+        }
     }
 }
 
