@@ -21,7 +21,16 @@ android {
         targetSdk = 35
         versionCode = buildNumber
         versionName = "0.1.$buildNumber"
+        // The pose detector brings large native code. Your phone needs only arm64; smoke.yml passes
+        // -Pagni.emulator to add the emulator's x86_64.
+        ndk {
+            abiFilters += "arm64-v8a"
+            if (project.hasProperty("agni.emulator")) abiFilters += "x86_64"
+        }
     }
+
+    // The pose detector is 28 MB of native code. Compressed in the APK, each update is a smaller download.
+    packaging { jniLibs { useLegacyPackaging = true } }
 
     signingConfigs {
         if (keystorePassword != null) {
@@ -96,6 +105,11 @@ dependencies {
     // brings the R8 rules that a minified build needs.
     implementation(libs.androidx.glance.appwidget)
     implementation(libs.androidx.work.runtime)
+    // Camera form check (ui/form): the pose model is inside the library.
+    implementation(libs.androidx.camera.camera2)
+    implementation(libs.androidx.camera.lifecycle)
+    implementation(libs.androidx.camera.view)
+    implementation(libs.mlkit.pose.detection)
     debugImplementation(libs.androidx.compose.ui.tooling)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
 

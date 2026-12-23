@@ -15,6 +15,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.akash.agni.ui.adjust.AdjustScreen
 import com.akash.agni.ui.food.FoodTab
+import com.akash.agni.ui.form.FormScreen
 import com.akash.agni.ui.guide.GuideScreen
 import com.akash.agni.ui.player.WorkoutPlayer
 import com.akash.agni.ui.poster.PosterTab
@@ -42,6 +43,8 @@ class AppNav(val controller: NavHostController) {
     fun adjust() = controller.navigate("adjust") { launchSingleTop = true }
     /** How to do one exercise, outside a workout. */
     fun guide(exerciseId: String) = controller.navigate("guide/$exerciseId") { launchSingleTop = true }
+    /** The camera check of one of its six moves, see ui/form. */
+    fun form(exerciseId: String) = controller.navigate("form/$exerciseId") { launchSingleTop = true }
     fun tips() = controller.navigate("tips") { launchSingleTop = true }
     fun settings() = controller.navigate("settings") { launchSingleTop = true }
     /** Only from a screen that is fully there, so that a double tap cannot take away the screen below too. */
@@ -67,6 +70,9 @@ fun AgniNav() {
         composable("settings") { SettingsPage(nav) }
         composable("guide/{id}", listOf(navArgument("id") { type = NavType.StringType })) { e ->
             GuideScreen(e.arguments?.getString("id").orEmpty(), nav)
+        }
+        composable("form/{id}", listOf(navArgument("id") { type = NavType.StringType })) { e ->
+            FormScreen(e.arguments?.getString("id").orEmpty(), nav)
         }
         composable("player/{plan}", listOf(navArgument("plan") { type = NavType.StringType })) { e ->
             WorkoutPlayer(e.arguments?.getString("plan").orEmpty(), nav)

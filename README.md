@@ -30,6 +30,8 @@ Every push to `main` builds an APK and a Play bundle (.aab) on GitHub Actions an
 | Adjust | You have 20, 30 or 45 minutes, and you are tired, okay or strong: the workout changes at once |
 | Player | How to do the move before the first set, reps and weights from your last session, the next goal, rest timer, coach voice, swaps for a busy machine, "Something hurts". It goes on after a call, a restart or an update |
 | Form guide | Setup, steps, breathing, common mistakes and an easier version of each exercise, with a figure that you move with a slider |
+| Camera check | A test, off by default (Settings): films a set of six moves from the side, counts the reps and looks for large faults. No video is saved or sent |
+| Widgets | Home screen: today's workout with Start, and the calories left with Log food |
 | Week | The plan with your usual times; move or swap a day, log an activity, history |
 | Food | Type or say "3 rotli, dal, chai" and confirm the list; undo; quick meals; your own recipes per katori; 101 foods in home portions |
 | You | Month, weight and waist trend, journal, check-ins, weekly review, rewards, tips |
@@ -110,6 +112,8 @@ The app checks GitHub for a newer build when you open Today, and Settings has a 
 - Workout plan and exercises: `shared/src/main/java/com/akash/agni/data/Training.kt`
 - Food list: `assets/foods.json` (seeded on first launch only; uninstall/clear data to reseed)
 - Streak, bank and step rules: `domain/DayRules.kt`; XP values: `domain/Engine.kt`
+- Camera check: `shared/.../form/` (angles, reps, faults), `ui/form/` (screens)
+- Widgets: `widget/`
 - Exercise guide: `assets/guide.json`; figures: `shared/.../figure/`
 - Coach rules: `shared/src/main/java/com/akash/agni/coach/`
 - Colors, type and shared screen parts: `ui/poster/`

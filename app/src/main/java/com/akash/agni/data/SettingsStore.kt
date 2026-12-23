@@ -45,6 +45,8 @@ data class Settings(
     val lengthUnit: LengthUnit = LengthUnit.IN,
     /** Per-date plan changes: epoch day -> workout id, "activity:<name>" or "rest". */
     val planOverrides: Map<Long, String> = emptyMap(),
+    /** The camera form check, a test feature (ui/form). */
+    val cameraCheck: Boolean = false,
 )
 
 /** The gym coach's choices. Gym alerts start when you say yes; the weekly weigh-in reminder starts on. */
@@ -87,6 +89,7 @@ class SettingsStore(private val store: DataStore<Preferences>) {
         val weightUnit = stringPreferencesKey("weight_unit")
         val lengthUnit = stringPreferencesKey("length_unit")
         val overrides = stringPreferencesKey("plan_overrides")
+        val cameraCheck = booleanPreferencesKey("camera_check")
     }
 
     val settings: Flow<Settings> = store.data.map(::read)
@@ -114,6 +117,7 @@ class SettingsStore(private val store: DataStore<Preferences>) {
                 val (day, value) = line.split("=", limit = 2).takeIf { it.size == 2 } ?: return@mapNotNull null
                 day.toLongOrNull()?.let { it to value }
             }.toMap(),
+            cameraCheck = p[K.cameraCheck] ?: d.cameraCheck,
         )
     }
 
@@ -134,6 +138,7 @@ class SettingsStore(private val store: DataStore<Preferences>) {
         p[K.startWeight] = s.startWeightKg
         p[K.weightUnit] = s.weightUnit.name
         p[K.lengthUnit] = s.lengthUnit.name
+        p[K.cameraCheck] = s.cameraCheck
         // Every change is kept: dropping old ones would turn a moved workout into a missed one.
         p[K.overrides] = s.planOverrides.entries
             .joinToString("\n") { (day, v) -> "$day=" + v.replace("\n", " ") }

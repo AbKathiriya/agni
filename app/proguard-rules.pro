@@ -5,3 +5,6 @@
 # Names stay as they are. The repo is public, so hiding them gains nothing, and a crash log from the phone
 # can be read without a mapping file.
 -dontobfuscate
+
+# ML Kit finds its parts by name and creates them by reflection (camera form check).
+-keep class * implements com.google.firebase.components.ComponentRegistrar { <init>(); }

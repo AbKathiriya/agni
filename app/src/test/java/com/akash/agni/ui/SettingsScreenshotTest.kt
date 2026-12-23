@@ -33,6 +33,7 @@ import com.akash.agni.data.DayKind
 import com.akash.agni.data.Settings
 import com.akash.agni.data.WeightUnit
 import com.akash.agni.health.RationaleContent
+import com.akash.agni.ui.form.CameraCheckSettingContent
 import com.akash.agni.ui.poster.LocalReducedMotion
 import com.akash.agni.ui.poster.PosterTheme
 import com.akash.agni.ui.settings.BackupContent
@@ -84,6 +85,7 @@ class SettingsScreenshotTest {
         SettingsContent(
             settingsUi(settings, 78.0), healthRow(HealthState.AVAILABLE, 7, 10),
             onBack = {}, onChange = {}, onHealth = {},
+            camera = { CameraCheckSettingContent(on = false, summary = emptyList(), onChange = {}) },
             data = {
                 BackupContent(
                     BackupUi(

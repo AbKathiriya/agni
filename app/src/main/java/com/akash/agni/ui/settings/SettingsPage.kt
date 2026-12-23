@@ -14,6 +14,7 @@ import com.akash.agni.container
 import com.akash.agni.data.DayKind
 import com.akash.agni.ui.AppNav
 import com.akash.agni.ui.LocalDark
+import com.akash.agni.ui.form.CameraCheckSetting
 import com.akash.agni.ui.poster.PosterTheme
 import com.akash.agni.update.UpdateCard
 import kotlinx.coroutines.launch
@@ -51,6 +52,7 @@ fun SettingsPage(nav: AppNav) {
             voiceOn = voiceOn,
             onVoice = { on -> scope.launch { store.setCoachVoice(on) } },
             coach = { CoachSettingsCard() },
+            camera = { CameraCheckSetting() },
             data = { BackupCard() },
             updates = { UpdateCard(manual = true) },
         )
