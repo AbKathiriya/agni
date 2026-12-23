@@ -54,12 +54,12 @@ class TodayStateTest {
         val ui = todayUi(TodaySample.data(plan, TodaySample.week(sunday)))
         assertEquals(TodayMode.REST, ui.mode)
         assertEquals("Plan next week", ui.primary)
-        assertEquals("6 days done this week. Next up: legs, tomorrow.", ui.reason)
+        assertEquals("6 days done this week. Next up: legs, tomorrow at 6:40.", ui.reason)
     }
 
     @Test fun `the time of the next workout comes from your own workouts`() {
         val plan = TodaySample.plan(sunday, null, AdviceKind.REST_DAY, "Rest well.", "Rest day.")
-        val mondays = (1L..2L).map { TodaySample.done(monday.minusWeeks(it), Plan.lowerCore) }
+        val mondays = (2L..3L).map { TodaySample.done(monday.minusWeeks(it), Plan.lowerCore) }
         val ui = todayUi(TodaySample.data(plan, mondays))
         assertEquals("Muscles grow when you rest. Next up: legs, tomorrow at 6:40.", ui.reason)
     }
