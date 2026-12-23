@@ -14,7 +14,7 @@ class UsualTimeTest {
             done(MON.minusWeeks(3), walk, 20, 0), done(MON.minusDays(1), walk, 7, 0))
         assertEquals(LocalTime.of(18, 40), u.time)
         assertEquals(UsualTime.Source.WEEKDAY, u.source)
-        assertEquals("You usually start at 6:40 on Mondays.", u.sentence)
+        assertEquals("You usually start at 6:40 pm on Mondays.", u.sentence)
     }
 
     @Test fun oneMondayFallsBackToWeekdaysThenToTheChosenTime() {

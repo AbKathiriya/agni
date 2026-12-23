@@ -41,7 +41,7 @@ class CoachSettingsScreenshotTest {
     private val state = CoachCardState(
         coach = CoachSettings(gymAlerts = true),
         usual = listOf(
-            "You usually start at 6:40 on Mondays.", "You usually start at 6:55 on weekdays.", "Other days: your time, 6:30 pm.",
+            "You usually start at 6:40 pm on Mondays.", "You usually start at 6:55 pm on weekdays.", "Other days: your time, 6:30 pm.",
         ),
         sleep = SleepAccess.ASK,
         pain = listOf("lower_back"),

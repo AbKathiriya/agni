@@ -214,7 +214,7 @@ private fun Choose(motion: Motion, selected: Int, onSelect: (Int) -> Unit) {
 @Composable
 private fun Step(title: String, detail: String? = null) {
     Column {
-        Text(title, style = PosterType.strong)
+        Text(title, style = if (detail == null) PosterType.row else PosterType.strong)
         if (detail != null) Text(detail, color = PosterTheme.colors.onSheetVariant, style = PosterType.detail)
     }
 }

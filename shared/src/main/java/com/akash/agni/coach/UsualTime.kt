@@ -48,16 +48,16 @@ data class UsualTime(
                 val sure = if (sameWeekday.size >= HIGH_SAMPLES && tight) Confidence.HIGH else Confidence.MEDIUM
                 val t = unshifted(mid)
                 return UsualTime(t, Source.WEEKDAY, sameWeekday.size, sure,
-                    "You usually start at ${t.label()} on ${day.dayOfWeek.label()}s.")
+                    "You usually start at ${t.fullLabel()} on ${day.dayOfWeek.label()}s.")
             }
             val sameType = starts.filterKeys { isWeekend(it.dayOfWeek) == isWeekend(day.dayOfWeek) }.values.toList()
             if (sameType.size >= MIN_DAY_TYPE) {
                 val t = unshifted(median(sameType))
                 val type = if (isWeekend(day.dayOfWeek)) "weekends" else "weekdays"
                 return UsualTime(t, Source.SAME_DAY_TYPE, sameType.size, Confidence.MEDIUM,
-                    "You usually start at ${t.label()} on $type.")
+                    "You usually start at ${t.fullLabel()} on $type.")
             }
-            return UsualTime(chosen, Source.CHOSEN, 0, Confidence.LOW, "Your gym time is set to ${chosen.label()}.")
+            return UsualTime(chosen, Source.CHOSEN, 0, Confidence.LOW, "Your gym time is set to ${chosen.fullLabel()}.")
         }
 
         private fun isWeekend(d: DayOfWeek) = d == DayOfWeek.SATURDAY || d == DayOfWeek.SUNDAY
