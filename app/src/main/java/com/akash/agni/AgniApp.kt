@@ -13,6 +13,7 @@ import com.akash.agni.data.Seeder
 import com.akash.agni.data.SettingsStore
 import com.akash.agni.domain.ActivityImporter
 import com.akash.agni.domain.Coach
+import com.akash.agni.domain.CoachBrain
 import com.akash.agni.domain.Engine
 import com.akash.agni.domain.Schedule
 import com.akash.agni.domain.SessionSaver
@@ -46,6 +47,8 @@ class AppContainer(context: Context) {
     val importer = ActivityImporter(db, health, settings)
     val coach = Coach(db, health)
     val schedule = Schedule(settings)
+    /** What to do today, and why. */
+    val brain = CoachBrain(db, settings, today)
     val sessions = SessionSaver(db, health, engine)
     /** Galaxy Watch companion: sends today's plan to the watch and saves workouts done on it. */
     val wear = WearSync(context, db, settings, engine, sessions)
@@ -56,6 +59,7 @@ class AppContainer(context: Context) {
     )
 
     init {
+        scope.launch { settings.ensurePlanStart() }
         scope.launch {
             settings.ensureStartDay()
             Seeder(context, db).seedIfEmpty()

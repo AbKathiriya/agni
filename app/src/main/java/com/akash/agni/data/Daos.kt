@@ -150,6 +150,10 @@ interface WorkoutDao {
     /** Most recent sets for an exercise, used to pre-fill weight and reps. */
     @Query("SELECT * FROM set_logs WHERE exerciseId = :exerciseId ORDER BY id DESC LIMIT 10")
     suspend fun recentSets(exerciseId: String): List<SetLog>
+
+    /** Every set of these days, in the order done. */
+    @Query("SELECT * FROM set_logs WHERE day BETWEEN :from AND :to ORDER BY id")
+    fun sets(from: Long, to: Long): Flow<List<SetLog>>
 }
 
 @Dao

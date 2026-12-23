@@ -137,6 +137,13 @@ class SettingsStore(private val store: DataStore<Preferences>) {
         store.edit { it[longPreferencesKey(LAST_EXPORT)] = day }
     }
 
+    /** The first day of the current exercise plan: week 1 of [com.akash.agni.coach.Progression]. */
+    val planStartDay: Flow<Long> = store.data.map { it[longPreferencesKey(PLAN_START)] ?: LocalDate.now().toEpochDay() }
+
+    suspend fun ensurePlanStart() {
+        store.edit { p -> if (p[longPreferencesKey(PLAN_START)] == null) p[longPreferencesKey(PLAN_START)] = LocalDate.now().toEpochDay() }
+    }
+
     /** Every stored key with its typed value, for [Backup]; new keys are included by themselves. */
     suspend fun exportRaw(): Map<String, Any> =
         store.data.first().asMap().entries.associate { (key, value) -> key.name to value }
@@ -162,5 +169,6 @@ class SettingsStore(private val store: DataStore<Preferences>) {
 
     companion object {
         const val LAST_EXPORT = "last_export_day"
+        const val PLAN_START = "plan_start_day"
     }
 }
