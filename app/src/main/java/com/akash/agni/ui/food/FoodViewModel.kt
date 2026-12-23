@@ -3,6 +3,7 @@ package com.akash.agni.ui.food
 import android.os.SystemClock
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.room.withTransaction
 import com.akash.agni.AppContainer
 import com.akash.agni.data.AgniDatabase
 import com.akash.agni.data.DayRecord
@@ -424,17 +425,20 @@ class FoodViewModel(
 
     fun saveQuick(id: Long, name: String, meal: Meal, items: List<Pair<Long, Double>>) = scope.launch {
         if (items.isEmpty()) return@launch
-        lock.withLock {
+        // One transaction, so a meal is never left with its name changed and its items gone.
+        lock.withLock { db.withTransaction {
             val mealId = if (id == 0L) db.savedMeals().insert(SavedMeal(name = name, meal = meal))
             else id.also { extras.update(SavedMeal(id, name, meal)) }
             db.savedMeals().deleteItems(mealId)
             db.savedMeals().insertItems(items.map { SavedMealItem(savedMealId = mealId, foodId = it.first, servings = it.second) })
-        }
+        } }
     }
 
     fun deleteQuick(meal: SavedMeal) = scope.launch {
-        db.savedMeals().deleteItems(meal.id)
-        db.savedMeals().delete(meal.id)
+        db.withTransaction {
+            db.savedMeals().deleteItems(meal.id)
+            db.savedMeals().delete(meal.id)
+        }
     }
 
     /** Changes apply to future logging. Meals already logged keep the values they were logged with. */
@@ -447,10 +451,12 @@ class FoodViewModel(
 
     /** Past logs are kept (they store their own copy); the food leaves search and any quick meals. */
     fun deleteFood(food: Food) = scope.launch {
-        db.foods().delete(food)
-        db.savedMeals().deleteItemsForFood(food.id)
-        db.savedMeals().deleteEmptyMeals()
-        extras.deleteRecipe(food.id)
+        db.withTransaction {
+            db.foods().delete(food)
+            db.savedMeals().deleteItemsForFood(food.id)
+            db.savedMeals().deleteEmptyMeals()
+            extras.deleteRecipe(food.id)
+        }
     }
 
     /** Puts [food] on a line he could not be understood on, and remembers the word for next time. */
@@ -477,7 +483,7 @@ class FoodViewModel(
      */
     fun saveRecipe(foodId: Long, name: String, makes: Double, items: List<Ingredient>) = scope.launch {
         val per = Recipes.perKatori(items, makes) ?: return@launch
-        lock.withLock {
+        lock.withLock { db.withTransaction {
             val old = if (foodId == 0L) null else db.foods().byId(foodId)
             val food = (old ?: Food(name = name, category = "My foods", unit = "katori", kcal = 0.0, protein = 0.0, carbs = 0.0, fat = 0.0, custom = true))
                 .copy(name = name, unit = "katori", kcal = per.kcal, protein = per.protein, carbs = per.carbs, fat = per.fat)
@@ -491,6 +497,6 @@ class FoodViewModel(
                     )
                 }
             )
-        }
+        } }
     }
 }

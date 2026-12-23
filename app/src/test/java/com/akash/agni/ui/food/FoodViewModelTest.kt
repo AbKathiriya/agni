@@ -282,8 +282,10 @@ class FoodViewModelTest {
         vm.saveQuick(0, "Lunch", Meal.LUNCH, listOf(dal to 1.0, rotli to 3.0)).join()
         val saved = await { it.quick.singleOrNull()?.items?.size == 2 }.quick.single()
         vm.saveQuick(saved.meal.id, "My lunch", Meal.DINNER, listOf(rotli to 2.0, dal to 1.0)).join()
-        val edited = await { it.quick.singleOrNull()?.meal?.name == "My lunch" && it.quick.single().items.size == 2 }.quick.single()
-        assertEquals(listOf(rotli, dal), edited.items.map { it.food.id })
+        // The name and the items arrive from two queries, so wait for both.
+        val edited = await { s ->
+            s.quick.singleOrNull()?.let { q -> q.meal.name == "My lunch" && q.items.map { it.food.id } == listOf(rotli, dal) } == true
+        }.quick.single()
         assertEquals(Meal.DINNER, edited.meal.meal)
         vm.deleteFood(byId(rotli)).join()
         assertEquals(listOf(dal), await { it.quick.single().items.size == 1 }.quick.single().items.map { it.food.id })
