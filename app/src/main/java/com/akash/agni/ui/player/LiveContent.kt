@@ -1,5 +1,6 @@
 package com.akash.agni.ui.player
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -9,12 +10,16 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -52,10 +57,11 @@ class LiveActions(
 )
 
 /** The set you are doing, with numbers that you can read from the floor. */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun LiveContent(ui: LiveUi, voiceOn: Boolean, actions: LiveActions) {
     val c = PosterTheme.colors
+    // With large text only the main button stays pinned, or there would be no room left to scroll in.
+    val large = LocalDensity.current.fontScale > 1.15f
     val motion = remember(ui.exerciseId) { ExercisePoses.motion(ui.exerciseId) }
     val pose = remember(motion) { motion?.pose?.invoke(if (motion.loops) .25f else 1f) }
     // A lying or sitting figure is wide: it gets room of its own under the numbers.
@@ -65,7 +71,7 @@ fun LiveContent(ui: LiveUi, voiceOn: Boolean, actions: LiveActions) {
     val hero = if (motion != null && pose != null) {
         HeroFigure(
             pose, "The ${ui.name.lowercase()}", PosterTheme.figureColors, motion.props,
-            originX = if (wide) .5f else .73f, dpPerUnit = 3f,
+            originX = if (wide) .5f else .73f, dpPerUnit = if (ui.mode == LiveMode.HOLD) 4.4f else 3f,
         )
     } else null
 
@@ -100,8 +106,8 @@ fun LiveContent(ui: LiveUi, voiceOn: Boolean, actions: LiveActions) {
                         }
                     }
                     LiveMode.HOLD -> {
-                        Text(ui.phaseWord.orEmpty(), Modifier.fillMaxWidth(.55f), style = PosterType.text(24.sp, 700, 1.15f))
-                        BigTimer(ui.secondsLeft, Modifier.fillMaxWidth(.55f), size = 130.sp)
+                        Text(ui.phaseWord.orEmpty(), style = PosterType.text(28.sp, 700, 1.15f))
+                        BigTimer(ui.secondsLeft, Modifier.fillMaxWidth(if (wide) 1f else .55f), size = if (wide) 190.sp else 130.sp)
                     }
                     LiveMode.INTERVALS -> {
                         PosterTitle(if (ui.hard) "Hard" else "Easy", Modifier.fillMaxWidth(.55f), size = 72.sp, maxLines = 1)
@@ -126,7 +132,7 @@ fun LiveContent(ui: LiveUi, voiceOn: Boolean, actions: LiveActions) {
                         style = PosterType.text(20.sp, 700, 1.2f),
                     )
                 }
-                if (wide) Spacer(Modifier.height(130.dp))
+                if (wide) Spacer(Modifier.height(if (ui.mode == LiveMode.HOLD) 190.dp else 130.dp))
             }
         },
         hero = hero,
@@ -143,37 +149,62 @@ fun LiveContent(ui: LiveUi, voiceOn: Boolean, actions: LiveActions) {
                 ui.weight?.let {
                     Stepper(it, ui.weightLabel, { actions.weight(-1) }, { actions.weight(1) }, "Less weight", "More weight")
                 }
-                PillButton(
-                    "Set done", actions.done, Modifier.fillMaxWidth(), icon = PosterIcons.Check, height = 76.dp,
-                    fontSize = 24.sp,
-                )
-            } else {
-                PosterActions(
-                    {
-                        if (ui.paused) {
-                            PillButton("Resume", actions.pause, it, icon = PosterIcons.Play, height = 76.dp, fontSize = 24.sp)
-                        } else {
-                            PillButton("Done", actions.done, it, icon = PosterIcons.Check, height = 76.dp, fontSize = 24.sp)
-                        }
-                    },
-                    {
-                        if (ui.paused) PillButton("Done", actions.done, it, PillStyle.Soft, height = 76.dp)
-                        else PillButton("Pause", actions.pause, it, PillStyle.Soft, icon = PosterIcons.Pause, height = 76.dp)
-                    },
-                )
             }
-            FlowRow(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                if (ui.canSwap) FloorTextButton("Machine is busy", actions.busy, Modifier.heightIn(min = 56.dp))
-                FloorTextButton("Something hurts", actions.hurt, Modifier.heightIn(min = 56.dp))
-            }
+            if (large) OtherButtons(ui, actions)
         },
         floorGap = 14.dp,
-        actionsBottom = 4.dp,
+        actionsBottom = 12.dp,
+        // The main button is pinned, so that large text or a small phone never pushes it off the screen.
+        bottomBar = {
+            CompositionLocalProvider(LocalContentColor provides c.field.onFloor) {
+                Column(
+                    Modifier.fillMaxWidth().background(c.field.floor).navigationBarsPadding()
+                        .padding(start = 20.dp, end = 20.dp, bottom = 4.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    MainButtons(ui, actions)
+                    if (!large) OtherButtons(ui, actions)
+                }
+            }
+        },
     )
+}
+
+@Composable
+private fun MainButtons(ui: LiveUi, actions: LiveActions) {
+    if (ui.mode == LiveMode.REPS) {
+        PillButton(
+            "Set done", actions.done, Modifier.fillMaxWidth(), icon = PosterIcons.Check, height = 76.dp,
+            fontSize = 24.sp,
+        )
+    } else {
+        PosterActions(
+            {
+                if (ui.paused) {
+                    PillButton("Resume", actions.pause, it, icon = PosterIcons.Play, height = 76.dp, fontSize = 24.sp)
+                } else {
+                    PillButton("Done", actions.done, it, icon = PosterIcons.Check, height = 76.dp, fontSize = 24.sp)
+                }
+            },
+            {
+                if (ui.paused) PillButton("Done", actions.done, it, PillStyle.Soft, height = 76.dp)
+                else PillButton("Pause", actions.pause, it, PillStyle.Soft, icon = PosterIcons.Pause, height = 76.dp)
+            },
+        )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun OtherButtons(ui: LiveUi, actions: LiveActions) {
+    FlowRow(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        if (ui.canSwap) FloorTextButton("Machine is busy", actions.busy, Modifier.heightIn(min = 56.dp))
+        FloorTextButton("Something hurts", actions.hurt, Modifier.heightIn(min = 56.dp))
+    }
 }
 
 private fun minutesLeft(seconds: Int) = "%d:%02d".format(seconds / 60, seconds % 60)

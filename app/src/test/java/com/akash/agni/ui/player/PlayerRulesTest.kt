@@ -1,5 +1,6 @@
 package com.akash.agni.ui.player
 
+import com.akash.agni.coach.RepAim
 import com.akash.agni.data.Guide
 import com.akash.agni.data.Kind
 import com.akash.agni.data.Plan
@@ -43,7 +44,7 @@ class PlayerRulesTest {
     }
 
     private fun moment(s: Session, history: List<Past> = emptyList(), unit: WeightUnit = WeightUnit.LB, pain: Set<String> = emptySet()) =
-        Moment(s, SessionEngine.secondsLeft(s, 300_000), 0, false, unit, history, "Because.", null, 12, pain)
+        Moment(s, SessionEngine.secondsLeft(s, 300_000), 0, false, unit, history, RepAim.Coaching("Because.", 20), null, pain)
 
     @Test
     fun firstDayWeightIsRoundedDownToAWeightThatExists() {
@@ -84,7 +85,21 @@ class PlayerRulesTest {
     @Test
     fun theFirstTimeShowsTheFirstDayWeight() {
         val ui = liveUi(moment(atSquat()), guide)
-        assertEquals("First day: try 15 to 25 lb. Because.", ui.coach)
+        // The coach's own first-time line names the weight, so it is not said twice.
+        assertEquals("Because.", ui.coach)
+        assertEquals("First day: try 15 to 25 lb.", liveUi(moment(atSquat()).copy(coaching = null), guide).coach)
+        assertEquals(10, ui.target)
+    }
+
+    @Test
+    fun theBigNumberAndTheCoachLineAgree() {
+        val history = listOf(past("goblet_squat", 1, reps = 11, set = 1))
+        val coaching = RepAim.Coaching("unused", 15, WeightUnit.LB.toKg(25.0), building = true)
+        val ui = liveUi(moment(atSquat(), history).copy(coaching = coaching), guide)
+        assertEquals(12, ui.target)
+        assertEquals("You did 11. Try 12. At 15 on every set you go up to 25 lb.", ui.coach)
+        // What is filled in stays last time's count, so that nothing is logged that you did not do.
+        assertEquals(12, ui.reps)
     }
 
     @Test
@@ -109,7 +124,7 @@ class PlayerRulesTest {
         val rest = restUi(moment(s), guide)
         assertTrue(rest.ask)
         assertNull(rest.conclusion)
-        assertEquals("Set 2 of 3: 12 reps, 20 lb", rest.nextTitle)
+        assertEquals("Set 2 of 3: aim for 10, 20 lb", rest.nextTitle)
         assertEquals("Start set 2", rest.startLabel)
     }
 

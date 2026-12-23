@@ -10,6 +10,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.Density
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.akash.agni.coach.RepAim
 import com.akash.agni.data.DayKind
 import com.akash.agni.data.Guide
 import com.akash.agni.data.Plan
@@ -89,7 +90,12 @@ class PlayerScreenshotTest {
         hard: Boolean = false,
         part: Int = 0,
         heart: Int? = 128,
-    ) = Moment(s, secondsLeft, part, hard, WeightUnit.LB, history, "You did 11. Aim for 15.", heart, 12)
+    ) = Moment(
+        s, secondsLeft, part, hard, WeightUnit.LB, history,
+        if (history.isEmpty()) RepAim.Coaching("First time. Try 15 to 25 lb. Go heavier if it is easy.", 20)
+        else RepAim.Coaching(null, 20, WeightUnit.LB.toKg(25.0), building = true),
+        heart,
+    )
 
     @Composable
     private fun Live(m: Moment) = LiveContent(liveUi(m, guide), voiceOn = true, LiveActions())
@@ -188,7 +194,7 @@ class PlayerScreenshotTest {
     private val monday = LocalDate.of(2026, 12, 21)
 
     private fun finished(completed: Boolean, better: Boolean = true) = doneUi(
-        "lower_core", Result(44, if (completed) 19 else 4, if (completed) 60 else 0, 128, completed),
+        "lower_core", Result(44, if (completed) 19 else 4, if (completed) 60 else 0, 128, completed, kcal = 212),
         if (better) listOf(Past("goblet_squat", 8, 1, 13, kg20, 0), Past("goblet_squat", 8, 2, 13, kg20, 0)) else emptyList(), history, WeightUnit.LB, monday,
         (1L..6L).map { monday.minusDays(it) }.toSet() - monday.minusDays(3), monday.minusDays(6), emptyMap(),
     )
@@ -225,7 +231,7 @@ class PlayerScreenshotTest {
 
     @Test fun menu() = shoot("player_menu") {
         Live(moment(secondSquatSet()))
-        MenuSheet(paused = false, canUndo = true, canGoBack = true, MenuActions()) {}
+        MenuSheet(paused = false, canUndo = true, canGoBack = true, MenuActions(), elapsedSec = 754) {}
     }
 
     @Test fun swaps() = shoot("player_swaps", DayKind.FULL) {

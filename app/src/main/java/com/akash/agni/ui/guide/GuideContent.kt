@@ -2,6 +2,7 @@ package com.akash.agni.ui.guide
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -12,6 +13,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -25,6 +28,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -54,6 +58,7 @@ import com.akash.agni.ui.poster.RoundIconButton
 import com.akash.agni.ui.poster.SegmentedTabs
 import com.akash.agni.ui.poster.SheetCard
 import com.akash.agni.ui.poster.SheetHeading
+import com.akash.agni.ui.poster.figureBounds
 import com.akash.agni.ui.poster.rememberReducedMotion
 
 /** Everything "How to do it" says about one exercise. */
@@ -173,19 +178,16 @@ fun GuideContent(
     )
 }
 
-/** The cues beside the figure that the slider moves. */
+/** The cues beside the figure that the slider moves, each at its body part where the pose allows it. */
 @Composable
 private fun Stage(ui: GuideUi, motion: Motion, t: () -> Float) {
-    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(.45f), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            ui.cues.forEach { Text(it, style = PosterType.strong) }
-        }
-        val modifier = Modifier.weight(.55f).height(240.dp)
-        val description = "Side view of the ${ui.name.lowercase()}"
+    val description = "Side view of the ${ui.name.lowercase()}"
+    val squat = ui.exerciseId == "goblet_squat"
+    val box = remember(motion) { if (squat) boxAround(motion, listOf(motion.pose(0f), motion.pose(1f))) else motion.viewBox }
+    val figure: @Composable (Modifier) -> Unit = { modifier ->
         if (motion.loops) {
             FigureView(motion, description, modifier)
-        } else if (ui.exerciseId == "goblet_squat") {
-            val box = remember(motion) { boxAround(motion, listOf(motion.pose(0f), motion.pose(1f))) }
+        } else if (squat) {
             val now = t()
             PoseView(
                 motion, motion.pose(now), box, description, modifier,
@@ -193,6 +195,20 @@ private fun Stage(ui: GuideUi, motion: Motion, t: () -> Float) {
             )
         } else {
             FigureView(motion, description, t, modifier)
+        }
+    }
+    // A figure that goes round, or a lying one, has no body part that a line could point at.
+    val pointed = remember(motion) {
+        !motion.loops && figureBounds(listOf(motion.pose(1f)), motion.props).let { it.height > it.width }
+    }
+    if (pointed) {
+        Callouts(ui.cues, motion, box, t, figure)
+    } else {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(.45f), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                ui.cues.forEach { Text(it, style = PosterType.strong) }
+            }
+            figure(Modifier.weight(.55f).height(240.dp))
         }
     }
 }
@@ -235,15 +251,20 @@ private fun ColumnScope.How(ui: GuideUi, onVideo: () -> Unit, onOffer: (String) 
         ui.cues.forEach { Step(it) }
     } else {
         SheetHeading("Set up")
-        g.setup.forEach { Step(it) }
+        g.setup.forEachIndexed { i, text -> Numbered(i + 1, text, PosterType.row) }
         SheetHeading("The move")
-        g.steps.forEach { Step(it) }
-        Step("Breathe", g.breathe)
-        g.tempo?.let {
-            Step("Pace", "${it.downSec} seconds down" + (if (it.pauseSec > 0) ", ${it.pauseSec} still" else "") + ", ${it.upSec} up.")
+        g.steps.forEachIndexed { i, text -> Numbered(i + 1, text, PosterType.strong) }
+        SheetCard(Modifier.fillMaxWidth()) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Step("Breathe", g.breathe)
+                g.tempo?.let {
+                    val still = if (it.pauseSec > 0) ", ${it.pauseSec} still" else ""
+                    Step("Pace", "${it.downSec} seconds down$still, ${it.upSec} up.")
+                }
+                Step("Feel it here", g.feel)
+                Step("Not here", g.notFeel)
+            }
         }
-        Step("Feel it here", g.feel)
-        Step("Not here", g.notFeel)
     }
     PillButton("Watch a video", onVideo, Modifier.fillMaxWidth(), style = PillStyle.Mist, icon = PosterIcons.Video, height = 56.dp)
     g?.source?.let { url ->
@@ -252,6 +273,17 @@ private fun ColumnScope.How(ui: GuideUi, onVideo: () -> Unit, onOffer: (String) 
             "Where this comes from", { runCatching { uri.openUri(url) } }, Modifier.fillMaxWidth(),
             style = PillStyle.Mist, height = 56.dp,
         )
+    }
+}
+
+/** One numbered step: the number gives the order at a glance. */
+@Composable
+private fun Numbered(number: Int, text: String, style: TextStyle) {
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Box(Modifier.size(28.dp).background(PosterTheme.colors.mist, CircleShape), contentAlignment = Alignment.Center) {
+            Text("$number", style = PosterType.label)
+        }
+        Text(text, Modifier.weight(1f).padding(top = 3.dp), style = style)
     }
 }
 
