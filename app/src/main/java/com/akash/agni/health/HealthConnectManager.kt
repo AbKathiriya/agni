@@ -354,7 +354,7 @@ class HealthConnectManager(private val context: Context) {
                         exerciseType = if (cardioOnly) ExerciseSessionRecord.EXERCISE_TYPE_WALKING
                         else ExerciseSessionRecord.EXERCISE_TYPE_STRENGTH_TRAINING,
                         title = title,
-                        metadata = Metadata(clientRecordId = "agni-workout-$sessionId", clientRecordVersion = 1),
+                        metadata = Metadata.manualEntry(clientRecordId = "agni-workout-$sessionId", clientRecordVersion = 1),
                     )
                 )
             )
@@ -387,7 +387,7 @@ class HealthConnectManager(private val context: Context) {
                         protein = Mass.grams(log.protein),
                         totalCarbohydrate = Mass.grams(log.carbs),
                         totalFat = Mass.grams(log.fat),
-                        metadata = Metadata(
+                        metadata = Metadata.manualEntry(
                             clientRecordId = "agni-food-${log.id}",
                             clientRecordVersion = System.currentTimeMillis(),
                         ),
@@ -411,7 +411,7 @@ class HealthConnectManager(private val context: Context) {
         if (!has(HealthPermission.getWritePermission(WeightRecord::class))) return false
         return runCatching {
             val now = Instant.now()
-            c.insertRecords(listOf(WeightRecord(time = now, zoneOffset = offset(now), weight = Mass.kilograms(kg))))
+            c.insertRecords(listOf(WeightRecord(time = now, zoneOffset = offset(now), weight = Mass.kilograms(kg), metadata = Metadata.manualEntry())))
             true
         }.getOrDefault(false)
     }
