@@ -171,6 +171,19 @@ def play_to_first_set():
     fail(f"The player did not reach a set. On screen: {on_screen()}")
 
 
+def log_food():
+    """Types into the food line. No scrolling here: a swipe across a keyboard types words of its own."""
+    for _ in range(3):
+        tap("3 rotli, dal, chai", scrolls=0)
+        time.sleep(2)
+        adb("shell", "input", "text", "dal")
+        time.sleep(3)
+        if tap(r"Add \d+ foods?", required=False, scrolls=0):
+            return
+        tap("Clear", required=False, scrolls=0)
+    fail(f"The food line did not offer to add the food. On screen: {on_screen()}")
+
+
 def phone():
     launch(".MainActivity", "first-start")
     for name in ("Week", "Food", "You", "Today"):
@@ -183,10 +196,7 @@ def phone():
     tap("Back", scrolls=8)
     # Food reads the bundled food list and writes to Room.
     tap("Food", scrolls=0)
-    tap("3 rotli, dal, chai")
-    adb("shell", "input", "text", "dal")
-    time.sleep(3)
-    tap(r"Add \d+ foods?")
+    log_food()
     screenshot("food-logged")
     # The tab bar is away while the keyboard is up. Back closes it.
     adb("shell", "input", "keyevent", "BACK")
