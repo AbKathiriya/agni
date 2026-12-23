@@ -104,6 +104,9 @@ data class WidgetShape(
     val wide: Boolean,
     val detail: Boolean,
     val protein: Boolean,
+    /** A narrow and low widget has no room for the headline next to both buttons. */
+    val tiny: Boolean,
+    val titleSp: Int,
     val titleLines: Int,
     val buttonDp: Int,
 )
@@ -114,6 +117,12 @@ fun widgetShape(widthDp: Float, heightDp: Float): WidgetShape {
         wide = wide,
         detail = heightDp >= if (wide) 110 else 160,
         protein = heightDp >= if (wide) 150 else 200,
+        tiny = !wide && heightDp < 130,
+        titleSp = when {
+            heightDp >= 220 -> 26
+            heightDp >= 160 -> 20
+            else -> 15
+        },
         titleLines = if (heightDp >= 160) 2 else 1,
         buttonDp = when {
             heightDp >= 170 -> 40

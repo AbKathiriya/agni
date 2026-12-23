@@ -8,7 +8,13 @@ import android.content.Context
 import android.content.Intent
 import androidx.glance.appwidget.updateAll
 import com.akash.agni.AppContainer
+import com.akash.agni.data.AgniDatabase
+import com.akash.agni.domain.CoachBrain
+import com.akash.agni.domain.Engine
+import com.akash.agni.domain.Today
 import com.akash.agni.domain.millisUntilMidnight
+import com.akash.agni.player.Session
+import com.akash.agni.workout.Finished
 import java.time.ZonedDateTime
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -18,12 +24,21 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 
 /** What the widgets show, again each time the plan, the food, the workout or the date changes it. */
+fun widgetStates(c: AppContainer): Flow<WidgetState> =
+    widgetStates(c.brain, c.engine, c.db, c.today, c.workout.session, c.workout.finished)
+
 @OptIn(ExperimentalCoroutinesApi::class)
-fun widgetStates(c: AppContainer): Flow<WidgetState> {
-    val sessions = c.today.date.flatMapLatest { c.db.workouts().sessions(it.toEpochDay(), it.toEpochDay()) }
-    return combine(c.brain.plan, c.engine.snapshot(), c.workout.session, c.workout.finished, sessions) {
-            plan, food, session, finished, done ->
-        widgetState(plan, food, session, finished?.failed == true, done)
+fun widgetStates(
+    brain: CoachBrain,
+    engine: Engine,
+    db: AgniDatabase,
+    today: Today,
+    session: Flow<Session?>,
+    finished: Flow<Finished?>,
+): Flow<WidgetState> {
+    val sessions = today.date.flatMapLatest { db.workouts().sessions(it.toEpochDay(), it.toEpochDay()) }
+    return combine(brain.plan, engine.snapshot(), session, finished, sessions) { plan, food, running, ended, done ->
+        widgetState(plan, food, running, ended?.failed == true, done)
     }.distinctUntilChanged()
 }
 

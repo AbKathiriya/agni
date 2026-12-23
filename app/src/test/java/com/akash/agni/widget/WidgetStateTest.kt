@@ -120,6 +120,8 @@ class WidgetStateTest {
     fun theSizesDecideWhatFits() {
         val small = widgetShape(110f, 110f)
         assertEquals(false, small.wide || small.detail || small.protein)
+        assertEquals(true, small.tiny)
+        assertEquals(false, widgetShape(170f, 180f).tiny)
         assertEquals(true, widgetShape(250f, 110f).wide)
         assertEquals(false, widgetShape(250f, 110f).protein)
         assertEquals(true, widgetShape(250f, 180f).protein)

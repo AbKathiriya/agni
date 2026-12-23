@@ -66,7 +66,9 @@ fun TodayWidgetContent(state: WidgetState) {
         GlanceModifier.fillMaxSize().appWidgetBackground().background(c.field).cornerRadius(24.dp)
             .clickable(actionStartActivity(openApp(context))),
     ) {
-        val top = GlanceModifier.fillMaxWidth().defaultWeight().padding(horizontal = 12.dp, vertical = 6.dp)
+        val side = if (shape.tiny) 8.dp else 12.dp
+        val space = if (shape.tiny) 2.dp else 6.dp
+        val top = GlanceModifier.fillMaxWidth().defaultWeight().padding(horizontal = side, vertical = space)
         if (shape.wide) {
             Row(top, verticalAlignment = Alignment.CenterVertically) {
                 Column(GlanceModifier.defaultWeight()) { Headline(state, shape, c) }
@@ -77,16 +79,17 @@ fun TodayWidgetContent(state: WidgetState) {
             }
         } else {
             Column(top, verticalAlignment = Alignment.CenterVertically) {
-                Headline(state, shape, c)
+                // In the smallest size the button stands for the headline.
+                if (!shape.tiny || button == null) Headline(state, shape, c)
                 if (button != null && tap != null) {
-                    Spacer(GlanceModifier.height(4.dp))
+                    if (!shape.tiny) Spacer(GlanceModifier.height(4.dp))
                     Pill(button.label, tap, c.action, c.onAction, shape.buttonDp.dp, GlanceModifier.fillMaxWidth())
                 }
             }
         }
         val food = state.food ?: return@Column
         val logFood = actionStartActivity(openFood(context))
-        val sheet = GlanceModifier.fillMaxWidth().background(c.sheet).padding(horizontal = 12.dp, vertical = 6.dp)
+        val sheet = GlanceModifier.fillMaxWidth().background(c.sheet).padding(horizontal = side, vertical = space)
         if (shape.wide) {
             Row(sheet, verticalAlignment = Alignment.CenterVertically) {
                 Column(GlanceModifier.defaultWeight()) {
@@ -98,9 +101,9 @@ fun TodayWidgetContent(state: WidgetState) {
             }
         } else {
             Column(sheet) {
-                Line(food.left, c.onSheet, 13.sp, FontWeight.Bold, lines = 2)
+                Line(food.left, c.onSheet, if (shape.tiny) 11.sp else 13.sp, FontWeight.Bold, lines = 2)
                 if (shape.protein) Line(food.protein, c.quiet, 12.sp, lines = 2)
-                Spacer(GlanceModifier.height(2.dp))
+                if (!shape.tiny) Spacer(GlanceModifier.height(2.dp))
                 Pill("Log food", logFood, c.accent, c.onAccent, shape.buttonDp.dp, GlanceModifier.fillMaxWidth())
             }
         }
@@ -109,9 +112,9 @@ fun TodayWidgetContent(state: WidgetState) {
 
 @Composable
 private fun Headline(state: WidgetState, shape: WidgetShape, c: WidgetColors) {
-    Line(state.title, c.onField, if (shape.titleLines > 1) 20.sp else 15.sp, FontWeight.Bold, lines = shape.titleLines)
+    Line(state.title, c.onField, shape.titleSp.sp, FontWeight.Bold, lines = shape.titleLines)
     // Without a button there is room for the second line even in a small widget.
-    if (state.detail != null && (shape.detail || state.button == null)) {
+    if (state.detail != null && (shape.detail || (state.button == null && !shape.tiny))) {
         Line(state.detail, c.onField, 12.sp, lines = if (shape.wide) 1 else 2)
     }
 }
