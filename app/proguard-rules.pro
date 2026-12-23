@@ -5,3 +5,6 @@
 # Names stay as they are. The repo is public, so hiding them gains nothing, and a crash log from the phone
 # can be read without a mapping file.
 -dontobfuscate
+
+# Health Connect sends protobuf messages below Android 14, and their fields are found by name.
+-keepclassmembers class androidx.health.platform.client.proto.** { <fields>; }

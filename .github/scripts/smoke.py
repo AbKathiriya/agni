@@ -183,7 +183,7 @@ def phone():
     tap("Back", scrolls=8)
     # Food reads the bundled food list and writes to Room.
     tap("Food", scrolls=0)
-    tap(r"What did you eat\?")
+    tap("3 rotli, dal, chai")
     adb("shell", "input", "text", "dal")
     time.sleep(3)
     tap(r"Add \d+ foods?")
@@ -266,11 +266,13 @@ def main():
     else:
         watch()
     check_alive("end")
-    print("--- reflection errors that the app caught, if any ---")
-    log = adb("logcat", "-d", "--pid", adb("shell", "pidof", PKG).split()[0], check=False)
-    for line in log.splitlines():
-        if re.search(r"ClassNotFoundException|NoSuchMethod|NoSuchField|InstantiationException", line):
-            print(line)
+    # A library that R8 broke can catch its own error, and then only the log shows it.
+    log = adb("logcat", "-d", check=False)
+    broken = [line for line in log.splitlines()
+              if re.search(r"Field \w+ for \S+ not found|(ClassNotFoundException|NoSuchMethod|NoSuchField).*com\.akash", line)]
+    if broken:
+        print("\n".join(broken[:20]))
+        fail("R8 removed something that is used by name.")
     print(f"{kind} smoke test passed")
 
 
