@@ -221,7 +221,7 @@ fun WorkoutPlayer(planValue: String, nav: AppNav) {
                         )
                     }
                 }
-                PosterTheme(kind, if (s.phase == Phase.REST) true else dark) {
+                PosterTheme(kind, dark || (s.phase == Phase.REST && !state.learn)) {
                     when (panel) {
                         Panel.MENU -> MenuSheet(
                             // The sheet itself holds a running timer, so only your own pause counts here.
