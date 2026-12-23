@@ -1,0 +1,1928 @@
+{
+ "disclaimer": "This app is not a doctor and cannot find the cause of pain.",
+ "emergency": {
+  "text": "Chest pain or pressure, fainting or trouble breathing: stop and call 911.",
+  "source": "https://www.mayoclinic.org/first-aid/first-aid-chest-pain/basics/art-20056705"
+ },
+ "safety": [
+  "Stop each set when you can still do 2 more good reps.",
+  "Breathe on every rep. Do not hold your breath hard.",
+  "End a dumbbell press like this: weights to your chest, then to your thighs. Then sit up.",
+  "Before a set, check the seat, the pin, the clips and the strap anchor.",
+  "If your form breaks, stop the set and use less weight next time."
+ ],
+ "exercises": [
+  {
+   "id": "goblet_squat",
+   "why": "It teaches you to squat and works your whole legs.",
+   "feel": "Thighs, buttocks and stomach.",
+   "notFeel": "Lower back or the front of your knees.",
+   "setup": [
+    "Stand with your feet about shoulder width apart.",
+    "Turn your toes a little out.",
+    "Hold one dumbbell upright against your chest, elbows down."
+   ],
+   "steps": [
+    "Tighten your stomach.",
+    "Sit down between your heels and keep your chest up.",
+    "Go as low as you can with flat heels and a flat back.",
+    "Push the floor away to stand up."
+   ],
+   "breathe": "Breathe in as you go down. Breathe out as you stand up.",
+   "tempo": {
+    "downSec": 3,
+    "pauseSec": 0,
+    "upSec": 1
+   },
+   "mistakes": [
+    {
+     "see": "Your knees fall in",
+     "fix": "Push your knees out, in line with your toes."
+    },
+    {
+     "see": "Your heels lift",
+     "fix": "Do not go as low. Move your feet a little wider."
+    },
+    {
+     "see": "Your chest drops",
+     "fix": "Keep the dumbbell close and your elbows down."
+    }
+   ],
+   "easier": "Sit down to a bench and stand up, with no weight.",
+   "harder": "Stop for 2 seconds at the bottom of each rep.",
+   "stop": "Stop for sharp pain in a knee, hip or your lower back.",
+   "startLb": {
+    "min": 15,
+    "max": 25,
+    "each": false
+   },
+   "voice": [
+    "Chest up",
+    "Knees out",
+    "Push the floor away"
+   ],
+   "learnFirst": null,
+   "source": "https://acefitness.org/education-and-resources/lifestyle/exercise-library/362/goblet-squat"
+  },
+  {
+   "id": "db_rdl",
+   "why": "It strengthens the back of your legs, which sitting does not train.",
+   "feel": "Back of your thighs and buttocks.",
+   "notFeel": "Lower back. It holds still and does not do the lifting.",
+   "setup": [
+    "Stand with your feet about hip width apart.",
+    "Hold a dumbbell in each hand in front of your thighs.",
+    "Bend your knees a little and pull your shoulders back."
+   ],
+   "steps": [
+    "Push your hips back. Keep your knee bend the same.",
+    "Slide the dumbbells down close to your legs.",
+    "Stop when your thighs stretch strongly or your back wants to bend.",
+    "Push your hips forward to stand tall."
+   ],
+   "breathe": "Breathe in and tighten your stomach going down. Breathe out standing up.",
+   "tempo": {
+    "downSec": 3,
+    "pauseSec": 0,
+    "upSec": 1
+   },
+   "mistakes": [
+    {
+     "see": "Your lower back rounds",
+     "fix": "Stop higher. Keep your chest open."
+    },
+    {
+     "see": "Your knees bend more and it becomes a squat",
+     "fix": "Keep your knees still. Send your hips back."
+    },
+    {
+     "see": "The dumbbells move away from your legs",
+     "fix": "Keep them touching or close to your legs."
+    }
+   ],
+   "easier": "cable_pull_through",
+   "harder": "Stop for 2 seconds at the lowest point.",
+   "stop": "Stop for lower back pain or pain that goes down a leg.",
+   "startLb": {
+    "min": 15,
+    "max": 25,
+    "each": true
+   },
+   "voice": [
+    "Hips back",
+    "Back flat",
+    "Squeeze and stand"
+   ],
+   "learnFirst": "cable_pull_through",
+   "source": "https://www.nsca.com/education/articles/kinetic-select/romanian-deadlift-rdl/"
+  },
+  {
+   "id": "split_squat",
+   "why": "It trains each leg alone and helps your balance.",
+   "feel": "Front thigh and buttock.",
+   "notFeel": "The front knee joint or your lower back.",
+   "setup": [
+    "Take one long step. Your feet stay in these places.",
+    "Keep your feet hip width apart, not on one line.",
+    "Hold dumbbells at your sides, or nothing."
+   ],
+   "steps": [
+    "Stand tall with your weight mostly on the front leg.",
+    "Drop the back knee straight down toward the floor.",
+    "Stop just above the floor.",
+    "Push through the front foot to stand up."
+   ],
+   "breathe": "Breathe in as you go down. Breathe out as you stand up.",
+   "tempo": {
+    "downSec": 2,
+    "pauseSec": 1,
+    "upSec": 1
+   },
+   "mistakes": [
+    {
+     "see": "Your front knee falls in",
+     "fix": "Point the knee the same way as your toes."
+    },
+    {
+     "see": "Your front heel lifts",
+     "fix": "Take a longer step."
+    },
+    {
+     "see": "You lean far forward",
+     "fix": "Use less weight and look ahead."
+    }
+   ],
+   "easier": "trx_split_squat",
+   "harder": "Take 3 seconds to go down.",
+   "stop": "Stop for sharp knee or hip pain.",
+   "startLb": {
+    "min": 0,
+    "max": 10,
+    "each": true
+   },
+   "voice": [
+    "Straight down",
+    "Front heel flat",
+    "Stand tall"
+   ],
+   "learnFirst": null,
+   "source": "https://www.sussex.ac.uk/sport/documents/1-split-squat.pdf"
+  },
+  {
+   "id": "trx_split_squat",
+   "why": "The strap gives you balance while you learn the split squat.",
+   "feel": "Front thigh and buttock.",
+   "notFeel": "The front knee joint, your arms or your shoulders.",
+   "setup": [
+    "Face the TRX anchor and hold the strap with one or both hands.",
+    "Take one long step. Your feet stay in these places.",
+    "Keep your feet hip width apart."
+   ],
+   "steps": [
+    "Stand tall and keep the strap tight.",
+    "Drop the back knee straight down.",
+    "Stop just above the floor.",
+    "Push through the front heel to stand up."
+   ],
+   "breathe": "Breathe in as you go down. Breathe out as you stand up.",
+   "tempo": {
+    "downSec": 2,
+    "pauseSec": 1,
+    "upSec": 1
+   },
+   "mistakes": [
+    {
+     "see": "You pull yourself up with your arms",
+     "fix": "Use the strap only for balance."
+    },
+    {
+     "see": "Your front knee falls in",
+     "fix": "Point the knee the same way as your toes."
+    }
+   ],
+   "easier": "Do not go as low.",
+   "harder": "split_squat",
+   "stop": "Stop for sharp knee or hip pain.",
+   "startLb": null,
+   "voice": [
+    "Straight down",
+    "Light on the strap",
+    "Push the floor"
+   ],
+   "learnFirst": null,
+   "source": "https://www.sussex.ac.uk/sport/documents/1-split-squat.pdf"
+  },
+  {
+   "id": "cable_pull_through",
+   "why": "It teaches you to bend at the hips with little load on your back.",
+   "feel": "Buttocks and back of your thighs.",
+   "notFeel": "Lower back or arms.",
+   "setup": [
+    "Set the rope on the low pulley of one tower.",
+    "Face away, straddle the cable and hold the rope between your legs.",
+    "Walk forward until the weight lifts off the stack."
+   ],
+   "steps": [
+    "Stand with feet a little wider than your hips and soft knees.",
+    "Push your hips back. Let your hands move back between your legs.",
+    "Push your hips forward to stand tall.",
+    "Squeeze your buttocks. Your arms only hang."
+   ],
+   "breathe": "Breathe in as your hips go back. Breathe out as you stand.",
+   "tempo": {
+    "downSec": 2,
+    "pauseSec": 1,
+    "upSec": 1
+   },
+   "mistakes": [
+    {
+     "see": "You pull with your arms",
+     "fix": "Keep your arms long. Move from your hips."
+    },
+    {
+     "see": "You squat down",
+     "fix": "Send your hips back, not down."
+    },
+    {
+     "see": "You lean back at the top",
+     "fix": "Stop when you stand straight."
+    }
+   ],
+   "easier": "Do the same hip movement with no weight.",
+   "harder": "db_rdl",
+   "stop": "Stop for lower back pain.",
+   "startLb": {
+    "min": 20,
+    "max": 40,
+    "each": false
+   },
+   "voice": [
+    "Hips back",
+    "Hips through",
+    "Squeeze"
+   ],
+   "learnFirst": null,
+   "source": null
+  },
+  {
+   "id": "leg_curl",
+   "why": "It trains the back of your thighs on a guided path.",
+   "feel": "Back of your thighs.",
+   "notFeel": "Behind the knee joint or your lower back.",
+   "setup": [
+    "Line your knee joints up with the pivot of the machine.",
+    "Put the lower pad just above your heels.",
+    "Lower the thigh pad until it holds you. Hold the handles."
+   ],
+   "steps": [
+    "Curl your heels down and back.",
+    "Stop for a moment.",
+    "Let your legs come back up slowly until almost straight."
+   ],
+   "breathe": "Breathe out as you curl. Breathe in on the way back.",
+   "tempo": {
+    "downSec": 1,
+    "pauseSec": 1,
+    "upSec": 3
+   },
+   "mistakes": [
+    {
+     "see": "The weight swings or bangs",
+     "fix": "Use less weight and go slowly."
+    },
+    {
+     "see": "Your hips lift off the seat",
+     "fix": "Make the thigh pad tighter and sit back."
+    },
+    {
+     "see": "You do half reps",
+     "fix": "Curl as far as is comfortable."
+    }
+   ],
+   "easier": "glute_bridge",
+   "harder": "Push with both legs and return with one.",
+   "stop": "Stop for pain behind the knee or a sudden cramp.",
+   "startLb": {
+    "min": 20,
+    "max": 40,
+    "each": false
+   },
+   "voice": [
+    "Heels down and back",
+    "Slow return"
+   ],
+   "learnFirst": null,
+   "source": null
+  },
+  {
+   "id": "leg_press",
+   "why": "It trains your legs hard with no weight to balance.",
+   "feel": "Thighs and buttocks.",
+   "notFeel": "Lower back or knee joints.",
+   "setup": [
+    "Sit with your back and hips flat on the pad.",
+    "Put your feet shoulder width apart in the middle of the platform.",
+    "Set the seat so your knees are bent about 90 degrees at the start."
+   ],
+   "steps": [
+    "Push through your whole foot until your legs are almost straight.",
+    "Keep a small bend in your knees at the end.",
+    "Come back slowly. Your hips stay on the pad."
+   ],
+   "breathe": "Breathe out as you push. Breathe in as you come back.",
+   "tempo": {
+    "downSec": 3,
+    "pauseSec": 0,
+    "upSec": 1
+   },
+   "mistakes": [
+    {
+     "see": "Your knees snap straight",
+     "fix": "Stop with a small bend."
+    },
+    {
+     "see": "Your hips curl off the pad",
+     "fix": "Do not go as low."
+    },
+    {
+     "see": "Your knees fall in",
+     "fix": "Keep your knees in line with your toes."
+    }
+   ],
+   "easier": "Use less weight and a shorter range.",
+   "harder": "Stop for 2 seconds at the bottom.",
+   "stop": "Stop for knee or lower back pain.",
+   "startLb": {
+    "min": 50,
+    "max": 90,
+    "each": false
+   },
+   "voice": [
+    "Whole foot",
+    "Soft knees",
+    "Slow back"
+   ],
+   "learnFirst": null,
+   "source": "https://www.unmc.edu/cfhl/_documents/leg_press_transcript.txt"
+  },
+  {
+   "id": "glute_bridge",
+   "why": "It wakes up your buttocks after a day of sitting.",
+   "feel": "Buttocks and back of your thighs.",
+   "notFeel": "Lower back.",
+   "setup": [
+    "Lie on your back with your knees bent.",
+    "Put your feet flat, hip width apart, near your hips.",
+    "Tighten your stomach so your lower back is flat."
+   ],
+   "steps": [
+    "Push through your heels.",
+    "Squeeze your buttocks and lift your hips.",
+    "Hold for 1 second at the top.",
+    "Lower slowly."
+   ],
+   "breathe": "Breathe out as you lift. Breathe in as you lower.",
+   "tempo": {
+    "downSec": 2,
+    "pauseSec": 1,
+    "upSec": 1
+   },
+   "mistakes": [
+    {
+     "see": "Your lower back arches",
+     "fix": "Stop when hips and knees make a line."
+    },
+    {
+     "see": "The back of your thighs cramps",
+     "fix": "Move your feet closer to your hips."
+    },
+    {
+     "see": "Your knees fall in or out",
+     "fix": "Keep your knees over your feet."
+    }
+   ],
+   "easier": "Lift only half way.",
+   "harder": "Hold a dumbbell on your hips.",
+   "stop": "Stop for lower back pain or a cramp that does not go away.",
+   "startLb": {
+    "min": 0,
+    "max": 25,
+    "each": false
+   },
+   "voice": [
+    "Squeeze up",
+    "Ribs down"
+   ],
+   "learnFirst": null,
+   "source": "https://www.acefitness.org/resources/everyone/exercise-library/49/glute-bridge/"
+  },
+  {
+   "id": "walking_lunge",
+   "why": "It trains each leg alone and helps your balance.",
+   "feel": "Thighs and buttocks.",
+   "notFeel": "Knee joints or lower back.",
+   "setup": [
+    "Find a clear, straight path.",
+    "Stand tall with your feet hip width apart.",
+    "Hold a dumbbell in each hand, or nothing."
+   ],
+   "steps": [
+    "Take a long step forward.",
+    "Lower the back knee toward the floor.",
+    "Push through the front foot and bring the back leg through."
+   ],
+   "breathe": "Breathe in as you lower. Breathe out as you push up.",
+   "tempo": {
+    "downSec": 2,
+    "pauseSec": 0,
+    "upSec": 1
+   },
+   "mistakes": [
+    {
+     "see": "You wobble",
+     "fix": "Keep your feet hip width apart, not on one line."
+    },
+    {
+     "see": "Your front knee falls in",
+     "fix": "Point the knee the same way as your toes."
+    }
+   ],
+   "easier": "split_squat",
+   "harder": "Hold heavier dumbbells.",
+   "stop": "Stop for sharp knee pain.",
+   "startLb": {
+    "min": 0,
+    "max": 10,
+    "each": true
+   },
+   "voice": [
+    "Long step",
+    "Stay tall"
+   ],
+   "learnFirst": "split_squat",
+   "source": null
+  },
+  {
+   "id": "step_up",
+   "why": "It builds the leg strength that you use on stairs.",
+   "feel": "Front thigh and buttock.",
+   "notFeel": "Knee joint or lower back.",
+   "setup": [
+    "Use a firm box or low step that cannot move.",
+    "Start with a box about as high as the middle of your shin.",
+    "Stand close with a dumbbell in each hand, or nothing."
+   ],
+   "steps": [
+    "Put your whole foot on the box.",
+    "Push through that foot and stand up.",
+    "Step down slowly. Do all reps, then change legs."
+   ],
+   "breathe": "Breathe out going up. Breathe in going down.",
+   "tempo": {
+    "downSec": 2,
+    "pauseSec": 0,
+    "upSec": 1
+   },
+   "mistakes": [
+    {
+     "see": "You jump off the back foot",
+     "fix": "Lift with the front leg."
+    },
+    {
+     "see": "Your heel hangs off the box",
+     "fix": "Put the whole foot on the box."
+    },
+    {
+     "see": "Your knee falls in",
+     "fix": "Keep the knee over your toes."
+    }
+   ],
+   "easier": "Use a lower step with no weight.",
+   "harder": "Take 3 seconds to step down.",
+   "stop": "Stop if the box moves or your knee hurts sharply.",
+   "startLb": {
+    "min": 0,
+    "max": 10,
+    "each": true
+   },
+   "voice": [
+    "Whole foot",
+    "Slow down"
+   ],
+   "learnFirst": null,
+   "source": "https://www.acefitness.org/resources/everyone/exercise-library/28/step-up/"
+  },
+  {
+   "id": "lat_pulldown",
+   "why": "It strengthens your upper back and helps your posture.",
+   "feel": "Sides of your back and front of your upper arms.",
+   "notFeel": "Neck, front of your shoulders or lower back.",
+   "setup": [
+    "Set the thigh pad so it holds your legs down.",
+    "Hold the bar a little wider than your shoulders.",
+    "Sit tall and lean back only a little."
+   ],
+   "steps": [
+    "Pull your shoulders down, away from your ears.",
+    "Pull your elbows down toward your sides.",
+    "Bring the bar toward your upper chest, in front of you.",
+    "Let the bar go up slowly until your arms are straight."
+   ],
+   "breathe": "Breathe out as you pull down. Breathe in as the bar goes up.",
+   "tempo": {
+    "downSec": 3,
+    "pauseSec": 1,
+    "upSec": 1
+   },
+   "mistakes": [
+    {
+     "see": "You rock back to move the weight",
+     "fix": "Use less weight and keep your body still."
+    },
+    {
+     "see": "Your shoulders shrug up",
+     "fix": "Pull your shoulders down before your arms bend."
+    },
+    {
+     "see": "The bar goes behind your neck",
+     "fix": "Always pull in front, to your chest."
+    }
+   ],
+   "easier": "band_pulldown",
+   "harder": "Hold for 2 seconds at your chest.",
+   "stop": "Stop for pinching pain in a shoulder.",
+   "startLb": {
+    "min": 40,
+    "max": 70,
+    "each": false
+   },
+   "voice": [
+    "Elbows down",
+    "Chest up",
+    "Slow return"
+   ],
+   "learnFirst": null,
+   "source": "https://www.acefitness.org/resources/everyone/exercise-library/158/seated-lat-pulldown/"
+  },
+  {
+   "id": "band_pulldown",
+   "why": "It trains your back when the pulldown machine is busy.",
+   "feel": "Sides of your back.",
+   "notFeel": "Neck or lower back.",
+   "setup": [
+    "Fix the band high on something that cannot move.",
+    "Check the band for cuts and check the anchor.",
+    "Kneel below it and hold the band with straight arms."
+   ],
+   "steps": [
+    "Pull your shoulders down.",
+    "Pull your elbows down to your ribs.",
+    "Go back up slowly."
+   ],
+   "breathe": "Breathe out as you pull. Breathe in as you go back.",
+   "tempo": {
+    "downSec": 3,
+    "pauseSec": 1,
+    "upSec": 1
+   },
+   "mistakes": [
+    {
+     "see": "You lean back to pull",
+     "fix": "Kneel tall and keep still."
+    },
+    {
+     "see": "The band snaps back",
+     "fix": "Control it all the way up."
+    }
+   ],
+   "easier": "Use a lighter band.",
+   "harder": "lat_pulldown",
+   "stop": "Stop for shoulder pain or if the anchor moves.",
+   "startLb": null,
+   "voice": [
+    "Elbows to ribs",
+    "Slow up"
+   ],
+   "learnFirst": null,
+   "source": null
+  },
+  {
+   "id": "chest_supported_row",
+   "why": "The bench holds your body, so your back muscles work and your lower back rests.",
+   "feel": "Middle and sides of your back.",
+   "notFeel": "Lower back or neck.",
+   "setup": [
+    "Set the bench at about 30 to 45 degrees.",
+    "Lie face down with your chest on the pad and feet on the floor.",
+    "Let the dumbbells hang with straight arms."
+   ],
+   "steps": [
+    "Pull your elbows back toward your hips.",
+    "Squeeze your shoulder blades together.",
+    "Lower slowly until your arms are straight."
+   ],
+   "breathe": "Breathe out as you pull. Breathe in as you lower.",
+   "tempo": {
+    "downSec": 2,
+    "pauseSec": 1,
+    "upSec": 1
+   },
+   "mistakes": [
+    {
+     "see": "Your chest lifts off the pad",
+     "fix": "Use less weight and stay down."
+    },
+    {
+     "see": "Your shoulders shrug",
+     "fix": "Keep your shoulders away from your ears."
+    }
+   ],
+   "easier": "Use lighter dumbbells.",
+   "harder": "Hold the top for 3 seconds.",
+   "stop": "Stop for shoulder or neck pain.",
+   "startLb": {
+    "min": 10,
+    "max": 20,
+    "each": true
+   },
+   "voice": [
+    "Elbows to hips",
+    "Chest stays down",
+    "Slow down"
+   ],
+   "learnFirst": null,
+   "source": null
+  },
+  {
+   "id": "db_row",
+   "why": "It strengthens each side of your back.",
+   "feel": "Side of your back and front of your upper arm.",
+   "notFeel": "Lower back or neck.",
+   "setup": [
+    "Put one knee and the same side hand on the bench.",
+    "Put the other foot firmly on the floor.",
+    "Keep your back flat and let the dumbbell hang."
+   ],
+   "steps": [
+    "Pull your elbow back toward your hip, close to your side.",
+    "Stop before your body turns.",
+    "Lower slowly until your arm is straight."
+   ],
+   "breathe": "Breathe out as you pull. Breathe in as you lower.",
+   "tempo": {
+    "downSec": 2,
+    "pauseSec": 1,
+    "upSec": 1
+   },
+   "mistakes": [
+    {
+     "see": "Your body twists open",
+     "fix": "Keep hips and shoulders facing the floor."
+    },
+    {
+     "see": "You curl the weight",
+     "fix": "Lead with your elbow."
+    },
+    {
+     "see": "Your back rounds",
+     "fix": "Look down and push the bench away."
+    }
+   ],
+   "easier": "Use a lighter dumbbell.",
+   "harder": "Hold the top for 3 seconds.",
+   "stop": "Stop for lower back pain.",
+   "startLb": {
+    "min": 15,
+    "max": 25,
+    "each": false
+   },
+   "voice": [
+    "Elbow to hip",
+    "Flat back",
+    "No twist"
+   ],
+   "learnFirst": null,
+   "source": "https://www.acefitness.org/resources/everyone/exercise-library/126/single-arm-row/"
+  },
+  {
+   "id": "trx_row",
+   "why": "It trains your back with your own body weight.",
+   "feel": "Middle of your back and front of your upper arms.",
+   "notFeel": "Lower back or neck.",
+   "setup": [
+    "Check that the TRX anchor is secure.",
+    "Face the anchor and hold the handles.",
+    "Walk your feet forward and lean back with straight arms."
+   ],
+   "steps": [
+    "Keep your body in one straight line.",
+    "Pull your chest to the handles with your elbows back.",
+    "Lower slowly until your arms are straight."
+   ],
+   "breathe": "Breathe out as you pull. Breathe in as you lower.",
+   "tempo": {
+    "downSec": 2,
+    "pauseSec": 1,
+    "upSec": 1
+   },
+   "mistakes": [
+    {
+     "see": "Your hips sag",
+     "fix": "Squeeze your buttocks and stay straight."
+    },
+    {
+     "see": "Your shoulders shrug",
+     "fix": "Keep your shoulders down."
+    }
+   ],
+   "easier": "Stand more upright.",
+   "harder": "Walk your feet further forward.",
+   "stop": "Stop for shoulder pain or if your feet slip.",
+   "startLb": null,
+   "voice": [
+    "Body straight",
+    "Chest to handles",
+    "Slow down"
+   ],
+   "learnFirst": null,
+   "source": null
+  },
+  {
+   "id": "cable_row",
+   "why": "It balances hours of bending over a desk.",
+   "feel": "Middle of your back and front of your upper arms.",
+   "notFeel": "Lower back.",
+   "setup": [
+    "Sit with your feet on the plate and knees a little bent.",
+    "Hold the handle with straight arms.",
+    "Sit tall with your chest up."
+   ],
+   "steps": [
+    "Pull your elbows back close to your ribs.",
+    "Bring the handle to your stomach and squeeze for a moment.",
+    "Straighten your arms slowly."
+   ],
+   "breathe": "Breathe out as you pull. Breathe in as you return.",
+   "tempo": {
+    "downSec": 2,
+    "pauseSec": 1,
+    "upSec": 1
+   },
+   "mistakes": [
+    {
+     "see": "Your body swings",
+     "fix": "Use less weight and stay upright."
+    },
+    {
+     "see": "Your back rounds forward",
+     "fix": "Keep your chest up and reach with your arms."
+    },
+    {
+     "see": "Your shoulders shrug",
+     "fix": "Keep your shoulders down."
+    }
+   ],
+   "easier": "Use less weight.",
+   "harder": "Hold the squeeze for 3 seconds.",
+   "stop": "Stop for lower back pain.",
+   "startLb": {
+    "min": 30,
+    "max": 50,
+    "each": false
+   },
+   "voice": [
+    "Elbows back",
+    "Sit tall",
+    "Slow return"
+   ],
+   "learnFirst": null,
+   "source": "https://www.acefitness.org/resources/everyone/exercise-library/48/seated-row/"
+  },
+  {
+   "id": "db_bench",
+   "why": "It is your main push for chest, shoulders and arms.",
+   "feel": "Chest, back of your upper arms and front of your shoulders.",
+   "notFeel": "Shoulder joints or lower back.",
+   "setup": [
+    "Sit with the dumbbells on your thighs, then lie back.",
+    "Put your feet flat on the floor.",
+    "Pull your shoulder blades back and down into the bench."
+   ],
+   "steps": [
+    "Start with straight arms above your chest.",
+    "Lower slowly toward the middle of your chest.",
+    "Keep your elbows about 45 degrees from your sides.",
+    "Press up until your arms are almost straight."
+   ],
+   "breathe": "Breathe in as you lower. Breathe out as you press.",
+   "tempo": {
+    "downSec": 3,
+    "pauseSec": 0,
+    "upSec": 1
+   },
+   "mistakes": [
+    {
+     "see": "Your elbows point straight out",
+     "fix": "Bring them closer to your ribs."
+    },
+    {
+     "see": "Your wrists bend back",
+     "fix": "Keep your wrists straight above your elbows."
+    },
+    {
+     "see": "You bounce or bang the weights",
+     "fix": "Move slowly and keep control."
+    }
+   ],
+   "easier": "machine_chest_press",
+   "harder": "Stop for 2 seconds at the bottom.",
+   "stop": "Stop for shoulder pain. Stop 2 reps before you cannot lift.",
+   "startLb": {
+    "min": 15,
+    "max": 25,
+    "each": true
+   },
+   "voice": [
+    "Shoulders back",
+    "Elbows in",
+    "Press up"
+   ],
+   "learnFirst": null,
+   "source": "https://www.acefitness.org/resources/everyone/exercise-library/19/chest-press/"
+  },
+  {
+   "id": "machine_chest_press",
+   "why": "The machine guides the weight, so you can push safely alone.",
+   "feel": "Chest and back of your upper arms.",
+   "notFeel": "Shoulder joints or lower back.",
+   "setup": [
+    "Set the seat so the handles are at the middle of your chest.",
+    "Put your feet flat on the floor.",
+    "Pull your shoulder blades back against the pad."
+   ],
+   "steps": [
+    "Press forward slowly.",
+    "Stop just before your elbows lock.",
+    "Come back slowly. Your shoulders stay on the pad."
+   ],
+   "breathe": "Breathe out as you press. Breathe in as you return.",
+   "tempo": {
+    "downSec": 3,
+    "pauseSec": 1,
+    "upSec": 1
+   },
+   "mistakes": [
+    {
+     "see": "Your shoulders roll forward",
+     "fix": "Keep them on the pad."
+    },
+    {
+     "see": "Your lower back arches hard",
+     "fix": "Use less weight."
+    },
+    {
+     "see": "The handles start behind your chest",
+     "fix": "Change the seat or the start position."
+    }
+   ],
+   "easier": "Use less weight.",
+   "harder": "db_bench",
+   "stop": "Stop for pain in a shoulder.",
+   "startLb": {
+    "min": 20,
+    "max": 40,
+    "each": false
+   },
+   "voice": [
+    "Back on pad",
+    "Press out",
+    "Slow back"
+   ],
+   "learnFirst": null,
+   "source": "https://www.acefitness.org/resources/everyone/exercise-library/188/seated-chest-press/"
+  },
+  {
+   "id": "incline_pushup",
+   "why": "It builds push strength at a height that you can control.",
+   "feel": "Chest, back of your upper arms and stomach.",
+   "notFeel": "Lower back or wrists.",
+   "setup": [
+    "Push the bench against the wall so it cannot slide.",
+    "Put your hands on the edge, a little wider than your shoulders.",
+    "Walk your feet back until your body is straight."
+   ],
+   "steps": [
+    "Tighten your stomach and buttocks.",
+    "Lower your chest toward the edge.",
+    "Push away until your arms are straight."
+   ],
+   "breathe": "Breathe in as you lower. Breathe out as you push.",
+   "tempo": {
+    "downSec": 2,
+    "pauseSec": 0,
+    "upSec": 1
+   },
+   "mistakes": [
+    {
+     "see": "Your hips sag or lift",
+     "fix": "Move your body as one straight piece."
+    },
+    {
+     "see": "Your elbows point straight out",
+     "fix": "Point them back at about 45 degrees."
+    },
+    {
+     "see": "Your head drops first",
+     "fix": "Lead with your chest."
+    }
+   ],
+   "easier": "Use a higher support that cannot move, such as a wall.",
+   "harder": "knee_pushup",
+   "stop": "Stop for wrist or shoulder pain.",
+   "startLb": null,
+   "voice": [
+    "Body straight",
+    "Chest to edge",
+    "Push away"
+   ],
+   "learnFirst": null,
+   "source": null
+  },
+  {
+   "id": "knee_pushup",
+   "why": "It is a floor push-up with less of your weight.",
+   "feel": "Chest, back of your upper arms and stomach.",
+   "notFeel": "Lower back or wrists.",
+   "setup": [
+    "Kneel on a mat.",
+    "Put your hands a little wider than your shoulders.",
+    "Move forward until your shoulders are above your hands."
+   ],
+   "steps": [
+    "Make a straight line from your knees to your head.",
+    "Lower your chest close to the floor.",
+    "Push up until your arms are straight."
+   ],
+   "breathe": "Breathe in as you lower. Breathe out as you push.",
+   "tempo": {
+    "downSec": 2,
+    "pauseSec": 0,
+    "upSec": 1
+   },
+   "mistakes": [
+    {
+     "see": "Your hips stay back",
+     "fix": "Move your shoulders over your hands."
+    },
+    {
+     "see": "Your lower back sags",
+     "fix": "Tighten your stomach and buttocks."
+    }
+   ],
+   "easier": "incline_pushup",
+   "harder": "pushup",
+   "stop": "Stop for wrist, shoulder or knee pain.",
+   "startLb": null,
+   "voice": [
+    "Straight to knees",
+    "Chest down",
+    "Push up"
+   ],
+   "learnFirst": "incline_pushup",
+   "source": "https://www.acefitness.org/resources/everyone/exercise-library/13/bent-knee-push-up/"
+  },
+  {
+   "id": "pushup",
+   "why": "It trains your chest, arms and stomach with no equipment.",
+   "feel": "Chest, back of your upper arms and stomach.",
+   "notFeel": "Lower back or wrists.",
+   "setup": [
+    "Put your hands flat, a little wider than your shoulders.",
+    "Put your shoulders above your hands.",
+    "Step your feet back into a straight line."
+   ],
+   "steps": [
+    "Tighten your stomach and buttocks.",
+    "Lower your chest toward the floor.",
+    "Push the floor away until your arms are straight."
+   ],
+   "breathe": "Breathe in as you lower. Breathe out as you push.",
+   "tempo": {
+    "downSec": 2,
+    "pauseSec": 0,
+    "upSec": 1
+   },
+   "mistakes": [
+    {
+     "see": "Your hips sag",
+     "fix": "Finish the set on your knees."
+    },
+    {
+     "see": "Your elbows point straight out",
+     "fix": "Point them back at about 45 degrees."
+    }
+   ],
+   "easier": "knee_pushup",
+   "harder": "Take 3 seconds to go down.",
+   "stop": "Stop for wrist or shoulder pain.",
+   "startLb": null,
+   "voice": [
+    "Body straight",
+    "Elbows back",
+    "Push the floor"
+   ],
+   "learnFirst": "knee_pushup",
+   "source": "https://www.acefitness.org/resources/everyone/exercise-library/41/push-up/"
+  },
+  {
+   "id": "db_shoulder_press",
+   "why": "It builds the strength to lift things above your head.",
+   "feel": "Shoulders and back of your upper arms.",
+   "notFeel": "Lower back or neck.",
+   "setup": [
+    "Sit with your head and back on an upright bench.",
+    "Put your feet flat on the floor.",
+    "Hold the dumbbells at shoulder height, palms forward."
+   ],
+   "steps": [
+    "Tighten your stomach.",
+    "Press up and a little in, with elbows a little forward.",
+    "Stop just before your elbows lock.",
+    "Lower slowly to shoulder height."
+   ],
+   "breathe": "Breathe out as you press. Breathe in as you lower.",
+   "tempo": {
+    "downSec": 3,
+    "pauseSec": 0,
+    "upSec": 1
+   },
+   "mistakes": [
+    {
+     "see": "Your lower back arches",
+     "fix": "Pull your ribs down or use less weight."
+    },
+    {
+     "see": "Your elbows point straight out",
+     "fix": "Bring your elbows a little forward."
+    },
+    {
+     "see": "Your head pushes forward",
+     "fix": "Keep your chin in."
+    }
+   ],
+   "easier": "machine_shoulder_press",
+   "harder": "Stop for 2 seconds at the bottom.",
+   "stop": "Stop for pinching pain at the top of a shoulder.",
+   "startLb": {
+    "min": 5,
+    "max": 15,
+    "each": true
+   },
+   "voice": [
+    "Ribs down",
+    "Press up",
+    "Slow down"
+   ],
+   "learnFirst": null,
+   "source": "https://www.acefitness.org/resources/everyone/exercise-library/45/seated-overhead-press/"
+  },
+  {
+   "id": "machine_shoulder_press",
+   "why": "The machine guides the weight above your head.",
+   "feel": "Shoulders and back of your upper arms.",
+   "notFeel": "Lower back or neck.",
+   "setup": [
+    "Set the seat so the handles start at about ear height.",
+    "Put your back on the pad and your feet flat.",
+    "Hold the handles with straight wrists."
+   ],
+   "steps": [
+    "Press up slowly.",
+    "Stop just before your elbows lock.",
+    "Come down slowly to the start."
+   ],
+   "breathe": "Breathe out as you press. Breathe in as you lower.",
+   "tempo": {
+    "downSec": 3,
+    "pauseSec": 0,
+    "upSec": 1
+   },
+   "mistakes": [
+    {
+     "see": "Your back leaves the pad",
+     "fix": "Use less weight."
+    },
+    {
+     "see": "Your shoulders shrug",
+     "fix": "Keep your shoulders away from your ears."
+    }
+   ],
+   "easier": "Use less weight.",
+   "harder": "db_shoulder_press",
+   "stop": "Stop for pinching pain in a shoulder.",
+   "startLb": {
+    "min": 10,
+    "max": 30,
+    "each": false
+   },
+   "voice": [
+    "Back on pad",
+    "Press up",
+    "Slow down"
+   ],
+   "learnFirst": null,
+   "source": null
+  },
+  {
+   "id": "dead_bug",
+   "why": "It teaches your stomach to hold still while arms and legs move.",
+   "feel": "Deep stomach muscles.",
+   "notFeel": "Lower back or neck.",
+   "setup": [
+    "Lie on your back with your arms pointing at the ceiling.",
+    "Lift your knees over your hips, bent 90 degrees.",
+    "Press your lower back gently into the floor."
+   ],
+   "steps": [
+    "Lower one arm and the opposite leg slowly.",
+    "Go only as far as your back stays down.",
+    "Come back and change sides."
+   ],
+   "breathe": "Breathe out as you reach. Breathe in as you come back.",
+   "tempo": {
+    "downSec": 3,
+    "pauseSec": 0,
+    "upSec": 2
+   },
+   "mistakes": [
+    {
+     "see": "Your lower back lifts",
+     "fix": "Do not reach as far."
+    },
+    {
+     "see": "You rush",
+     "fix": "Count 3 slow seconds."
+    },
+    {
+     "see": "You hold your breath",
+     "fix": "Blow out as you reach."
+    }
+   ],
+   "easier": "Keep your arms still and tap one heel at a time.",
+   "harder": "Hold for 2 seconds at full reach.",
+   "stop": "Stop for lower back or neck pain.",
+   "startLb": null,
+   "voice": [
+    "Back down",
+    "Reach slowly",
+    "Breathe out"
+   ],
+   "learnFirst": null,
+   "source": "https://www.acefitness.org/resources/everyone/exercise-library/147/supine-dead-bug/"
+  },
+  {
+   "id": "plank",
+   "why": "It builds a firm middle that protects you in other lifts.",
+   "feel": "Stomach and buttocks.",
+   "notFeel": "Lower back or shoulder joints.",
+   "setup": [
+    "Lie face down on a mat.",
+    "Put your elbows under your shoulders.",
+    "Put your toes on the floor."
+   ],
+   "steps": [
+    "Lift your body into a straight line.",
+    "Squeeze your buttocks and tighten your stomach.",
+    "Hold and keep breathing.",
+    "Lower slowly."
+   ],
+   "breathe": "Breathe slowly all the time.",
+   "tempo": null,
+   "mistakes": [
+    {
+     "see": "Your lower back sags",
+     "fix": "Squeeze your buttocks, or go on your knees."
+    },
+    {
+     "see": "Your hips are high",
+     "fix": "Lower them in line with your shoulders."
+    },
+    {
+     "see": "You hold your breath",
+     "fix": "Count your breaths."
+    }
+   ],
+   "easier": "Do the plank on your knees.",
+   "harder": "Hold longer, or squeeze harder.",
+   "stop": "Stop if you feel it in your lower back.",
+   "startLb": null,
+   "voice": [
+    "Squeeze your buttocks",
+    "Ribs down",
+    "Keep breathing"
+   ],
+   "learnFirst": null,
+   "source": "https://www.acefitness.org/resources/everyone/exercise-library/32/front-plank/"
+  },
+  {
+   "id": "side_plank",
+   "why": "It strengthens the sides of your middle.",
+   "feel": "Side of your stomach and side of your hip.",
+   "notFeel": "Lower back or shoulder joint.",
+   "setup": [
+    "Lie on your side on a mat.",
+    "Put your elbow under your shoulder.",
+    "Put one foot on the other, or one in front."
+   ],
+   "steps": [
+    "Lift your hips until your body is straight.",
+    "Hold. Do not roll forward or back.",
+    "Lower slowly and change sides."
+   ],
+   "breathe": "Breathe slowly all the time.",
+   "tempo": null,
+   "mistakes": [
+    {
+     "see": "Your hips drop",
+     "fix": "Lift your hips to the ceiling."
+    },
+    {
+     "see": "You roll forward",
+     "fix": "Keep one shoulder above the other."
+    },
+    {
+     "see": "Your shoulder sinks",
+     "fix": "Push the floor away with your forearm."
+    }
+   ],
+   "easier": "Bend your knees and lift from them.",
+   "harder": "Lift your top leg.",
+   "stop": "Stop for shoulder or lower back pain.",
+   "startLb": null,
+   "voice": [
+    "Hips high",
+    "Straight line",
+    "Keep breathing"
+   ],
+   "learnFirst": null,
+   "source": "https://www.acefitness.org/resources/everyone/exercise-library/101/side-plank-with-straight-leg/"
+  },
+  {
+   "id": "pallof_press",
+   "why": "It teaches your middle to stop a twist.",
+   "feel": "Stomach and sides of your middle.",
+   "notFeel": "Lower back or shoulders.",
+   "setup": [
+    "Set the pulley on one tower at chest height.",
+    "Stand side-on, feet hip width apart, knees soft.",
+    "Hold the handle with both hands at your chest."
+   ],
+   "steps": [
+    "Step away until the cable pulls.",
+    "Press your hands straight out.",
+    "Hold for 2 seconds. Do not turn.",
+    "Bring your hands back. Then do the other side."
+   ],
+   "breathe": "Breathe out as you press. Keep breathing as you hold.",
+   "tempo": {
+    "downSec": 1,
+    "pauseSec": 2,
+    "upSec": 1
+   },
+   "mistakes": [
+    {
+     "see": "Your body turns to the machine",
+     "fix": "Use less weight and face forward."
+    },
+    {
+     "see": "Your shoulders shrug",
+     "fix": "Relax them down."
+    },
+    {
+     "see": "You lean away",
+     "fix": "Stand tall on both feet."
+    }
+   ],
+   "easier": "Stand closer to the tower or use less weight.",
+   "harder": "Hold each press for 5 seconds.",
+   "stop": "Stop for lower back or shoulder pain.",
+   "startLb": {
+    "min": 5,
+    "max": 15,
+    "each": false
+   },
+   "voice": [
+    "Press out",
+    "Do not turn",
+    "Stand tall"
+   ],
+   "learnFirst": null,
+   "source": "https://www.acefitness.org/resources/everyone/exercise-library/332/standing-anti-rotation-press/"
+  },
+  {
+   "id": "bird_dog",
+   "why": "It trains back and hip control with very little load.",
+   "feel": "Buttocks and the muscles along your spine, lightly.",
+   "notFeel": "Lower back pain or neck.",
+   "setup": [
+    "Get on your hands and knees.",
+    "Put hands under shoulders and knees under hips.",
+    "Look at the floor."
+   ],
+   "steps": [
+    "Reach one arm and the opposite leg out long.",
+    "Stop before your lower back sags.",
+    "Come back slowly and change sides."
+   ],
+   "breathe": "Breathe out as you reach. Breathe in as you return.",
+   "tempo": {
+    "downSec": 2,
+    "pauseSec": 2,
+    "upSec": 2
+   },
+   "mistakes": [
+    {
+     "see": "Your hips tip or turn",
+     "fix": "Keep both hips facing the floor."
+    },
+    {
+     "see": "Your leg goes too high",
+     "fix": "Reach back, not up."
+    },
+    {
+     "see": "Your head lifts",
+     "fix": "Look at the floor."
+    }
+   ],
+   "easier": "Move only one leg or one arm.",
+   "harder": "Hold each reach for 5 seconds.",
+   "stop": "Stop for back pain.",
+   "startLb": null,
+   "voice": [
+    "Reach long",
+    "Hips level",
+    "Slow return"
+   ],
+   "learnFirst": null,
+   "source": "https://www.acefitness.org/resources/everyone/exercise-library/14/bird-dog/"
+  },
+  {
+   "id": "bike_warmup",
+   "why": "It warms your legs and raises your heart rate before you lift.",
+   "feel": "Your legs get warm.",
+   "notFeel": "Sharp pain in any joint, or in your chest.",
+   "setup": [
+    "Set the seat near hip height.",
+    "Keep a small knee bend at the bottom."
+   ],
+   "steps": [
+    "Pedal on light resistance.",
+    "Keep an easy pace.",
+    "Pedal a little faster each minute."
+   ],
+   "breathe": "You can talk in full sentences.",
+   "tempo": null,
+   "mistakes": [
+    {
+     "see": "Your seat is too low",
+     "fix": "Raise it."
+    },
+    {
+     "see": "You start too hard",
+     "fix": "Slow down."
+    }
+   ],
+   "easier": "Pedal slower.",
+   "harder": "Add a little resistance.",
+   "stop": "Stop for chest pain, dizziness, faintness or unusual shortness of breath.",
+   "startLb": null,
+   "voice": [
+    "Easy pace",
+    "Smooth pedals"
+   ],
+   "learnFirst": null,
+   "source": null
+  },
+  {
+   "id": "treadmill_warmup",
+   "why": "It warms your legs and raises your heart rate before you lift.",
+   "feel": "Your legs get warm.",
+   "notFeel": "Sharp pain in any joint, or in your chest.",
+   "setup": [
+    "Clip on the safety key.",
+    "Start at a slow walk on a flat belt."
+   ],
+   "steps": [
+    "Walk tall.",
+    "Swing your arms.",
+    "Walk a little faster each minute."
+   ],
+   "breathe": "You can talk in full sentences.",
+   "tempo": null,
+   "mistakes": [
+    {
+     "see": "You hold the rails",
+     "fix": "Slow down and let go."
+    },
+    {
+     "see": "You look at your feet",
+     "fix": "Look ahead."
+    }
+   ],
+   "easier": "Walk slower.",
+   "harder": "Add 1 to 2 percent incline.",
+   "stop": "Stop for chest pain, dizziness, faintness or unusual shortness of breath.",
+   "startLb": null,
+   "voice": [
+    "Walk tall",
+    "Easy pace"
+   ],
+   "learnFirst": null,
+   "source": null
+  },
+  {
+   "id": "bike_intervals",
+   "why": "Short hard parts raise your fitness in little time.",
+   "feel": "Thighs, heart and lungs.",
+   "notFeel": "Sharp pain in any joint, or in your chest.",
+   "setup": [
+    "Set the seat near hip height.",
+    "Warm up first on light resistance."
+   ],
+   "steps": [
+    "Pedal hard for 30 seconds.",
+    "Pedal easy for 60 seconds.",
+    "Repeat until the time ends."
+   ],
+   "breathe": "Breathe freely. Get your breath back in the easy part.",
+   "tempo": null,
+   "mistakes": [
+    {
+     "see": "You start all out",
+     "fix": "Make the first round moderate."
+    },
+    {
+     "see": "You bounce on the seat",
+     "fix": "Add resistance."
+    }
+   ],
+   "easier": "Make the hard part less hard.",
+   "harder": "Add a little resistance to the hard part.",
+   "stop": "Stop for chest pain, dizziness, faintness or unusual shortness of breath.",
+   "startLb": null,
+   "voice": [
+    "Push now",
+    "Easy, recover"
+   ],
+   "learnFirst": null,
+   "source": null
+  },
+  {
+   "id": "elliptical_intervals",
+   "why": "Short hard parts raise your fitness and are gentle on your joints.",
+   "feel": "Legs, heart and lungs.",
+   "notFeel": "Sharp pain in any joint, or in your chest.",
+   "setup": [
+    "Hold the fixed handles as you step on.",
+    "Start on a low level."
+   ],
+   "steps": [
+    "Go hard for 30 seconds.",
+    "Go easy for 60 seconds.",
+    "Repeat until the time ends."
+   ],
+   "breathe": "Breathe freely. Get your breath back in the easy part.",
+   "tempo": null,
+   "mistakes": [
+    {
+     "see": "You push mostly with your arms",
+     "fix": "Push with your legs."
+    },
+    {
+     "see": "You slump",
+     "fix": "Stand tall and look ahead."
+    }
+   ],
+   "easier": "Make the hard part less hard.",
+   "harder": "Raise the level by one.",
+   "stop": "Stop for chest pain, dizziness, faintness or unusual shortness of breath.",
+   "startLb": null,
+   "voice": [
+    "Push with your legs",
+    "Easy, recover"
+   ],
+   "learnFirst": null,
+   "source": null
+  },
+  {
+   "id": "stair_climber",
+   "why": "It builds stamina and leg strength.",
+   "feel": "Buttocks, thighs and calves.",
+   "notFeel": "Sharp pain in any joint, or in your chest.",
+   "setup": [
+    "Hold the rails as you step on.",
+    "Start on a low level and find the stop button."
+   ],
+   "steps": [
+    "Stand upright.",
+    "Step with your whole foot.",
+    "Keep your hands light on the rails.",
+    "Keep a steady pace."
+   ],
+   "breathe": "You can say short sentences.",
+   "tempo": null,
+   "mistakes": [
+    {
+     "see": "You lean on the rails",
+     "fix": "Slow down and stand tall."
+    },
+    {
+     "see": "You step on your toes",
+     "fix": "Put your whole foot down."
+    }
+   ],
+   "easier": "Go slower.",
+   "harder": "Go up one level.",
+   "stop": "Stop for chest pain, dizziness, faintness or unusual shortness of breath.",
+   "startLb": null,
+   "voice": [
+    "Stand tall",
+    "Light hands",
+    "Whole foot"
+   ],
+   "learnFirst": null,
+   "source": null
+  },
+  {
+   "id": "incline_walk",
+   "why": "It is steady cardio that is gentle on your joints.",
+   "feel": "Calves, buttocks, heart.",
+   "notFeel": "Sharp pain in any joint, or in your chest.",
+   "setup": [
+    "Clip on the safety key.",
+    "Start flat at an easy walk, then raise to 3 to 5 percent."
+   ],
+   "steps": [
+    "Walk tall and swing your arms.",
+    "Keep a pace at which you can talk.",
+    "Lower the incline and speed to cool down."
+   ],
+   "breathe": "You can talk, but not sing.",
+   "tempo": null,
+   "mistakes": [
+    {
+     "see": "You hold the rails and lean back",
+     "fix": "Lower the incline and let go."
+    },
+    {
+     "see": "It is too steep",
+     "fix": "Go back to 3 percent."
+    }
+   ],
+   "easier": "Walk flat or walk for less time.",
+   "harder": "Add 1 percent incline.",
+   "stop": "Stop for chest pain, dizziness, faintness or unusual shortness of breath.",
+   "startLb": null,
+   "voice": [
+    "Walk tall",
+    "Keep talking"
+   ],
+   "learnFirst": null,
+   "source": null
+  },
+  {
+   "id": "free_activity",
+   "why": "Movement that you like helps you continue.",
+   "feel": "Heart and lungs.",
+   "notFeel": "Sharp pain in any joint, or in your chest.",
+   "setup": [
+    "Pick an activity that you can do for 30 minutes.",
+    "Start your watch workout, or log it later."
+   ],
+   "steps": [
+    "Warm up gently.",
+    "Move at a pace that you can keep.",
+    "Slow down at the end."
+   ],
+   "breathe": "Breathe freely.",
+   "tempo": null,
+   "mistakes": [
+    {
+     "see": "You start too hard",
+     "fix": "Build up over the first minutes."
+    },
+    {
+     "see": "You skip water",
+     "fix": "Drink as you go."
+    }
+   ],
+   "easier": "Go for a shorter time.",
+   "harder": "Go for a longer time.",
+   "stop": "Stop for chest pain, dizziness, faintness or unusual shortness of breath.",
+   "startLb": null,
+   "voice": [
+    "Steady pace",
+    "Drink water"
+   ],
+   "learnFirst": null,
+   "source": null
+  },
+  {
+   "id": "long_walk",
+   "why": "Easy movement adds up and helps you recover.",
+   "feel": "Legs and heart.",
+   "notFeel": "Sharp pain in any joint, or in your chest.",
+   "setup": [
+    "Wear comfortable shoes.",
+    "Take water if it is warm."
+   ],
+   "steps": [
+    "Start easy.",
+    "Then walk briskly and swing your arms.",
+    "Slow down at the end."
+   ],
+   "breathe": "You can talk, but not sing.",
+   "tempo": null,
+   "mistakes": [
+    {
+     "see": "You take very long steps",
+     "fix": "Take shorter, quicker steps."
+    },
+    {
+     "see": "You look down",
+     "fix": "Look ahead."
+    }
+   ],
+   "easier": "Walk for less time.",
+   "harder": "Walk for longer or add hills.",
+   "stop": "Stop for chest pain, dizziness, faintness or unusual shortness of breath.",
+   "startLb": null,
+   "voice": [
+    "Brisk pace",
+    "Walk tall"
+   ],
+   "learnFirst": null,
+   "source": null
+  }
+ ],
+ "pain": [
+  {
+   "area": "knee",
+   "label": "Knee",
+   "now": [
+    "Stop the exercise now.",
+    "Do not push through pain.",
+    "Keep weight off a sore knee. Ice wrapped in a cloth can help, up to 20 minutes."
+   ],
+   "avoid": [
+    "goblet_squat",
+    "leg_press",
+    "split_squat",
+    "trx_split_squat",
+    "walking_lunge",
+    "step_up",
+    "leg_curl",
+    "knee_pushup",
+    "stair_climber",
+    "bike_intervals",
+    "elliptical_intervals",
+    "incline_walk",
+    "bike_warmup",
+    "treadmill_warmup",
+    "long_walk"
+   ],
+   "instead": [
+    "glute_bridge",
+    "lat_pulldown",
+    "machine_chest_press",
+    "chest_supported_row",
+    "dead_bug"
+   ],
+   "help": [
+    "Get medical help today if the knee is very painful, badly swollen or has changed shape.",
+    "Get help today if you cannot move it or stand on it, or it locks or gives way.",
+    "Get help today if it is red or hot and you have a fever.",
+    "See a doctor if the pain is not better in a few weeks."
+   ],
+   "source": "https://www.nhs.uk/symptoms/knee-pain/"
+  },
+  {
+   "area": "lower_back",
+   "label": "Lower back",
+   "now": [
+    "Stop the exercise now.",
+    "Do not push through pain.",
+    "Keep moving gently. Do not stay in bed."
+   ],
+   "avoid": [
+    "goblet_squat",
+    "db_rdl",
+    "split_squat",
+    "trx_split_squat",
+    "cable_pull_through",
+    "leg_press",
+    "walking_lunge",
+    "step_up",
+    "db_row",
+    "trx_row",
+    "cable_row",
+    "db_shoulder_press",
+    "machine_shoulder_press",
+    "pushup",
+    "knee_pushup",
+    "incline_pushup",
+    "plank",
+    "side_plank",
+    "pallof_press",
+    "glute_bridge"
+   ],
+   "instead": [
+    "long_walk",
+    "lat_pulldown",
+    "machine_chest_press",
+    "chest_supported_row",
+    "bird_dog"
+   ],
+   "help": [
+    "Call 911 if you have pain, weakness, numbness or tingling in both legs.",
+    "Call 911 if you lose feeling between your legs, or control of your bladder or bowel.",
+    "Call 911 for back pain with chest pain, or after a serious accident.",
+    "Get help today for sudden severe pain, fast worse pain, or a fever.",
+    "See a doctor if it is not better in a few weeks."
+   ],
+   "source": "https://www.nhs.uk/conditions/back-pain/"
+  },
+  {
+   "area": "shoulder",
+   "label": "Shoulder",
+   "now": [
+    "Stop the exercise now.",
+    "Do not push through pain.",
+    "Move the shoulder gently. Do not lift heavy weights with it."
+   ],
+   "avoid": [
+    "goblet_squat",
+    "db_rdl",
+    "split_squat",
+    "trx_split_squat",
+    "walking_lunge",
+    "step_up",
+    "cable_pull_through",
+    "lat_pulldown",
+    "band_pulldown",
+    "chest_supported_row",
+    "db_row",
+    "trx_row",
+    "cable_row",
+    "db_bench",
+    "machine_chest_press",
+    "incline_pushup",
+    "knee_pushup",
+    "pushup",
+    "db_shoulder_press",
+    "machine_shoulder_press",
+    "dead_bug",
+    "plank",
+    "side_plank",
+    "pallof_press",
+    "bird_dog"
+   ],
+   "instead": [
+    "leg_press",
+    "leg_curl",
+    "glute_bridge",
+    "long_walk",
+    "bike_warmup"
+   ],
+   "help": [
+    "Get help today for sudden or very bad pain, or if you cannot move your arm.",
+    "Get help today if it is badly swollen, has changed shape, or feels hot or cold.",
+    "Get help today for numbness or tingling that stays, or pain after a fall.",
+    "See a doctor if it is not better after 2 weeks."
+   ],
+   "source": "https://www.nhs.uk/symptoms/shoulder-pain/"
+  },
+  {
+   "area": "wrist",
+   "label": "Wrist",
+   "now": [
+    "Stop the exercise now.",
+    "Do not push through pain.",
+    "Rest the wrist. Ice wrapped in a cloth can help."
+   ],
+   "avoid": [
+    "goblet_squat",
+    "db_rdl",
+    "split_squat",
+    "walking_lunge",
+    "step_up",
+    "cable_pull_through",
+    "lat_pulldown",
+    "band_pulldown",
+    "chest_supported_row",
+    "db_row",
+    "trx_row",
+    "cable_row",
+    "db_bench",
+    "machine_chest_press",
+    "incline_pushup",
+    "knee_pushup",
+    "pushup",
+    "db_shoulder_press",
+    "machine_shoulder_press",
+    "pallof_press",
+    "bird_dog"
+   ],
+   "instead": [
+    "leg_press",
+    "leg_curl",
+    "glute_bridge",
+    "dead_bug",
+    "long_walk"
+   ],
+   "help": [
+    "See a doctor if pain or swelling lasts more than a few days or gets worse.",
+    "Get help today after a fall, or if the hand is numb or the wrist looks wrong."
+   ],
+   "source": "https://www.mayoclinic.org/diseases-conditions/wrist-pain/symptoms-causes/syc-20366213"
+  },
+  {
+   "area": "hip",
+   "label": "Hip",
+   "now": [
+    "Stop the exercise now.",
+    "Do not push through pain.",
+    "Do not carry heavy weights. Do not sit in low seats."
+   ],
+   "avoid": [
+    "goblet_squat",
+    "db_rdl",
+    "split_squat",
+    "trx_split_squat",
+    "cable_pull_through",
+    "leg_press",
+    "leg_curl",
+    "walking_lunge",
+    "step_up",
+    "glute_bridge",
+    "side_plank",
+    "stair_climber",
+    "bike_intervals",
+    "bike_warmup",
+    "elliptical_intervals",
+    "incline_walk"
+   ],
+   "instead": [
+    "lat_pulldown",
+    "machine_chest_press",
+    "chest_supported_row",
+    "machine_shoulder_press"
+   ],
+   "help": [
+    "Call 911 for severe pain after a fall, or if you cannot stand on the leg.",
+    "Call 911 for numbness or tingling in the hip or leg after an injury.",
+    "Get help today for sudden severe pain, a hot swollen hip, or a fever.",
+    "See a doctor if it is not better after 2 weeks."
+   ],
+   "source": "https://www.nhs.uk/symptoms/hip-pain/"
+  },
+  {
+   "area": "neck",
+   "label": "Neck",
+   "now": [
+    "Stop the exercise now.",
+    "Do not push through pain.",
+    "Rest the neck. Move it only as far as is comfortable."
+   ],
+   "avoid": [
+    "db_shoulder_press",
+    "machine_shoulder_press",
+    "lat_pulldown",
+    "band_pulldown",
+    "pushup",
+    "knee_pushup",
+    "incline_pushup",
+    "dead_bug",
+    "plank",
+    "side_plank",
+    "db_rdl",
+    "chest_supported_row",
+    "trx_row"
+   ],
+   "instead": [
+    "leg_press",
+    "leg_curl",
+    "glute_bridge",
+    "long_walk",
+    "bike_warmup"
+   ],
+   "help": [
+    "Call 911 for severe pain after a fall or crash, weak arms or legs, or a high fever.",
+    "Call a doctor if pain spreads into your arms or legs.",
+    "Call a doctor for headache, weakness, numbness or tingling with neck pain.",
+    "See a doctor if it gets worse or lasts several weeks."
+   ],
+   "source": "https://www.mayoclinic.org/symptoms/neck-pain/basics/when-to-see-doctor/sym-20050882"
+  }
+ ]
+}
