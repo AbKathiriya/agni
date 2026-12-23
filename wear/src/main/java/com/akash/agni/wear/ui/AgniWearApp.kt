@@ -147,135 +147,71 @@ private fun HomeScreen(onOpenPlayer: () -> Unit) {
                 }
             }
         } else {
-        }
-    }
-}
-
-@Composable
-private fun HomeScreen(onOpenPlayer: () -> Unit) {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val plan by PhoneSync.plan.collectAsStateWithLifecycle()
-    val ui by WorkoutService.ui.collectAsStateWithLifecycle()
-    val running = ui?.takeIf { it.summary == null }
-
-    // The day can change while the app stays in memory.
-    var resumes by remember { mutableIntStateOf(0) }
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { resumes++ }
-    val today = remember(plan, resumes) { PhoneSync.todayWorkout() }
-    val synced = plan?.day == LocalDate.now().toEpochDay()
-    val doneToday = synced && plan?.doneToday == true
-
-    // A workout that was cut off (the app or the watch restarted). Finished ones go to the outbox here.
-    var interrupted by remember { mutableStateOf<Recovery.Interrupted?>(null) }
-    var confirmDiscard by remember { mutableStateOf(false) }
-    LaunchedEffect(running == null, resumes) {
-        interrupted = if (running != null) null
-        else recover(WorkoutService.vault(context), PhoneSync.outbox(context), PhoneSync.unit()) as? Recovery.Interrupted
-        PhoneSync.flush(context)
-    }
-
-    var request by remember { mutableStateOf<StartRequest?>(null) }
-    fun start(w: Workout) {
-        request = StartRequest(Plan.valueOf(w))
-    }
-
-    val listState = rememberScalingLazyListState()
-    Scaffold(
-        timeText = { TimeText() },
-        vignette = { Vignette(vignettePosition = VignettePosition.TopAndBottom) },
-    ) {
-        val asking = request
-        val cut = interrupted
-        if (asking != null) {
-            Preflight(asking, onDone = { request = null; interrupted = null })
-        } else if (cut != null && running == null) {
-            AskScreen("Your ${cut.session.title} workout was interrupted. ${cut.session.setsDone} sets done.") {
-                Choice("Resume", primary = true) { request = StartRequest(null) }
-                Choice("Save") {
-                    if (saveInterrupted(cut, WorkoutService.vault(context), PhoneSync.outbox(context), System.currentTimeMillis())) {
-                        interrupted = null
-                        scope.launch {
-                            ExerciseTracker.endOurs(context)
-                            PhoneSync.flush(context)
-                        }
-                    }
-                }
-                Choice(if (confirmDiscard) "Tap again to discard" else "Discard", secondary = "Nothing is saved") {
-                    if (confirmDiscard) {
-                        WorkoutService.vault(context).clear()
-                        interrupted = null
-                        scope.launch { ExerciseTracker.endOurs(context) }
-                    }
-                    confirmDiscard = !confirmDiscard
-                }
-            }
-        } else {
-        ScalingLazyColumn(modifier = Modifier.fillMaxWidth(), state = listState) {
-            item {
-                ListHeader {
-                    Text(
-                        LocalDate.now().format(DateTimeFormatter.ofPattern("EEEE")),
-                        style = MaterialTheme.typography.title3,
-                    )
-                }
-            }
-            if (running != null) {
+            ScalingLazyColumn(modifier = Modifier.fillMaxWidth(), state = listState) {
                 item {
-                    Chip(
-                        onClick = onOpenPlayer,
-                        label = { Text("Resume", maxLines = 1) },
-                        secondaryLabel = { Text(running.session.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                        colors = ChipDefaults.gradientBackgroundChipColors(),
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-            } else if (today != null) {
-                item {
-                    Chip(
-                        onClick = { start(today) },
-                        label = { Text(today.title, maxLines = 2, overflow = TextOverflow.Ellipsis) },
-                        secondaryLabel = {
-                            Text(if (doneToday) "Done today ✓ · again?" else "${today.minutes} min · +${today.xp} XP", maxLines = 1)
-                        },
-                        colors = if (doneToday) ChipDefaults.secondaryChipColors() else ChipDefaults.gradientBackgroundChipColors(),
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-            } else {
-                item {
-                    Text(
-                        "Rest day. Recover well.",
-                        style = MaterialTheme.typography.body2,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
-                    )
-                }
-            }
-            if (running == null) {
-                item { ListHeader { Text("Other workouts", color = MaterialTheme.colors.onSurfaceVariant) } }
-                Plan.all.filter { it.id != Plan.activity.id && it.id != today?.id }.forEach { w ->
-                    item {
-                        Chip(
-                            onClick = { start(w) },
-                            label = { Text(w.title, maxLines = 2, overflow = TextOverflow.Ellipsis) },
-                            secondaryLabel = { Text("${w.minutes} min", maxLines = 1) },
-                            colors = ChipDefaults.secondaryChipColors(),
-                            modifier = Modifier.fillMaxWidth(),
+                    ListHeader {
+                        Text(
+                            LocalDate.now().format(DateTimeFormatter.ofPattern("EEEE")),
+                            style = MaterialTheme.typography.title3,
                         )
                     }
                 }
+                if (running != null) {
+                    item {
+                        Chip(
+                            onClick = onOpenPlayer,
+                            label = { Text("Resume", maxLines = 1) },
+                            secondaryLabel = { Text(running.session.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                            colors = ChipDefaults.gradientBackgroundChipColors(),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                } else if (today != null) {
+                    item {
+                        Chip(
+                            onClick = { start(today) },
+                            label = { Text(today.title, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+                            secondaryLabel = {
+                                Text(if (doneToday) "Done today ✓ · again?" else "${today.minutes} min · +${today.xp} XP", maxLines = 1)
+                            },
+                            colors = if (doneToday) ChipDefaults.secondaryChipColors() else ChipDefaults.gradientBackgroundChipColors(),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                } else {
+                    item {
+                        Text(
+                            "Rest day. Recover well.",
+                            style = MaterialTheme.typography.body2,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                        )
+                    }
+                }
+                if (running == null) {
+                    item { ListHeader { Text("Other workouts", color = MaterialTheme.colors.onSurfaceVariant) } }
+                    Plan.all.filter { it.id != Plan.activity.id && it.id != today?.id }.forEach { w ->
+                        item {
+                            Chip(
+                                onClick = { start(w) },
+                                label = { Text(w.title, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+                                secondaryLabel = { Text("${w.minutes} min", maxLines = 1) },
+                                colors = ChipDefaults.secondaryChipColors(),
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                    }
+                }
+                item {
+                    Text(
+                        if (synced) "Synced with your phone" else "Open Agni on your phone to sync your plan",
+                        style = MaterialTheme.typography.caption3,
+                        color = MaterialTheme.colors.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                    )
+                }
             }
-            item {
-                Text(
-                    if (synced) "Synced with your phone" else "Open Agni on your phone to sync your plan",
-                    style = MaterialTheme.typography.caption3,
-                    color = MaterialTheme.colors.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                )
-            }
-        }
         }
     }
 }
