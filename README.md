@@ -17,42 +17,53 @@ Every push to `main` builds an APK and a Play bundle (.aab) on GitHub Actions an
 
 ## First launch
 
-1. Today › **Connect Samsung Health** › allow all Health Connect permissions.
+1. Today › the settings button › **Allow** under Health Connect, and allow all permissions.
 2. In **Samsung Health**: Settings › Health Connect › allow sharing of steps, heart rate, active calories, exercise and weight.
-3. Progress › **Log weight & measurements** once to set your baseline (waist at the navel, hips and thigh at the widest point).
-4. Rewards › tap each milestone and name your own reward.
+3. You › log your weight and measurements once to set your baseline (waist at the navel, hips and thigh at the widest point).
+4. After your first workout, or from the second day, Agni asks if you want gym alerts. They stay off until you say yes.
 
 ## What's in it
 
 | Area | What it does |
 | --- | --- |
-| Today | Calories left (ring), weekly calorie bank toward your treat, streak + freezes, protein, steps, weight, today's workout |
-| Workout | Weekly plan: Mon lower + core, Wed upper + conditioning, Fri full body + glutes, Tue/Thu incline walk, Sat long walk, Sun rest |
-| Player | Start/end position photos that alternate like a slow animation (bundled, work offline) + in-app YouTube player, form cues, reps/weight steppers pre-filled from last session, progression hint (+2.5 kg when you hit the top of the range on every set), auto rest timer with vibration, live-ish heart rate from your watch, keeps the screen on |
-| Food | 101 foods (Gujarati, South Indian, eating out, eggs/protein, basics) in home portions (piece, katori, plate); quick meals ("My usual lunch"), frequent foods, custom foods, past days |
-| Progress | Weight trend, waist/hips/thigh changes, journal with energy and sleep |
-| Rewards | XP + levels, weekly calorie bank, 4-week streak calendar, milestone rewards you define |
-| Settings | Light/dark/system theme, Health Connect, calorie target (Mifflin-St Jeor, desk job, −500/day by default), protein and step goals, weekly treat |
+| Today | The workout for today and the reason for it, one Start button, calories left, the week, protein, steps, bank and streak |
+| Adjust | You have 20, 30 or 45 minutes, and you are tired, okay or strong: the workout changes at once |
+| Player | How to do the move before the first set, reps and weights from your last session, the next goal, rest timer, coach voice, swaps for a busy machine, "Something hurts". It goes on after a call, a restart or an update |
+| Form guide | Setup, steps, breathing, common mistakes and an easier version of each exercise, with a figure that you move with a slider |
+| Week | The plan with your usual times; move or swap a day, log an activity, history |
+| Food | Type or say "3 rotli, dal, chai" and confirm the list; undo; quick meals; your own recipes per katori; 101 foods in home portions |
+| You | Month, weight and waist trend, journal, check-ins, weekly review, rewards, tips |
+| Settings | Goals, units, gym coach, voice, theme, Health Connect, export and weekly backup, updates |
+
+### How the gym coach decides
+
+The first line that applies wins (`shared/.../coach/DayAdvice.kt`): pain or sickness, less than 5 hours of sleep, muscles that worked in the last 40 hours, no strength workout for 10 days, less than 6 hours of sleep or tired, little time, a missed strength day, the planned workout. The limits are a judgement, not a medical rule. The weekly plan changes its sets and reps over six weeks, with one easier week.
+
+Weights go up by the smallest step of the equipment (dumbbells 5 lb), and only after you reach the top of the rep range. If the next dumbbell is a big jump, you do more reps first.
+
+**Alerts** (`AlertPlanner.kt`): one 45 minutes before your usual time, which Agni learns from the last 8 weeks, and one later alert for a 20-minute workout. Never on rest days, in quiet hours or after a workout, and never more than two alerts a day in total. If you ignore them, they become fewer and then stop.
+
+The guide and the coach do not replace a trainer or a doctor.
 
 ### How the motivation system works
 
-- **Weekly calorie bank**: every day you log food and stay under target, the difference is banked (Mon–Sun). When the bank reaches your treat's calories (default: Saturday thali, 400 kcal), the treat fits your week with no damage.
-- **Streak**: a day is on track when food is logged (2+ items), calories are within target (or covered by the bank), and the workout is done on training days. Today never breaks the streak until it's over.
-- **Freezes**: start with 1, earn 1 per 7 on-track days (max 3). A missed day uses a freeze instead of resetting the streak.
-- **XP**: workout 60 (walk days 30), logging 3+ items 10, on-track day 20, protein goal 10, step goal 10, journal 5, weekly measurements 20, every 7-day streak 50, milestone unlocked 50.
+- **Weekly calorie bank**: a day with food in two or more meals and at least 1,000 kcal banks what is left under the target, at most 200 kcal a day (Mon–Sun). Eating over the target comes out of the bank. When the bank reaches your treat's calories, the treat fits your week.
+- **Streak**: a day is on track when that food is logged, the calories are within the target (or covered by the bank), and the day's workout is done. A walk day also counts with the step goal; a rest day needs no workout. Today never breaks the streak until it is over.
+- **Freezes**: start with 1, earn 1 for each 7 on-track days (max 3). A missed day uses a freeze and keeps the streak.
+- **XP** for workouts, food, on-track days, protein, steps, the journal, weekly measurements, 7-day streaks, and for coming back after a missed workout.
 
 ## Things to know
 
-- **Heart rate during workouts**: the phone player reads heart rate from Health Connect, which Samsung Health fills in batches, so it can lag a few minutes. For truly live heart rate, run the workout from the Galaxy Watch app instead (see below).
-- **Exercise photos** come from [free-exercise-db](https://github.com/yuhonas/free-exercise-db) (public domain) and are bundled in `assets/exercises`, so they work offline at the gym. Bird dog has no photo; use the Video button.
-- **Video button** opens YouTube's mobile site inside the app on a search for that exercise. Tap a result to play it; close to return to your set.
-- **Food values are home-cooking averages.** Your mom's thepla may be oilier than mine. Adjust any value in `app/src/main/assets/foods.json` before first launch, or add a custom food in the app.
-- **Versions**: libraries are pinned (AGP 8.7.3, Kotlin 2.1.0, Health Connect `1.1.0-alpha10`). Newer Health Connect releases changed how record `Metadata` is created; if you upgrade it, replace `Metadata(clientRecordId = …)` with `Metadata.manualEntry(clientRecordId = …)` and add `metadata = Metadata.manualEntry()` to the weight and exercise records in `health/HealthConnectManager.kt`.
-- This was written without an Android SDK available to compile it, so expect a few small fixes on the first build. Paste any build error back to me.
+- **Your data** is only on your phone. Settings › Your data exports everything to one file and restores it. The weekly backup writes to a folder that you choose. A folder on the phone is lost with the phone, so export to Drive now and then.
+- **Heart rate during workouts**: the phone reads it from Health Connect, which Samsung Health fills in batches, so it can lag a few minutes. For live heart rate, run the workout on the watch.
+- **Exercise photos** come from [free-exercise-db](https://github.com/yuhonas/free-exercise-db) (public domain). The figures are drawn by the app.
+- **Food values are home-cooking averages.** Adjust a food in the app, or make a recipe from its ingredients.
+- **Speech** for food uses the phone's speech service in Indian English.
+- **Versions** are pinned in `gradle/libs.versions.toml`. Newer Health Connect releases changed how record `Metadata` is created; if you upgrade, replace `Metadata(clientRecordId = …)` with `Metadata.manualEntry(clientRecordId = …)` and add `metadata = Metadata.manualEntry()` to the weight and exercise records in `health/HealthConnectManager.kt`.
 
-## Coach
+## Tips
 
-Today shows the top suggestions; tap **See all** for the full list. Suggestions are fixed rules over the last 7 finished days: calories vs target (with your biggest calorie sources), protein gap with vegetarian/egg ideas, carb- and fat-heavy days (framed as swaps), farsan/treats, sweet chai, heavy dinners, weekend spikes, strength sessions, steps, weight-loss pace (too fast / plateau) and sleep from the journal. Rules live in `domain/Coach.kt`.
+You › Tips shows what the last 7 finished days suggest: calories, protein, sweet chai, late dinners, weekends, strength sessions, steps, weight pace and sleep. The rules are in `domain/Coach.kt`.
 
 ## Tests and release gate
 
@@ -66,7 +77,7 @@ Settings › Units switches body and lifting weight between kg and lb, and heigh
 
 ## Watch workouts and steps
 
-Workouts recorded on the Galaxy Watch (or anything else that writes to Health Connect) are imported into Workout › History with duration, calories, average heart rate, steps and distance. Each one is imported once; deleting it here hides it without touching Samsung Health. If it overlaps a workout run in Agni, its watch stats are merged into that workout instead of creating a duplicate. An imported session counts for the day's plan when it lasts 20+ minutes, and on strength days only when it's a strength-type session. The Workout tab also shows the last 7 days of steps.
+Workouts recorded on the Galaxy Watch (or anything else that writes to Health Connect) are imported into the history on Week with duration, calories, average heart rate, steps and distance. Each one is imported once; deleting it here hides it without touching Samsung Health. If it overlaps a workout run in Agni, its watch stats are merged into that workout instead of creating a duplicate. An imported session counts for the day's plan when it lasts 20+ minutes, and on strength days only when it's a strength-type session.
 
 ## Galaxy Watch app
 
@@ -92,21 +103,23 @@ Turn ADB debugging off afterwards to save battery. Branch builds (the "Check bra
 
 ## Updates
 
-The app checks GitHub for a newer build when you open Today, and Settings has a "Check for updates" button. Tap **Update now**, then **Install**. The first time, Android asks you to allow Agni to install apps; allow it, come back and tap Install again. Your data is kept.
+The app checks GitHub for a newer build when you open Today, and Settings has a "Check for updates" button. Tap **Update now**, then **Install**. Before the install, Agni examines the file's app name, version and signature. The first time, Android asks you to allow Agni to install apps; allow it, come back and tap Install again. Your data is kept.
 
 ## Changing things
 
 - Workout plan and exercises: `shared/src/main/java/com/akash/agni/data/Training.kt`
 - Food list: `assets/foods.json` (seeded on first launch only; uninstall/clear data to reseed)
-- XP values, streak and bank rules: `domain/Engine.kt`
-- Colors: `ui/theme/Theme.kt`
+- Streak, bank and step rules: `domain/DayRules.kt`; XP values: `domain/Engine.kt`
+- Exercise guide: `assets/guide.json`; figures: `shared/.../figure/`
+- Coach rules: `shared/src/main/java/com/akash/agni/coach/`
+- Colors, type and shared screen parts: `ui/poster/`
 - App icon: `res/drawable/ic_launcher_foreground.xml`
 - Watch screens: `wear/src/main/java/com/akash/agni/wear/ui/`; phone ↔ watch sync format: `shared/.../sync/WearProtocol.kt`
 - The workout plan and units live in `shared/` because both apps use them
 
 ## Not built yet
 
-Progress photos, barcode scanning, reminders/notifications, data export, watch tiles/complications.
+Progress photos, barcode scanning, watch tiles and complications.
 
 ## Fonts
 
