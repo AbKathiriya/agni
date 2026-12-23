@@ -4,6 +4,8 @@ import android.app.Application
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.Density
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -29,7 +31,7 @@ class TodayScreenshotTest {
 
     private val monday = TodaySample.monday
 
-    private fun shoot(name: String, data: TodayData, dark: Boolean = false, fontScale: Float = 1f) {
+    private fun shoot(name: String, data: TodayData, dark: Boolean = false, fontScale: Float = 1f, scrollTo: String? = null) {
         val ui = todayUi(data)
         compose.setContent {
             val density = LocalDensity.current
@@ -38,6 +40,7 @@ class TodayScreenshotTest {
                 LocalDensity provides Density(density.density, fontScale),
             ) { TodayContent(ui, dark) }
         }
+        if (scrollTo != null) compose.onNodeWithText(scrollTo).performScrollTo()
         compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
     }
 
@@ -88,10 +91,10 @@ class TodayScreenshotTest {
     )
 
     @Test
-    @Config(qualifiers = "w390dp-h1500dp-xhdpi")
-    fun everythingBelow() = shoot(
-        "today_full_page",
+    fun belowTheFold() = shoot(
+        "today_below",
         TodaySample.data().copy(steps = 6420L, burnedKcal = 310.0, tips = listOf(TodaySample.tip), connected = false),
+        scrollTo = "Log an activity",
     )
 
     @Test

@@ -1,6 +1,7 @@
 package com.akash.agni.ui.today
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -124,7 +125,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.Buttons(ui: TodayUi, 
             { PillButton("Adjust", actions.adjust, it, style = PillStyle.Soft) },
         )
         TodayMode.REST -> PillButton(ui.primary.orEmpty(), actions.primary, wide)
-        TodayMode.DONE -> FloorTextButton("Add an easy walk", actions.extraWalk, Modifier.align(Alignment.CenterHorizontally))
+        TodayMode.DONE -> Box(wide, contentAlignment = Alignment.Center) { FloorTextButton("Add an easy walk", actions.extraWalk) }
         TodayMode.RESUME, TodayMode.UNSAVED -> {
             if (ui.mode == TodayMode.RESUME) StartButton(ui.primary.orEmpty(), actions.primary, wide)
             else PillButton(ui.primary.orEmpty(), actions.primary, wide)
