@@ -111,11 +111,38 @@ class AlertPlannerTest {
 
     @Test fun quietMorningIsDelayedNotDropped() {
         val a = AlertPlanner.next(ctx(at(MON, 5), usual = LocalTime.of(7, 15)))!!
-        assertEquals(LocalTime.of(7, 0), local(a.at))
-        // Gym at 6:00: nothing before 7:00, only the last call once the quiet hours are over.
-        val early = AlertPlanner.next(ctx(at(MON, 5), usual = LocalTime.of(6, 0)))!!
-        assertEquals(AlertKind.LAST_CALL, early.kind)
-        assertEquals(LocalTime.of(7, 0), local(early.at))
+        assertEquals(LocalTime.of(6, 30), local(a.at))
+    }
+
+    @Test fun earlyTrainersGetTheAlertBeforeInTheQuietMorning() {
+        val a = AlertPlanner.next(ctx(at(MON, 4, 5), usual = LocalTime.of(6, 40)))!!
+        assertEquals(AlertKind.GYM_SOON, a.kind)
+        assertEquals(LocalTime.of(5, 55), local(a.at))
+        // Only that one: the other quiet hours stay as they are.
+        assertNull(AlertPlanner.next(ctx(at(MON, 4, 5), listOf(sent(MON, hour = 5)), usual = LocalTime.of(5, 30))))
+        assertNull(AlertPlanner.next(ctx(at(MON, 9), usual = LocalTime.of(22, 30))))
+    }
+
+    @Test fun aLateFirstAlertStillGoesOutForAShortWhile() {
+        val a = AlertPlanner.next(ctx(at(MON, 18, 40)))!!
+        assertEquals(AlertKind.GYM_SOON, a.kind)
+        assertEquals(LocalTime.of(18, 40), local(a.at))
+        assertTrue(a.title, "6:30" !in a.title)
+        assertEquals(AlertKind.LAST_CALL, AlertPlanner.next(ctx(at(MON, 18, 50)))!!.kind)
+    }
+
+    @Test fun theQuestionTakesTheLastCallsPlaceWhenTheFirstMomentIsGone() {
+        val ask = AlertPlanner.next(ctx(at(MON, 7, 0), ignored(8), usual = LocalTime.of(6, 40)))!!
+        assertEquals(AlertKind.ASK_TIME, ask.kind)
+        assertEquals(LocalTime.of(7, 40), local(ask.at))
+    }
+
+    @Test fun anActivityHasNoShortVersion() {
+        val play = Plan.fromValue("activity:Cricket")!!
+        val advice = legs.copy(workout = play, planValue = "activity:Cricket")
+        assertEquals(listOf(AlertAction.START, AlertAction.TOMORROW), AlertPlanner.next(ctx(at(MON, 9), advice = advice))!!.actions)
+        val call = AlertPlanner.next(ctx(at(MON, 18), listOf(sent(MON)), advice = advice))!!
+        assertTrue(call.title, "20" !in call.title)
     }
 
     @Test fun nothingAtNight() {
@@ -150,7 +177,10 @@ class AlertPlannerTest {
                         assertTrue(!rest && day !in workouts)
                         assertTrue(next.at >= now)
                         assertEquals(day, gymDay(next.at, LA))
-                        assertTrue("$next", !AlertPlanner.isQuiet(local(next.at), c.settings))
+                        // Only the alert before an early workout may come in the quiet morning.
+                        val beforeEarlyWorkout = next.kind != AlertKind.LAST_CALL && local(next.at).hour < 7 &&
+                            local(next.at) >= time.minusMinutes(45)
+                        assertTrue("$next", beforeEarlyWorkout || !AlertPlanner.isQuiet(local(next.at), c.settings))
                         assertTrue(log.count { gymDay(it.at, LA) == day } < 2)
                         if (next.at <= now.plusSeconds(900)) {
                             log += SentAlert(next.at, next.kind,

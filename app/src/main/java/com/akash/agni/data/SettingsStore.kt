@@ -1,6 +1,7 @@
 package com.akash.agni.data
 
 import android.content.Context
+import android.content.SharedPreferences
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
@@ -203,6 +204,34 @@ class SettingsStore(private val store: DataStore<Preferences>) {
         )
     }
 
+    /** The last night read from Health Connect: hours slept in the night that ended on [day], or null. */
+    suspend fun rememberedSleep(day: Long): Double? {
+        val p = store.data.first()
+        return p[doublePreferencesKey("sleep_hours")].takeIf { p[longPreferencesKey("sleep_day")] == day }
+    }
+
+    suspend fun rememberSleep(day: Long, hours: Double) {
+        store.edit {
+            it[longPreferencesKey("sleep_day")] = day
+            it[doublePreferencesKey("sleep_hours")] = hours
+        }
+    }
+
+    /** Whether the coach speaks in the workout screens. */
+    val coachVoice: Flow<Boolean> = store.data.map { it[booleanPreferencesKey(VOICE)] ?: true }
+
+    suspend fun setCoachVoice(on: Boolean) {
+        store.edit { it[booleanPreferencesKey(VOICE)] = on }
+    }
+
+    /** The switch used to live in [old], which an export did not include. Its value is taken over once. */
+    suspend fun takeOverCoachVoice(old: SharedPreferences) {
+        if (!old.contains("voice")) return
+        val was = old.getBoolean("voice", true)
+        store.edit { p -> if (p[booleanPreferencesKey(VOICE)] == null) p[booleanPreferencesKey(VOICE)] = was }
+        old.edit().remove("voice").apply()
+    }
+
     /** Every stored key with its typed value, for [Backup]; new keys are included by themselves. */
     suspend fun exportRaw(): Map<String, Any> =
         store.data.first().asMap().entries.associate { (key, value) -> key.name to value }
@@ -229,6 +258,7 @@ class SettingsStore(private val store: DataStore<Preferences>) {
     companion object {
         const val LAST_EXPORT = "last_export_day"
         const val PLAN_START = "plan_start_day"
+        private const val VOICE = "coach_voice"
 
         /** Keys of the weekly backup. They belong to this phone, so a restore keeps them. */
         const val BACKUP_PREFIX = "backup_"

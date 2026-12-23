@@ -9,6 +9,7 @@ import android.content.IntentFilter
 import android.os.Bundle
 import androidx.core.content.ContextCompat
 import com.akash.agni.coach.CoachAlerts
+import com.akash.agni.coach.RememberedSleep
 import com.akash.agni.coach.WelcomeAward
 import com.akash.agni.data.AgniDatabase
 import com.akash.agni.data.Guide
@@ -39,6 +40,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
@@ -59,7 +61,7 @@ class AppContainer(context: Context) {
     /** How to do each exercise (assets/guide.json), read on first use. */
     val guide by lazy { Guide.load(context.assets::open) }
     /** What to do today, and why. */
-    val brain = CoachBrain(db, settings, today, pain = pain, guide = { guide }, sleep = health::lastNightSleepHours)
+    val brain = CoachBrain(db, settings, today, pain = pain, guide = { guide }, sleep = RememberedSleep(settings, health::lastNightSleepHours)::hours)
     val sessions = SessionSaver(db, health, engine, WelcomeAward(db, settings))
     /** Galaxy Watch companion: sends today's plan to the watch and saves workouts done on it. */
     val wear = WearSync(context, db, settings, engine, sessions, brain, guide = { guide })
@@ -70,7 +72,7 @@ class AppContainer(context: Context) {
         prefill = { unit, block, planValue, shiftFor ->
             prefillFor(
                 db, unit, block, planWeek(settings, today.now()), Plan.fromValue(planValue),
-                guide.exercises[block.exerciseId]?.startLb, shiftFor,
+                guide.exercises[block.exerciseId]?.startLb, shiftFor, brain.plan.first().advice.ease,
             )
         },
     )
@@ -78,10 +80,12 @@ class AppContainer(context: Context) {
     val coachAlerts = CoachAlerts(
         context, db, settings, brain, schedule, today, scope,
         workoutRunning = { workout.session.value.let { it != null && it.phase != Phase.DONE } },
+        watchStartedAt = wear::runningSince,
     )
 
     init {
         scope.launch { settings.ensurePlanStart() }
+        scope.launch { settings.takeOverCoachVoice(context.getSharedPreferences("coach", Context.MODE_PRIVATE)) }
         scope.launch {
             settings.ensureStartDay()
             Seeder(context, db).seedIfEmpty()
@@ -93,7 +97,7 @@ class AppContainer(context: Context) {
         }
         // Keep the watch's workout current: a new day, a plan or unit change, or new advice (and once at start).
         scope.launch {
-            val advised = brain.plan.map { listOf(it.date, it.advice.planValue, it.advice.workout?.blocks, it.doneToday) }
+            val advised = brain.plan.map { listOf(it.date, it.advice.planValue, it.advice.workout?.blocks, it.advice.ease, it.doneToday) }
                 .distinctUntilChanged()
             val chosen = settings.settings.map { it.planOverrides to it.weightUnit }.distinctUntilChanged()
             combine(advised, chosen, ::Pair).collect { wear.pushToday() }

@@ -52,6 +52,7 @@ import com.akash.agni.workout.DiscardDialog
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 
 private enum class Panel { NONE, MENU, SWAP, HURT }
 
@@ -83,8 +84,8 @@ fun WorkoutPlayer(planValue: String, nav: AppNav) {
     var video by remember { mutableStateOf<String?>(null) }
 
     // ---------- voice ----------
-    val prefs = remember { context.getSharedPreferences("coach", Context.MODE_PRIVATE) }
-    var voiceOn by remember { mutableStateOf(prefs.getBoolean("voice", true)) }
+    // Off until the stored choice is read, so that nothing is spoken by mistake.
+    val voiceOn by c.settings.coachVoice.collectAsStateWithLifecycle(initialValue = false)
     var voiceMissing by remember { mutableStateOf(false) }
     var explainVoice by remember { mutableStateOf(false) }
     val voice = remember { CoachVoice(context) { voiceMissing = true } }
@@ -96,8 +97,8 @@ fun WorkoutPlayer(planValue: String, nav: AppNav) {
             explainVoice = true
             return
         }
-        voiceOn = !voiceOn
-        prefs.edit().putBoolean("voice", voiceOn).apply()
+        val on = !voiceOn
+        c.scope.launch { c.settings.setCoachVoice(on) }
     }
 
     // Keep the screen on while training.
@@ -258,7 +259,7 @@ fun WorkoutPlayer(planValue: String, nav: AppNav) {
                                         vm.replaceForPain(id, avoid)
                                     },
                                     skip = { panel = Panel.NONE; vm.skipExercise() },
-                                    mistake = { area?.let(vm::clearPain); panel = Panel.NONE },
+                                    mistake = { area?.let { a -> c.scope.launch { c.pain.undo(a) } }; panel = Panel.NONE },
                                     close = { panel = Panel.NONE },
                                 ),
                             )

@@ -221,6 +221,8 @@ class WorkoutService : LifecycleService() {
         )
         if (canMeasure(this)) goForeground(session.title)
         record(workout, resumed, takeOver)
+        val app = applicationContext
+        cleanup.launch { PhoneSync.running(app, session.startedAt, session.planValue) }
         loop?.cancel()
         loop = lifecycleScope.launch {
             while (isActive) {
@@ -315,6 +317,7 @@ class WorkoutService : LifecycleService() {
         )
         live = null
         loop?.cancel()
+        applicationContext.let { cleanup.launch { PhoneSync.running(it, null) } }
         releaseTime()
         tracker?.let { t -> cleanup.launch { t.stop() } }
         tracker = null

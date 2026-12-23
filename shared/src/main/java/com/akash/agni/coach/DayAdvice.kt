@@ -31,6 +31,8 @@ data class AdviceInput(
     val planWeek: Int = 3,
     /** Used to find missed days: `{ Plan.forDate(it, overrides) }`. */
     val planFor: (LocalDate) -> Workout? = { Plan.forDate(it, emptyMap()) },
+    /** The latest strength day before [date], also when it is older than [sessions] reach. */
+    val lastStrength: LocalDate? = null,
 )
 
 enum class AdviceKind {
@@ -49,6 +51,8 @@ data class Advice(
     val changes: List<String> = emptyList(),
     /** The latest strength day of the last 3 days that is still open. */
     val missed: LocalDate? = null,
+    /** For the weights of whatever you lift today, on the phone and the watch. */
+    val ease: Ease = Ease.NORMAL,
 )
 
 /** Today's recommendation: the first rule that applies wins. The limits are a judgement; no study gives them. */
@@ -75,7 +79,27 @@ object DayAdvice {
         return workedMuscles(sessions.filter { it.endedAt > from && it.day <= date })
     }
 
-    fun advise(input: AdviceInput): Advice {
+    fun advise(input: AdviceInput): Advice = withPain(input).copy(ease = ease(input))
+
+    private fun ease(input: AdviceInput): Ease {
+        val trained = input.sessions.any { it.day == input.date && it.completed && it.kind == SessionKind.STRENGTH }
+        val away = daysAway(input)
+        val sleep = input.sleepHours
+        return when {
+            !trained && away != null && away >= COMEBACK_DAYS -> Ease.STEP_DOWN
+            (sleep != null && sleep < SHORT_SLEEP) || input.energy == Energy.TIRED -> Ease.HOLD
+            else -> Ease.NORMAL
+        }
+    }
+
+    /** Days since your last strength workout before today; null when you have none. */
+    private fun daysAway(input: AdviceInput): Long? {
+        val recent = input.sessions.filter { it.day < input.date && it.kind == SessionKind.STRENGTH }.maxOfOrNull { it.day }
+        val last = listOfNotNull(recent, input.lastStrength?.takeIf { it < input.date }).maxOrNull() ?: return null
+        return ChronoUnit.DAYS.between(last, input.date)
+    }
+
+    private fun withPain(input: AdviceInput): Advice {
         val limits = input.painLimits
         if (input.painAreas.isEmpty() || limits == null) return choose(input)
         return aroundPain(input, choose(input.copy(painAreas = emptySet(), painLimits = null)), limits)
@@ -168,8 +192,7 @@ object DayAdvice {
 
         // The strength workout that rules 4 and 7 work with.
         val open = missed?.second?.takeIf(::rested)
-        val lastStrength = before.filter { it.kind == SessionKind.STRENGTH }.maxOfOrNull { it.day }
-        val away = lastStrength?.let { ChronoUnit.DAYS.between(it, date) }
+        val away = daysAway(input)
         if (away != null && away >= COMEBACK_DAYS) {
             val target = if (planned.isStrength) planned else open
             if (target != null) {

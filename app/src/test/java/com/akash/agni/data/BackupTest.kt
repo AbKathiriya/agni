@@ -308,4 +308,14 @@ class BackupTest {
             watching.cancel()
         }
     }
+
+    @Test
+    fun aFileWithoutAPlanStartKeepsTheOneThereIs() = runBlocking {
+        addRealRows()
+        val old = export()
+        assertFalse(old.contains(SettingsStore.PLAN_START))
+        settings.importRaw(settings.exportRaw() + (SettingsStore.PLAN_START to today - 30))
+        restore(old)
+        assertEquals(today - 30, settings.planStartDay.first())
+    }
 }

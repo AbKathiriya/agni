@@ -83,6 +83,21 @@ object PhoneSync {
 
     fun outbox(context: Context) = Outbox(File(context.filesDir, "outbox"))
 
+    /** Tells the phone that a workout runs here, so that it sends no gym alert; null takes that back. */
+    suspend fun running(context: Context, startedAt: Long?, planValue: String = "") {
+        runCatching {
+            val client = Wearable.getDataClient(context)
+            if (startedAt == null) {
+                client.deleteDataItems(Uri.parse("wear://*" + WearPaths.RUNNING)).await()
+            } else {
+                val req = PutDataMapRequest.create(WearPaths.RUNNING)
+                req.dataMap.putLong(WearPaths.KEY_STARTED, startedAt)
+                req.dataMap.putString(WearPaths.KEY_PLAN, planValue)
+                client.putDataItem(req.asPutDataRequest().setUrgent()).await()
+            }
+        }
+    }
+
     private val flushLock = Mutex()
 
     /** Sends what the phone has not confirmed. Safe to call at any time. */

@@ -1,5 +1,6 @@
 package com.akash.agni.domain
 
+import com.akash.agni.coach.Ease
 import com.akash.agni.coach.NextWeight
 import com.akash.agni.coach.Progression
 import com.akash.agni.coach.SetDone
@@ -44,6 +45,7 @@ suspend fun prefillFor(
     workout: Workout? = null,
     start: StartWeight? = null,
     shiftFor: String = b.exerciseId,
+    ease: Ease = Ease.NORMAL,
 ): Prefill {
     if (b.kind != Kind.REPS) return Prefill(0.0, null)
     // Newest first from the database; NextWeight wants each day in the order done.
@@ -60,6 +62,7 @@ suspend fun prefillFor(
         history, b, unit,
         repShift = workout?.let { Progression.repShift(week, it, shiftFor) } ?: 0,
         hold = Progression.isEasyWeek(week),
+        ease = ease,
     )
     val weighted = b.exercise.load.let { it == Load.DUMBBELL || it == Load.MACHINE || it == Load.CABLE }
     val hint = if (next.step == NextWeight.Step.FIRST && weighted && start != null) startHint(start, unit) else next.reason

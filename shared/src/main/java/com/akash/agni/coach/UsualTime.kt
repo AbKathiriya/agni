@@ -37,6 +37,8 @@ data class UsualTime(
             // The first strength or cardio start of each day: a second walk in the evening is not your gym time.
             val starts: Map<LocalDate, Int> = sessions
                 .filter { it.completed && it.kind != SessionKind.OTHER }
+                // An imported walk says nothing about when you go to the gym.
+                .filter { !it.imported || it.kind == SessionKind.STRENGTH }
                 .groupBy { gymDay(it.startedAt, zone) }
                 .filterKeys { it < day && it >= day.minusWeeks(WEEKS.toLong()) }
                 .mapValues { (_, l) -> l.minOf { shifted(it.startedAt.atZone(zone).toLocalTime()) } }

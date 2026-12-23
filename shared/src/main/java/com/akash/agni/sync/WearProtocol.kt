@@ -27,6 +27,10 @@ object WearPaths {
     const val SESSION_PREFIX = "/agni/session/"
     const val SAVED_PREFIX = "/agni/saved/"
     const val REFRESH = "/agni/refresh"
+    /** Present while the watch records a workout: [KEY_STARTED] and [KEY_PLAN]. */
+    const val RUNNING = "/agni/running"
+    const val KEY_STARTED = "startedAt"
+    const val KEY_PLAN = "plan"
     const val KEY_JSON = "json"
 }
 

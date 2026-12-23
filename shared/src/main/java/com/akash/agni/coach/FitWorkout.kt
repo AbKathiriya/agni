@@ -4,6 +4,7 @@ import com.akash.agni.data.Block
 import com.akash.agni.data.DayKind
 import com.akash.agni.data.Kind
 import com.akash.agni.data.Muscle
+import com.akash.agni.data.Plan
 import com.akash.agni.data.Workout
 
 enum class Energy { TIRED, OKAY, STRONG }
@@ -45,7 +46,8 @@ object FitWorkout {
         fun done(blocks: List<Block>): Workout {
             val out = w.copy(blocks = blocks)
             val mins = (seconds(out) + 59) / 60
-            return out.copy(title = "$name, $mins min", minutes = mins)
+            // Your own activity keeps the name you gave it.
+            return out.copy(title = if (w.id == Plan.activity.id) w.title else "$name, $mins min", minutes = mins)
         }
         if (w.cardioOnly) {
             var left = limit
