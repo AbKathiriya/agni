@@ -141,6 +141,25 @@ class ActiveWorkout(
         act { SessionEngine.swapExercise(it, exerciseId, ::startFor, now()) }
     }
 
+    /**
+     * Something hurts: [exerciseId] takes the place of the shown exercise although it is not one of its swaps.
+     * The hurting one and the others in [avoid] leave the swap list, so that they are not offered again.
+     */
+    suspend fun replaceForPain(exerciseId: String, avoid: Set<String>) {
+        val block = _session.value?.shownBlock ?: return
+        loadPrefills(listOf(block.copy(exerciseId = exerciseId, swaps = emptyList())))
+        act { s ->
+            val index = s.shownBlockIndex
+            val old = s.blocks[index]
+            val offered = old.copy(swaps = (old.swaps - exerciseId) + exerciseId)
+            val swapped = SessionEngine.swapExercise(
+                s.copy(blocks = s.blocks.mapIndexed { i, b -> if (i == index) offered else b }), exerciseId, ::startFor, now(),
+            )
+            val safe = swapped.blocks[index].let { b -> b.copy(swaps = b.swaps.filter { it != old.exerciseId && it !in avoid }) }
+            swapped.copy(blocks = swapped.blocks.mapIndexed { i, b -> if (i == index) safe else b })
+        }
+    }
+
     /** Throws the workout away: nothing is saved. */
     @Synchronized
     fun discard() {
