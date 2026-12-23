@@ -13,7 +13,7 @@ plugins {
 
 android {
     namespace = "com.akash.agni"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.akash.agni"

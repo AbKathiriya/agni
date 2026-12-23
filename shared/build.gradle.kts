@@ -6,7 +6,7 @@ plugins {
 
 android {
     namespace = "com.akash.agni.shared"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         minSdk = 26
