@@ -13,12 +13,12 @@ plugins {
 
 android {
     namespace = "com.akash.agni"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.akash.agni"
         minSdk = 26
-        targetSdk = 35
+        targetSdk = 36
         versionCode = buildNumber
         versionName = "0.1.$buildNumber"
         // The pose detector brings large native code. Your phone needs only arm64; smoke.yml passes
@@ -60,9 +60,6 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    kotlinOptions {
-        jvmTarget = "17"
-    }
     buildFeatures {
         compose = true
     }
@@ -70,7 +67,15 @@ android {
     testOptions {
         unitTests {
             isIncludeAndroidResources = true
+            // Whole screens at a large font size run out of the default 512 MB.
+            all { it.maxHeapSize = "2g" }
         }
+    }
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
     }
 }
 
@@ -98,8 +103,6 @@ dependencies {
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.androidx.work.runtime.ktx)
     implementation(libs.androidx.health.connect)
-    implementation(libs.coil.compose)
-    implementation(libs.coil.gif)
     implementation(libs.kotlinx.coroutines.android)
     // Home screen widgets. Glance runs its updates with WorkManager and asks only for 2.7; the newer one
     // brings the R8 rules that a minified build needs.

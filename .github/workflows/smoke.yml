@@ -5,7 +5,7 @@ name: Smoke test
 on:
   push:
     branches-ignore: [main]
-    paths: ["gradle/**", "**/*.gradle.kts", "gradle.properties", "**/proguard-rules.pro",
+    paths: ["**/src/main/**", "gradle/**", "**/*.gradle.kts", "gradle.properties", "**/proguard-rules.pro",
             ".github/workflows/smoke.yml", ".github/scripts/smoke.py"]
   workflow_dispatch:
 
@@ -22,6 +22,9 @@ jobs:
         include:
           - { name: phone-34, kind: phone, module: app, api: 34, target: google_apis, profile: pixel_6 }
           - { name: watch-34, kind: watch, module: wear, api: 34, target: android-wear, profile: wearos_large_round }
+          # Android 16: edge to edge, predictive back, and the watch's new heart-rate permission.
+          - { name: phone-36, kind: phone, module: app, api: 36, target: google_apis, profile: pixel_6 }
+          - { name: watch-36, kind: watch, module: wear, api: 36, target: android-wear-signed, profile: wearos_large_round }
     name: ${{ matrix.name }}
     steps:
       - uses: actions/checkout@v4

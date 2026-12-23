@@ -39,6 +39,12 @@ def fail(message):
     print(adb("logcat", "-d", "-b", "crash", check=False))
     print("--- app and runtime log ---")
     print(adb("logcat", "-d", "-t", "400", "AndroidRuntime:E", "ActivityManager:I", "*:S", check=False))
+    print("--- front activity ---")
+    print(adb("shell", "dumpsys activity activities | grep -E 'ResumedActivity' || true", check=False))
+    print("--- the app's own log ---")
+    pid = adb("shell", "pidof", PKG, check=False).split()
+    if pid:
+        print(adb("logcat", "-d", "-t", "80", "--pid", pid[0], "*:I", check=False))
     sys.exit(1)
 
 
@@ -114,67 +120,103 @@ def tap(pattern, required=True, scrolls=4):
     return False
 
 
-def log_a_set():
-    """Skips timed blocks (warm-up, cardio) until a block with sets, then logs one set."""
-    for _ in range(4):
-        if tap("Done set", required=False, scrolls=2):
-            return
-        tap("Skip exercise")
-    fail("No block with a set was reached.")
+def app_in_front():
+    """True when the app itself draws the screen, past the splash screen."""
+    found = nodes()
+    texts = [n.get("text", "") for n in found]
+    return any(n.get("package") == PKG for n in found) and any(texts) and "Starting…" not in texts
 
 
 def launch(activity, step):
-    print(adb("shell", "am", "start", "-W", "-n", f"{PKG}/{activity}"))
-    for _ in range(10):
-        time.sleep(4)
-        texts = on_screen()
-        # Wait out the splash screen.
-        if len(texts) > 1 and "Starting…" not in texts:
+    # A new watch emulator can put its watch face back over an app that was just started.
+    for attempt in range(4):
+        print(adb("shell", "am", "start", "-W", "-n", f"{PKG}/{activity}"))
+        for _ in range(5):
+            time.sleep(4)
+            if app_in_front():
+                break
+        check_alive(step)
+        if app_in_front():
             break
-    check_alive(step)
+    else:
+        fail(f"The app never came to the front ({step}). On screen: {on_screen()}")
     screenshot(step)
-    # The log is the record of the run: it says which app is in front and what it shows.
-    print(adb("shell", "dumpsys activity activities | grep -E 'ResumedActivity' || true", check=False))
+    # The log is the record of the run.
     print(f"{step}: {on_screen()}")
+
+
+def prepare_phone():
+    """A fixed Monday, so that there is always a strength workout to start, and no soft keyboard."""
+    adb("root", check=False)
+    adb("wait-for-device")
+    adb("shell", "settings", "put", "global", "auto_time", "0")
+    adb("shell", "cmd", "alarm", "set-time", "1798488000000")  # Monday 28 December 2026, 12:00 in California
+    print(adb("shell", "date"))
+    # Swipes across a soft keyboard type words of their own. "input text" works without one.
+    for ime in adb("shell", "ime", "list", "-s").split():
+        adb("shell", "ime", "disable", ime, check=False)
+
+
+def play_to_first_set():
+    """The player opens on how to do a move. Goes past that and the warm-up, then logs one set."""
+    for _ in range(14):
+        if tap("Set done", required=False, scrolls=0):
+            return
+        # In this order: a dialog covers the rest; the warm-up has "Done", a new move has "Start".
+        for button in ("Not now", "Start sets", "Start", r"Start (set \d+|warm-up|now)", "Done"):
+            if tap(button, required=False, scrolls=0):
+                break
+        else:
+            time.sleep(3)
+    fail(f"The player did not reach a set. On screen: {on_screen()}")
 
 
 def phone():
     launch(".MainActivity", "first-start")
-    for name in ("Workout", "Food", "Progress", "Rewards", "Today"):
+    for name in ("Week", "Food", "You", "Today"):
         tap(name, scrolls=0)
         screenshot(name.lower())
     # Settings writes to DataStore.
     tap("Settings", scrolls=0)
-    tap("Dark")
+    tap("Dark", scrolls=8)
     screenshot("settings")
-    tap("Back", required=False, scrolls=0) or adb("shell", "input", "keyevent", "BACK")
-    time.sleep(2)
-    # Food writes to Room and reads the bundled food list.
+    tap("Back", scrolls=8)
+    # Food reads the bundled food list and writes to Room.
     tap("Food", scrolls=0)
-    tap("Search thepla.*")
-    adb("shell", "input", "text", "dal")
-    time.sleep(2)
-    adb("shell", "input", "keyevent", "BACK")  # closes the keyboard
-    time.sleep(1)
-    tap("(?i).*dal.+")
-    tap("Add")
+    # One tap on a saved meal. Typing into the food line arrived only some of the time on the emulator.
+    tap("My usual lunch")
     screenshot("food-logged")
-    # The player loads the photos; finishing writes a workout session.
-    tap("Workout", scrolls=0)
-    tap("Start .+")
+    if "Nothing logged yet." in on_screen():
+        fail("The meal was not logged.")
+    # The player reads the guide and draws the figures; finishing writes a workout session.
+    tap("Today", scrolls=0)
+    tap(r"Start, \d+ min")
     time.sleep(3)
-    screenshot("player")
-    log_a_set()
-    tap("End workout")
-    tap("Save and finish", scrolls=0)
-    time.sleep(3)
-    screenshot("workout-saved")
+    screenshot("learn")
+    print(f"learn: {on_screen()}")
+    play_to_first_set()
+    # The first one can be a warm-up set, which is not saved. Log one more.
+    tap(r"Start (set \d+|warm-up|now)", scrolls=0)
+    play_to_first_set()
+    screenshot("rest")
+    print(f"rest: {on_screen()}")
+    tap("End workout", scrolls=0)
+    tap("Finish early", scrolls=0)
+    time.sleep(5)
+    screenshot("done")
+    done = on_screen()
+    print(f"done: {done}")
+    if "Nothing logged." in done:
+        fail("The workout was not saved.")
+    tap("Close", scrolls=0)
     # A second start reads back everything written above.
     adb("shell", "am", "force-stop", PKG)
     launch(".MainActivity", "second-start")
-    for name in ("Workout", "Food", "Progress"):
+    for name in ("Week", "Food", "You"):
         tap(name, scrolls=0)
         screenshot(f"{name.lower()}-again")
+    tap("Coach tips", scrolls=8)
+    screenshot("tips")
 
 
 def watch_log_a_set():
@@ -201,7 +243,10 @@ def watch():
         screenshot("permission")
         if not tap("(?i)(allow|while using( the)? app|allow all the time|only this time)", required=False, scrolls=1):
             break
-    time.sleep(5)
+    for _ in range(10):
+        time.sleep(5)
+        if find("Done( set)?|Skip( exercise| rest)?") is not None:
+            break
     check_alive("workout started")
     screenshot("player")
     print(f"player: {on_screen()}")
@@ -209,6 +254,8 @@ def watch():
     screenshot("after-set")
     print(f"after set: {on_screen()}")
     tap("End( workout)?", scrolls=6)
+    tap("Save and end")
+    time.sleep(5)
     screenshot("after-end")
     print(f"after end: {on_screen()}")
     adb("shell", "am", "force-stop", PKG)
@@ -225,13 +272,19 @@ def main():
     adb("shell", "input", "keyevent", "KEYCODE_WAKEUP", check=False)
     adb("install", "-r", apk)
     adb("logcat", "-c")
-    {"phone": phone, "watch": watch}[kind]()
+    if kind == "phone":
+        prepare_phone()
+        phone()
+    else:
+        watch()
     check_alive("end")
-    print("--- reflection errors that the app caught, if any ---")
-    log = adb("logcat", "-d", "--pid", adb("shell", "pidof", PKG).split()[0], check=False)
-    for line in log.splitlines():
-        if re.search(r"ClassNotFoundException|NoSuchMethod|NoSuchField|InstantiationException", line):
-            print(line)
+    # A library that R8 broke can catch its own error, and then only the log shows it.
+    log = adb("logcat", "-d", check=False)
+    broken = [line for line in log.splitlines()
+              if re.search(r"Field \w+ for \S+ not found|(ClassNotFoundException|NoSuchMethod|NoSuchField).*com\.akash", line)]
+    if broken:
+        print("\n".join(broken[:20]))
+        fail("R8 removed something that is used by name.")
     print(f"{kind} smoke test passed")
 
 

@@ -4,7 +4,8 @@
     <uses-feature android:name="android.hardware.type.watch" />
 
     <!-- Live heart rate and calories from the watch sensors (Health Services) -->
-    <uses-permission android:name="android.permission.BODY_SENSORS" />
+    <!-- Up to API 35. From API 36 the heart rate has its own permission, READ_HEART_RATE below. -->
+    <uses-permission android:name="android.permission.BODY_SENSORS" android:maxSdkVersion="35" />
     <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
     <uses-permission android:name="android.permission.health.READ_HEART_RATE" />
     <!-- Keeps the workout running with the screen off, shown as an ongoing activity on the watch face -->

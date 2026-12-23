@@ -8,3 +8,6 @@
 
 # ML Kit finds its parts by name and creates them by reflection (camera form check).
 -keep class * implements com.google.firebase.components.ComponentRegistrar { <init>(); }
+
+# Health Connect sends protobuf messages below Android 14, and their fields are found by name.
+-keepclassmembers class androidx.health.platform.client.proto.** { <fields>; }
