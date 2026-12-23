@@ -114,6 +114,31 @@ def tap(pattern, required=True, scrolls=4):
     return False
 
 
+def app_in_front():
+    """True when the app itself draws the screen, past the splash screen."""
+    found = nodes()
+    texts = [n.get("text", "") for n in found]
+    return any(n.get("package") == PKG for n in found) and any(texts) and "Starting…" not in texts
+
+
+def launch(activity, step):
+    # A new watch emulator can put its watch face back over an app that was just started.
+    for attempt in range(4):
+        print(adb("shell", "am", "start", "-W", "-n", f"{PKG}/{activity}"))
+        for _ in range(5):
+            time.sleep(4)
+            if app_in_front():
+                break
+        check_alive(step)
+        if app_in_front():
+            break
+    else:
+        fail(f"The app never came to the front ({step}). On screen: {on_screen()}")
+    screenshot(step)
+    # The log is the record of the run.
+    print(f"{step}: {on_screen()}")
+
+
 def prepare_phone():
     """A fixed Monday, so that there is always a strength workout to start, and no soft keyboard."""
     adb("root", check=False)
