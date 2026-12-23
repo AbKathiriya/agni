@@ -26,6 +26,7 @@ import androidx.health.connect.client.units.Energy
 import androidx.health.connect.client.units.Mass
 import com.akash.agni.data.FoodLog
 import com.akash.agni.data.Meal
+import com.akash.agni.domain.MealTime
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
@@ -33,6 +34,19 @@ import java.time.Period
 import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.temporal.ChronoUnit
+import kotlin.math.abs
+
+/** Reads every page of a Health Connect query: one request returns at most 1,000 records. */
+internal suspend fun <T> allPages(page: suspend (token: String?) -> Pair<List<T>, String?>): List<T> {
+    val all = mutableListOf<T>()
+    var token: String? = null
+    do {
+        val (records, next) = page(token)
+        all += records
+        token = next
+    } while (!token.isNullOrEmpty())
+    return all
+}
 
 /**
  * Health Connect is the single sync point: Samsung Health (with your Galaxy Watch) and Google Fit
@@ -105,12 +119,16 @@ class HealthConnectManager(private val context: Context) {
         val c = client ?: return emptyList()
         if (!has(HealthPermission.getReadPermission(ExerciseSessionRecord::class))) return emptyList()
         val sessions = runCatching {
-            c.readRecords(
-                ReadRecordsRequest(
-                    recordType = ExerciseSessionRecord::class,
-                    timeRangeFilter = TimeRangeFilter.between(since, Instant.now()),
+            allPages { token ->
+                val page = c.readRecords(
+                    ReadRecordsRequest(
+                        recordType = ExerciseSessionRecord::class,
+                        timeRangeFilter = TimeRangeFilter.between(since, Instant.now()),
+                        pageToken = token,
+                    )
                 )
-            ).records
+                page.records to page.pageToken
+            }
         }.getOrElse { return emptyList() }
         val granted = granted()
         val canSteps = HealthPermission.getReadPermission(StepsRecord::class) in granted
@@ -238,7 +256,10 @@ class HealthConnectManager(private val context: Context) {
         return SessionStats(avgHr, activeKcal(c, start, end, bmrPerDay)?.takeIf { it > 0 })
     }
 
-    /** Most recent weight from any app (e.g. a Samsung Health scale entry), last 60 days. */
+    /**
+     * Most recent weight from another app (e.g. a Samsung Health scale entry), last 60 days. Agni's own
+     * records are skipped, because those weigh-ins are already in the database, or were deleted there.
+     */
     suspend fun latestWeight(): Pair<LocalDate, Double>? {
         val c = client ?: return null
         if (!has(HealthPermission.getReadPermission(WeightRecord::class))) return null
@@ -249,14 +270,45 @@ class HealthConnectManager(private val context: Context) {
                     recordType = WeightRecord::class,
                     timeRangeFilter = TimeRangeFilter.between(now.minus(60, ChronoUnit.DAYS), now),
                     ascendingOrder = false,
-                    pageSize = 1,
                 )
             )
-            res.records.firstOrNull()?.let {
-                it.time.atZone(ZoneId.systemDefault()).toLocalDate() to it.weight.inKilograms
-            }
+            val ignored = ignoredWeights()
+            res.records.firstOrNull { it.metadata.dataOrigin.packageName != context.packageName && it.metadata.id !in ignored }
+                ?.let { it.time.atZone(ZoneId.systemDefault()).toLocalDate() to it.weight.inKilograms }
         }.getOrNull()
     }
+
+    /**
+     * Takes back a weigh-in you deleted. Agni's own record is removed from Health Connect. Another app's
+     * record stays there (only that app may delete it), and is remembered so it isn't imported again.
+     */
+    suspend fun forgetWeight(day: LocalDate, kg: Double) {
+        val c = client ?: return
+        if (!has(HealthPermission.getReadPermission(WeightRecord::class))) return
+        runCatching {
+            val zone = ZoneId.systemDefault()
+            val same = c.readRecords(
+                ReadRecordsRequest(
+                    recordType = WeightRecord::class,
+                    timeRangeFilter = TimeRangeFilter.between(
+                        day.atStartOfDay(zone).toInstant(),
+                        day.plusDays(1).atStartOfDay(zone).toInstant(),
+                    ),
+                )
+            ).records.filter { abs(it.weight.inKilograms - kg) < 0.05 }
+            val (own, others) = same.partition { it.metadata.dataOrigin.packageName == context.packageName }
+            if (others.isNotEmpty()) {
+                prefs.edit().putStringSet(IGNORED_WEIGHTS, ignoredWeights() + others.map { it.metadata.id }).apply()
+            }
+            if (own.isNotEmpty() && has(HealthPermission.getWritePermission(WeightRecord::class))) {
+                c.deleteRecords(WeightRecord::class, own.map { it.metadata.id }, emptyList())
+            }
+        }
+    }
+
+    private val prefs get() = context.getSharedPreferences("health", Context.MODE_PRIVATE)
+
+    private fun ignoredWeights(): Set<String> = prefs.getStringSet(IGNORED_WEIGHTS, null).orEmpty()
 
     suspend fun writeWorkout(sessionId: Long, title: String, start: Instant, end: Instant, cardioOnly: Boolean): Boolean {
         val c = client ?: return false
@@ -290,8 +342,8 @@ class HealthConnectManager(private val context: Context) {
         val c = client ?: return false
         if (!has(HealthPermission.getWritePermission(NutritionRecord::class))) return false
         return runCatching {
-            val start = Instant.ofEpochMilli(log.loggedAt)
-            val end = start.plusSeconds(60)
+            val start = MealTime.of(log.day, log.meal, log.loggedAt, ZoneId.systemDefault())
+            val end = start.plusSeconds(1) // a meal just logged must not end in the future
             c.insertRecords(
                 listOf(
                     NutritionRecord(
@@ -335,6 +387,10 @@ class HealthConnectManager(private val context: Context) {
     }
 
     private fun offset(t: Instant): ZoneOffset = ZoneId.systemDefault().rules.getOffset(t)
+
+    private companion object {
+        const val IGNORED_WEIGHTS = "ignored_weights"
+    }
 
     private fun mealType(m: Meal) = when (m) {
         Meal.BREAKFAST -> MealType.MEAL_TYPE_BREAKFAST

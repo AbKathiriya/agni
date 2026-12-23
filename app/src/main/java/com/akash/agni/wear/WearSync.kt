@@ -9,6 +9,7 @@ import com.akash.agni.data.SettingsStore
 import com.akash.agni.domain.Engine
 import com.akash.agni.domain.SessionSaver
 import com.akash.agni.domain.prefillFor
+import com.akash.agni.domain.sameAgniWorkout
 import com.akash.agni.sync.ExerciseHint
 import com.akash.agni.sync.WatchPlan
 import com.akash.agni.sync.WatchSession
@@ -62,14 +63,18 @@ class WearSync(
         }
     }
 
-    /** Saves a workout done on the watch. Skips it if it overlaps a workout already saved from Agni. */
+    /** Saves a workout done on the watch. One already saved in Agni only gets the numbers it lacks. */
     suspend fun importSession(s: WatchSession): Unit = importLock.withLock {
-        if (db.workouts().agniOverlapping(s.startedAt, s.endedAt) != null) return@withLock
+        val minutes = (s.endedAt - s.startedAt) / 60_000.0
+        val active = s.kcalTotal?.let { it - engine.currentBmr() * minutes / 1440.0 }?.takeIf { it > 0 }
+        val same = db.workouts().sameAgniWorkout(s.startedAt, s.endedAt)
+        if (same != null) {
+            db.workouts().update(same.copy(kcal = same.kcal ?: active, avgHr = same.avgHr ?: s.avgHr))
+            return@withLock
+        }
         val workout = Plan.fromValue(s.planValue) ?: return@withLock
         val start = Instant.ofEpochMilli(s.startedAt)
         val end = Instant.ofEpochMilli(s.endedAt)
-        val minutes = (s.endedAt - s.startedAt) / 60_000.0
-        val active = s.kcalTotal?.let { it - engine.currentBmr() * minutes / 1440.0 }?.takeIf { it > 0 }
         val day = start.atZone(ZoneId.systemDefault()).toLocalDate().toEpochDay()
         val sets = s.sets.map {
             SetLog(

@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -38,6 +40,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.ViewModel
@@ -56,6 +59,7 @@ import com.akash.agni.data.lengthDelta
 import com.akash.agni.data.oneDp
 import com.akash.agni.data.weight
 import com.akash.agni.data.weightDelta
+import com.akash.agni.domain.CheckInInput
 import com.akash.agni.ui.components.AgniCard
 import com.akash.agni.ui.components.ChipRow
 import com.akash.agni.ui.components.Muted
@@ -85,9 +89,15 @@ class ProgressViewModel(private val c: AppContainer) : ViewModel() {
     /** Values arrive already converted to kg and inches. */
     fun log(weight: Double?, waist: Double?, hips: Double?, thigh: Double?) = viewModelScope.launch {
         if (weight == null && waist == null && hips == null && thigh == null) return@launch
-        c.db.measurements().insert(Measurement(day = today, weightKg = weight, waistIn = waist, hipsIn = hips, thighIn = thigh))
+        val date = LocalDate.now() // read now: the app may have stayed open past midnight
+        c.db.measurements().insert(Measurement(day = date.toEpochDay(), weightKg = weight, waistIn = waist, hipsIn = hips, thighIn = thigh))
         if (weight != null) c.health.writeWeight(weight)
-        c.engine.awardMeasurement(LocalDate.now())
+        c.engine.awardMeasurement(date)
+    }
+
+    fun delete(m: Measurement) = viewModelScope.launch {
+        c.db.measurements().delete(m)
+        m.weightKg?.let { c.health.forgetWeight(LocalDate.ofEpochDay(m.day), it) }
     }
 
     fun saveJournal(text: String, energy: Int, sleep: Double?) = viewModelScope.launch {
@@ -154,6 +164,8 @@ fun ProgressScreen() {
         }
         Button(onClick = { showLog = true }, modifier = Modifier.fillMaxWidth().height(52.dp)) { Text("Log weight & measurements") }
 
+        if (ms.isNotEmpty()) CheckInList(ms, st, onDelete = vm::delete)
+
         JournalCard(journal, onSave = vm::saveJournal)
 
         recent.filter { it.day != LocalDate.now().toEpochDay() && it.text.isNotBlank() }.take(5).forEach { e ->
@@ -165,10 +177,8 @@ fun ProgressScreen() {
     }
 
     if (showLog) {
-        val last = ms.lastOrNull()
         LogDialog(
-            last = last,
-            lastWeight = ms.lastOrNull { it.weightKg != null }?.weightKg,
+            history = ms,
             initialWeightUnit = st.weightUnit,
             initialLengthUnit = st.lengthUnit,
             onConfirm = { w, wa, h, t, wu, lu ->
@@ -252,10 +262,68 @@ private fun JournalCard(entry: JournalEntry?, onSave: (String, Int, Double?) -> 
     }
 }
 
+/** Recent check-ins, so a wrong one can be removed. */
+@Composable
+private fun CheckInList(ms: List<Measurement>, st: Settings, onDelete: (Measurement) -> Unit) {
+    var all by remember { mutableStateOf(false) }
+    var deleting by remember { mutableStateOf<Measurement?>(null) }
+    fun summary(m: Measurement) = listOfNotNull(
+        m.weightKg?.let { st.weight(it) },
+        m.waistIn?.let { "waist ${st.length(it)}" },
+        m.hipsIn?.let { "hips ${st.length(it)}" },
+        m.thighIn?.let { "thigh ${st.length(it)}" },
+    ).joinToString(" · ")
+    fun date(m: Measurement) = LocalDate.ofEpochDay(m.day).format(DateTimeFormatter.ofPattern("EEE d MMM"))
+
+    AgniCard {
+        Text("Check-ins", style = MaterialTheme.typography.titleMedium)
+        (if (all) ms else ms.takeLast(3)).asReversed().forEach { m ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Muted(date(m), style = MaterialTheme.typography.labelMedium)
+                    Text(summary(m), style = MaterialTheme.typography.bodyMedium)
+                }
+                TextButton(
+                    onClick = { deleting = m },
+                    modifier = Modifier.semantics { contentDescription = "Delete check-in of ${date(m)}" },
+                ) { Text("Delete") }
+            }
+        }
+        if (ms.size > 3) TextButton(onClick = { all = !all }) { Text(if (all) "Show less" else "Show all ${ms.size}") }
+    }
+
+    deleting?.let { m ->
+        AlertDialog(
+            onDismissRequest = { deleting = null },
+            title = { Text("Delete this check-in?") },
+            text = { Text("${date(m)}: ${summary(m)}. This can't be undone.") },
+            confirmButton = { TextButton(onClick = { onDelete(m); deleting = null }) { Text("Delete") } },
+            dismissButton = { TextButton(onClick = { deleting = null }) { Text("Cancel") } },
+        )
+    }
+}
+
+/** A decimal field that also takes a comma, with your last value as a hint. It is never filled in for you. */
+@Composable
+private fun CheckInField(label: String, value: String, onValueChange: (String) -> Unit, unit: String, last: String?) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = { v -> onValueChange(v.filter { it.isDigit() || it == '.' || it == ',' }) },
+        label = { Text(label) },
+        placeholder = last?.let { { Text(it) } },
+        supportingText = last?.let { { Text("Last: $it $unit") } },
+        suffix = { Text(unit) },
+        isError = value.isNotBlank() && CheckInInput.parse(value) == null,
+        singleLine = true,
+        shape = RoundedCornerShape(14.dp),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+        modifier = Modifier.fillMaxWidth(),
+    )
+}
+
 @Composable
 private fun LogDialog(
-    last: Measurement?,
-    lastWeight: Double?,
+    history: List<Measurement>,
     initialWeightUnit: WeightUnit,
     initialLengthUnit: LengthUnit,
     /** weight (kg), waist, hips, thigh (inches), and the units used, to remember them. */
@@ -264,46 +332,64 @@ private fun LogDialog(
 ) {
     var wu by remember { mutableStateOf(initialWeightUnit) }
     var lu by remember { mutableStateOf(initialLengthUnit) }
-    var weight by remember { mutableStateOf(lastWeight?.let { initialWeightUnit.fromKg(it).oneDp() }.orEmpty()) }
+    var weight by remember { mutableStateOf("") }
     var waist by remember { mutableStateOf("") }
     var hips by remember { mutableStateOf("") }
     var thigh by remember { mutableStateOf("") }
+    // The values you were asked to check; "Save anyway" holds only while they stay the same.
+    var checked by remember { mutableStateOf<List<Double?>?>(null) }
 
     // Switching units converts whatever is already typed, so nothing has to be re-entered.
     fun switchWeight(to: WeightUnit) {
-        weight.toDoubleOrNull()?.let { weight = to.fromKg(wu.toKg(it)).oneDp() }
+        CheckInInput.parse(weight)?.let { weight = to.fromKg(wu.toKg(it)).oneDp() }
         wu = to
     }
     fun switchLength(to: LengthUnit) {
-        fun conv(v: String) = v.toDoubleOrNull()?.let { to.fromIn(lu.toIn(it)).oneDp() } ?: v
+        fun conv(v: String) = CheckInInput.parse(v)?.let { to.fromIn(lu.toIn(it)).oneDp() } ?: v
         waist = conv(waist); hips = conv(hips); thigh = conv(thigh)
         lu = to
     }
+
+    val values = listOf(
+        CheckInInput.parse(weight)?.let(wu::toKg),
+        CheckInInput.parse(waist)?.let(lu::toIn),
+        CheckInInput.parse(hips)?.let(lu::toIn),
+        CheckInInput.parse(thigh)?.let(lu::toIn),
+    )
+    val unusual = CheckInInput.unusual(CheckInInput.Field.entries.zip(values).toMap())
+    val asking = checked == values && unusual.isNotEmpty()
+    fun lastWeight() = history.lastOrNull { it.weightKg != null }?.weightKg?.let { wu.fromKg(it).oneDp() }
+    fun lastLength(pick: (Measurement) -> Double?) = history.mapNotNull(pick).lastOrNull()?.let { lu.fromIn(it).oneDp() }
 
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Today's check-in") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Muted("Fill in only what you measured today.", style = MaterialTheme.typography.bodySmall)
                 ChipRow(WeightUnit.entries.toList(), wu, { it.label }, ::switchWeight)
-                NumberField("Weight", weight, { weight = it }, Modifier.fillMaxWidth(), wu.label)
+                CheckInField("Weight", weight, { weight = it }, wu.label, lastWeight())
                 ChipRow(LengthUnit.entries.toList(), lu, { it.label }, ::switchLength, Modifier.padding(top = 4.dp))
-                NumberField("Waist (at navel)", waist, { waist = it }, Modifier.fillMaxWidth(), lu.label)
-                NumberField("Hips (widest point)", hips, { hips = it }, Modifier.fillMaxWidth(), lu.label)
-                NumberField("Thigh (widest point)", thigh, { thigh = it }, Modifier.fillMaxWidth(), lu.label)
-                last?.let { Muted("Last: ${LocalDate.ofEpochDay(it.day).format(DateTimeFormatter.ofPattern("d MMM"))}", style = MaterialTheme.typography.bodySmall) }
+                CheckInField("Waist (at navel)", waist, { waist = it }, lu.label, lastLength { it.waistIn })
+                CheckInField("Hips (widest point)", hips, { hips = it }, lu.label, lastLength { it.hipsIn })
+                CheckInField("Thigh (widest point)", thigh, { thigh = it }, lu.label, lastLength { it.thighIn })
+                if (asking) {
+                    Text(
+                        "Check this: ${unusual.joinToString(", ") { it.label.lowercase() }} looks unusual. " +
+                            "Also check the unit.",
+                        color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall,
+                    )
+                }
             }
         },
         confirmButton = {
-            TextButton(onClick = {
-                onConfirm(
-                    weight.toDoubleOrNull()?.let(wu::toKg),
-                    waist.toDoubleOrNull()?.let(lu::toIn),
-                    hips.toDoubleOrNull()?.let(lu::toIn),
-                    thigh.toDoubleOrNull()?.let(lu::toIn),
-                    wu, lu,
-                )
-            }) { Text("Save") }
+            TextButton(
+                enabled = CheckInInput.canSave(listOf(weight, waist, hips, thigh)),
+                onClick = {
+                    if (unusual.isNotEmpty() && !asking) checked = values
+                    else onConfirm(values[0], values[1], values[2], values[3], wu, lu)
+                },
+            ) { Text(if (asking) "Save anyway" else "Save") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
