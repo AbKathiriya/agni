@@ -3,12 +3,16 @@ package com.akash.agni.ui.settings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -17,8 +21,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.akash.agni.data.LengthUnit
@@ -42,7 +48,7 @@ import com.akash.agni.ui.poster.SheetHeading
 
 /**
  * Settings as one page, ordered by how often you need a thing: the coach, your goals, you, units, the
- * theme, Health Connect, your data, updates, the watch and the licenses. [coach], [data] and [updates]
+ * voice, the theme, Health Connect, your data, updates, the watch and the licenses. [coach], [data] and [updates]
  * read their own state, so that the page itself can be drawn without the app.
  */
 @Composable
@@ -53,6 +59,8 @@ fun SettingsContent(
     onChange: ((Settings) -> Settings) -> Unit,
     onHealth: (HealthAction) -> Unit,
     modifier: Modifier = Modifier,
+    voiceOn: Boolean = true,
+    onVoice: (Boolean) -> Unit = {},
     coach: @Composable () -> Unit = {},
     data: @Composable () -> Unit = {},
     updates: @Composable () -> Unit = {},
@@ -124,6 +132,18 @@ fun SettingsContent(
                 { i -> onChange { it.copy(lengthUnit = lengths[i]) } },
             )
             Quiet("Past entries are converted for you.")
+        }
+
+        Section("Voice and sounds") {
+            Row(
+                Modifier.fillMaxWidth().toggleable(voiceOn, role = Role.Switch, onValueChange = onVoice).heightIn(min = 56.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text("Coach voice", Modifier.weight(1f), style = PosterType.strong)
+                Switch(checked = voiceOn, onCheckedChange = null)
+            }
+            Quiet("Says the set and one cue in a workout. Your music gets quieter while it speaks.")
         }
 
         Section("Theme") {

@@ -1,9 +1,13 @@
 package com.akash.agni.ui.settings
 
+import android.content.Context
 import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.health.connect.client.HealthConnectClient
 import androidx.lifecycle.Lifecycle
@@ -25,6 +29,9 @@ fun SettingsPage(nav: AppNav) {
     val context = LocalContext.current
     val manager = context.container.health
     val permissions = rememberLauncherForActivityResult(manager.permissionContract()) { vm.refreshHealth() }
+    // The workout screen's own speaker button stores the same value.
+    val coachPrefs = remember { context.getSharedPreferences("coach", Context.MODE_PRIVATE) }
+    var voiceOn by remember { mutableStateOf(coachPrefs.getBoolean("voice", true)) }
     // Also after coming back from Health Connect or the Play Store.
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { vm.refreshHealth() }
 
@@ -42,6 +49,11 @@ fun SettingsPage(nav: AppNav) {
                         context.startActivity(Intent(HealthConnectClient.ACTION_HEALTH_CONNECT_SETTINGS))
                     }
                 }
+            },
+            voiceOn = voiceOn,
+            onVoice = { on ->
+                voiceOn = on
+                coachPrefs.edit().putBoolean("voice", on).apply()
             },
             coach = { CoachSettingsCard() },
             data = { BackupCard() },
