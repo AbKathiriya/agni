@@ -256,7 +256,7 @@ class CoachAlertsTest {
     fun theStartButtonsOpenThePlayerAndAreNoted() {
         ring(monday, 17, 45)
         val short = press(gym, "20 min")
-        assertEquals("android-app://androidx.navigation/player/lower_core", short.dataString)
+        assertEquals("lower_core", short.getBundleExtra("android-support-nav:controller:deepLinkExtras")!!.getString("plan"))
         assertTrue(short.flags and Intent.FLAG_ACTIVITY_CLEAR_TASK != 0)
         runBlocking { alerts.opened(short)!!.join() }
         assertEquals("SHORT", log().single().response)

@@ -4,7 +4,7 @@ import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
+import android.os.Bundle
 import androidx.core.app.NotificationChannelCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
@@ -163,20 +163,20 @@ class CoachAlerts(
         val moveTo = moveTarget(day, planValue)
         val builder = base(alert.title, alert.text, id)
             .setLargeIcon(dayIcon(workout?.dayKind ?: DayKind.REST))
-            .setContentIntent(open(RC_TAP, id, AlertResponse.TAPPED, null))
+            .setContentIntent(open(RC_TAP, id, AlertResponse.TAPPED))
         for (action in alert.actions) {
             val pending = when (action) {
-                AlertAction.START -> open(RC_START, id, AlertResponse.START, playerUri(planValue))
+                AlertAction.START -> open(RC_START, id, AlertResponse.START, PLAYER, planValue)
                 AlertAction.SHORT -> {
                     val short = brain.preview(SHORT_MINUTES, null).planValue
-                    open(RC_SHORT, id, AlertResponse.SHORT, playerUri(short))
+                    open(RC_SHORT, id, AlertResponse.SHORT, PLAYER, short)
                 }
                 AlertAction.TOMORROW -> if (moveTo == null) continue else broadcast(
                     TOMORROW, RC_TOMORROW,
                     Intent().putExtra(EXTRA_ALERT, id).putExtra(EXTRA_DAY, day.toEpochDay()).putExtra(EXTRA_PLAN, planValue),
                 )
                 // Opening the settings counts as a tap, so alerts start again.
-                AlertAction.PICK_TIME -> open(RC_PICK, id, AlertResponse.TAPPED, Uri.parse(NAV + "settings"))
+                AlertAction.PICK_TIME -> open(RC_PICK, id, AlertResponse.TAPPED, "settings")
             }
             builder.addAction(0, action.label, pending)
         }
@@ -191,7 +191,7 @@ class CoachAlerts(
         }
         post(
             notification,
-            base(reminder.title, reminder.text, id).setContentIntent(open(code, id, AlertResponse.TAPPED, Uri.parse(NAV + screen))),
+            base(reminder.title, reminder.text, id).setContentIntent(open(code, id, AlertResponse.TAPPED, screen)),
         )
     }
 
@@ -213,15 +213,14 @@ class CoachAlerts(
         }
     }
 
-    /** Opens the app; [screen] is one of the navigation graph's own deep links. */
-    private fun open(code: Int, alert: Long, response: AlertResponse, screen: Uri?): PendingIntent {
+    /** Opens the app, on the navigation route [screen] if there is one. */
+    private fun open(code: Int, alert: Long, response: AlertResponse, screen: String? = null, plan: String? = null): PendingIntent {
         val intent = Intent(context, MainActivity::class.java)
             .putExtra(EXTRA_ALERT, alert)
             .putExtra(EXTRA_RESPONSE, response.name)
         // A new task, so that the navigation reads the link; without a link the running screen stays.
-        intent.flags = Intent.FLAG_ACTIVITY_NEW_TASK or
-            if (screen == null) Intent.FLAG_ACTIVITY_SINGLE_TOP else Intent.FLAG_ACTIVITY_CLEAR_TASK
-        intent.data = screen
+        intent.flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
+        if (screen != null) intent.showScreen(screen, plan)
         return PendingIntent.getActivity(context, code, intent, FLAGS)
     }
 
@@ -346,9 +345,7 @@ class CoachAlerts(
         private const val EXTRA_WAS_TODAY = "coach_was_today"
         private const val EXTRA_WAS_THEN = "coach_was_then"
 
-        /** Every navigation route is also a link of this form. */
-        const val NAV = "android-app://androidx.navigation/"
-        fun playerUri(planValue: String): Uri = Uri.parse(NAV + "player/" + Uri.encode(planValue))
+        const val PLAYER = "player/{plan}"
 
         private const val SHORT_MINUTES = 20
         /** Enough for the ignored count and the two moves a week. */
@@ -366,4 +363,19 @@ class CoachAlerts(
         private const val RC_MEAL = 7
         private const val RC_WEIGH = 8
     }
+}
+
+/**
+ * Makes [intent][this] open the navigation route [route] of AgniNav (for the player with its [plan]). The
+ * navigation reads this from the activity's intent when it builds its graph, so no route needs a link of its
+ * own. These are the extras that NavDeepLinkBuilder writes; it cannot be used here, because the graph exists
+ * only inside Compose. A destination's id comes from its route. CoachLinkTest checks all of this.
+ */
+fun Intent.showScreen(route: String, plan: String? = null): Intent {
+    fun id(route: String) = "android-app://androidx.navigation/$route".hashCode()
+    // The graph itself (it has no route, so its id is 0), then the screen.
+    putExtra("android-support-nav:controller:deepLinkIds", intArrayOf(0, id(route)))
+    if (plan != null) putExtra("android-support-nav:controller:deepLinkExtras", Bundle().apply { putString("plan", plan) })
+    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+    return this
 }
