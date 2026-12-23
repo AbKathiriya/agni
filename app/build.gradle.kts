@@ -90,6 +90,7 @@ dependencies {
     implementation(libs.androidx.room.ktx)
     ksp(libs.androidx.room.compiler)
     implementation(libs.androidx.datastore.preferences)
+    implementation(libs.androidx.work.runtime.ktx)
     implementation(libs.androidx.health.connect)
     implementation(libs.coil.compose)
     implementation(libs.coil.gif)

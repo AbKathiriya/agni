@@ -15,10 +15,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBarsPadding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -28,11 +24,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.akash.agni.ui.poster.PosterIcons
+import com.akash.agni.ui.poster.PosterTheme
+import com.akash.agni.ui.poster.PosterType
+import com.akash.agni.ui.poster.RoundIconButton
 
 /**
  * Plays YouTube inside the app: a full-screen sheet with YouTube's mobile site, opened on a search
@@ -52,11 +51,12 @@ fun VideoDialog(url: String, onClose: () -> Unit) {
             val wv = webView
             if (wv != null && wv.canGoBack()) wv.goBack() else onClose()
         }
-        Surface(Modifier.fillMaxSize(), color = Color.Black) {
+        val c = PosterTheme.colors
+        Surface(Modifier.fillMaxSize(), color = c.sheet, contentColor = c.onSheet) {
             Column(Modifier.fillMaxSize().systemBarsPadding()) {
                 Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = onClose) { Icon(Icons.Rounded.Close, contentDescription = "Close video", tint = Color.White) }
-                    Text("Back to workout", color = Color.White)
+                    RoundIconButton(PosterIcons.Back, "Close video", onClose, size = 56.dp)
+                    Text("Back", style = PosterType.heading)
                 }
                 AndroidView(
                     modifier = Modifier.weight(1f).fillMaxWidth(),

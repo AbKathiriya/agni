@@ -135,6 +135,10 @@ interface WorkoutDao {
     @Query("UPDATE workout_sessions SET hidden = 1, completed = 0 WHERE id = :sessionId")
     suspend fun hide(sessionId: Long)
 
+    /** Without the warm-up sets (set 0). */
+    @Query("SELECT COUNT(*) FROM set_logs WHERE sessionId = :sessionId AND setIndex > 0")
+    suspend fun realSetCount(sessionId: Long): Int
+
     @Query("SELECT COUNT(*) FROM set_logs WHERE sessionId = :sessionId")
     suspend fun setCount(sessionId: Long): Int
 
@@ -150,6 +154,25 @@ interface WorkoutDao {
     /** Most recent sets for an exercise, used to pre-fill weight and reps. */
     @Query("SELECT * FROM set_logs WHERE exerciseId = :exerciseId ORDER BY id DESC LIMIT 10")
     suspend fun recentSets(exerciseId: String): List<SetLog>
+
+    /** Every set of these days, in the order done. */
+    @Query("SELECT * FROM set_logs WHERE day BETWEEN :from AND :to ORDER BY id")
+    fun sets(from: Long, to: Long): Flow<List<SetLog>>
+}
+
+@Dao
+interface DayRecordDao {
+    @Query("SELECT * FROM day_records ORDER BY day")
+    fun all(): Flow<List<DayRecord>>
+
+    @Query("SELECT * FROM day_records ORDER BY day")
+    suspend fun allOnce(): List<DayRecord>
+
+    @Query("SELECT * FROM day_records WHERE day = :day")
+    suspend fun byDay(day: Long): DayRecord?
+
+    @Upsert
+    suspend fun put(record: DayRecord)
 }
 
 @Dao
@@ -180,6 +203,9 @@ interface JournalDao {
 interface XpDao {
     @Query("SELECT COALESCE(SUM(xp), 0) FROM xp_events")
     fun total(): Flow<Int>
+
+    @Query("SELECT day FROM xp_events WHERE type = :type")
+    suspend fun daysOf(type: String): List<Long>
 
     @Query("SELECT * FROM xp_events WHERE day = :day")
     fun forDay(day: Long): Flow<List<XpEvent>>
@@ -219,4 +245,28 @@ interface ExerciseMediaDao {
 
     @Upsert
     suspend fun put(media: ExerciseMedia)
+}
+
+@Dao
+interface CoachDao {
+    @Insert
+    suspend fun insertAlert(alert: CoachAlert): Long
+
+    @Query("SELECT * FROM coach_alerts WHERE day >= :from ORDER BY at, id")
+    suspend fun alertsSince(from: Long): List<CoachAlert>
+
+    @Query("UPDATE coach_alerts SET response = :response WHERE id = :id")
+    suspend fun respond(id: Long, response: String)
+
+    @Insert
+    suspend fun insertPain(report: PainReport): Long
+
+    @Query("SELECT * FROM pain_reports WHERE clearedDay IS NULL ORDER BY day, id")
+    fun activePain(): Flow<List<PainReport>>
+
+    @Query("SELECT * FROM pain_reports WHERE clearedDay IS NULL ORDER BY day, id")
+    suspend fun activePainOnce(): List<PainReport>
+
+    @Query("UPDATE pain_reports SET clearedDay = :day WHERE area = :area AND clearedDay IS NULL")
+    suspend fun clearPain(area: String, day: Long)
 }

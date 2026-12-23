@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="ic_launcher_background">#0F1012</color>
-    <color name="window_background">#0F1012</color>
+    <!-- What shows behind the app before and between screens: the color of the page. -->
+    <color name="window_background">#FFFFFF</color>
+    <color name="splash_background">#1C1646</color>
 </resources>

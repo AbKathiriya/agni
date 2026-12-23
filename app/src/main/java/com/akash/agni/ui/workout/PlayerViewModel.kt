@@ -1,228 +1,338 @@
 package com.akash.agni.ui.workout
 
-import android.content.Context
-import android.os.Build
-import android.os.VibrationEffect
-import android.os.Vibrator
-import android.os.VibratorManager
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.akash.agni.AppContainer
 import com.akash.agni.data.Block
 import com.akash.agni.data.Kind
+import com.akash.agni.data.Workout
+import com.akash.agni.domain.PainLog
+import com.akash.agni.player.Phase
+import com.akash.agni.ui.player.Moment
+import com.akash.agni.ui.player.Past
+import com.akash.agni.ui.player.DoneUi
+import com.akash.agni.ui.player.Result
+import com.akash.agni.ui.player.doneUi
+import com.akash.agni.ui.player.needsLearn
+import java.time.LocalDate
 import com.akash.agni.data.Plan
-import com.akash.agni.data.SetLog
 import com.akash.agni.data.WeightUnit
-import com.akash.agni.domain.prefillFor
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.Job
+import com.akash.agni.data.AgniDatabase
+import com.akash.agni.data.SetLog
+import com.akash.agni.player.Session
+import com.akash.agni.player.SessionEngine
+import com.akash.agni.workout.ActiveWorkout
+import com.akash.agni.workout.Summary
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import java.time.Instant
-import java.time.LocalDate
-
-enum class Phase { WORK, REST, DONE }
 
 data class PlayerState(
-    val blockIndex: Int = 0,
-    val set: Int = 1,
-    val phase: Phase = Phase.WORK,
-    /** Countdown for timed work, cardio and rest. */
+    /** The running workout; null while it loads and after it ended. */
+    val session: Session? = null,
     val secondsLeft: Int = 0,
-    val phaseTotal: Int = 0,
-    val running: Boolean = true,
-    val reps: Int = 10,
-    val weightKg: Double = 0.0,
-    val hint: String? = null,
-    val switchSides: Boolean = false,
-    val heartRate: Int? = null,
     val elapsedSec: Int = 0,
-    val setsDone: Int = 0,
-    val nextBlockIndex: Int = 0,
-    val nextSet: Int = 1,
+    /** Interval blocks: hard or easy now, and seconds until that changes. */
+    val hard: Boolean = false,
+    val partSecondsLeft: Int = 0,
+    /** Why this weight is suggested. */
+    val hint: String? = null,
+    val heartRate: Int? = null,
+    val done: Boolean = false,
     val summary: Summary? = null,
+    val saveFailed: Boolean = false,
+    /** Set when a different workout is in the way. */
+    val otherWorkout: String? = null,
+    /** There is nothing to show: leave the screen. */
+    val gone: Boolean = false,
+    /** It ended with nothing logged, so there is nothing to save. */
+    val nothing: Boolean = false,
+    /** Every move of the workout loads an area that hurts, so it is not started. */
+    val unsafe: Boolean = false,
+    /** Every set done before this workout; null while it loads. */
+    val history: List<Past>? = null,
+    /** The reps to aim for in the set that is shown. */
+    val target: Int = 0,
+    /** Set when "How to do it" should be on screen; [learnAuto] when the player opened it itself. */
+    val learn: Boolean = false,
+    val learnAuto: Boolean = false,
+    val pain: Set<String> = emptySet(),
+    /** The finished screen, once the workout is saved. */
+    val result: DoneUi? = null,
+    val title: String = "",
+    val planValue: String = "",
 )
 
-data class Summary(val minutes: Int, val sets: Int, val xp: Int, val avgHr: Int?, val kcal: Int?, val completed: Boolean)
+/** The state as the screen functions read it; null when no workout is shown. */
+fun PlayerState.moment(unit: WeightUnit): Moment? {
+    val s = session?.takeIf { it.phase != Phase.DONE } ?: return null
+    return Moment(s, secondsLeft, partSecondsLeft, hard, unit, history.orEmpty(), hint, heartRate, target, pain)
+}
 
-class PlayerViewModel(private val c: AppContainer, private val appContext: Context, workoutId: String) : ViewModel() {
+/** A thin view of [ActiveWorkout], which owns the workout; clearing this changes nothing. */
+class PlayerViewModel(
+    private val active: ActiveWorkout,
+    private val db: AgniDatabase,
+    private val saved: SavedStateHandle,
+    weightUnit: Flow<WeightUnit>,
+    private val heartRate: suspend () -> Int?,
+    private val planValue: String,
+    private val now: () -> Long = System::currentTimeMillis,
+    /** The coach's workout for this plan value, with its changes of today. Null = nothing in it is safe now. */
+    private val loadWorkout: suspend (String) -> Workout? = { Plan.fromValue(it) },
+    private val pain: PainLog = PainLog(db),
+    private val overrides: suspend () -> Map<Long, String> = { emptyMap() },
+) : ViewModel() {
 
-    val workout = Plan.byId[workoutId] ?: Plan.lowerCore
-    private val blocks = workout.blocks
-    private val startedAt = Instant.now()
-    private val sets = mutableListOf<SetLog>()
+    /** The workout that was asked for, once loaded. */
+    private var workout: Workout? = null
+
+    val unit = weightUnit.stateIn(viewModelScope, SharingStarted.Eagerly, WeightUnit.LB)
 
     private val _state = MutableStateFlow(PlayerState())
     val state = _state.asStateFlow()
 
-    val block: Block get() = blocks[_state.value.blockIndex]
-    fun blockAt(index: Int): Block? = blocks.getOrNull(index)
-    val blockCount get() = blocks.size
+    /** Start time of the workout this screen shows; kept so that a restored screen does not start a new one. */
+    private var startedAt: Long? = saved[KEY]
 
-    private var mediaJob: Job? = null
+    /** The last workout seen, for the finished screen after it left [ActiveWorkout]. */
+    private var lastPlanValue: String = saved[PLAN] ?: planValue
 
-    /** Lifting weights are kept in kg; shown and stepped in your chosen unit (2.5 kg or 5 lb plates). */
-    private val _unit = MutableStateFlow(WeightUnit.KG)
-    val unit = _unit.asStateFlow()
+    /** Exercises whose "How to do it" you closed, as block index and exercise. */
+    private val learned: MutableSet<String> = saved.get<ArrayList<String>>(SEEN).orEmpty().toMutableSet()
+    private var learnOpen = false
+    private var holds = 0
+    private var held = false
+    private var targetKey: String? = null
+    private var target = 0
+    private var resultAsked = false
 
     init {
-        viewModelScope.launch { c.settings.settings.collect { _unit.value = it.weightUnit } }
-        enterWork(0, 1)
-        viewModelScope.launch { tick() }
+        val restored = startedAt
+        viewModelScope.launch {
+            combine(active.session, active.finished) { s, f -> s to f }.collect { refresh() }
+        }
+        viewModelScope.launch {
+            if (restored == null) {
+                open()
+            } else if (active.session.value?.startedAt != restored && active.finished.value?.startedAt != restored) {
+                _state.update { it.copy(gone = true) }
+            } else {
+                loadHistory()
+            }
+        }
+        viewModelScope.launch {
+            pain.areas.collect { areas -> _state.update { it.copy(pain = areas) } }
+        }
+        viewModelScope.launch {
+            combine(state, unit) { s, u -> s.session?.shownBlock to u }.distinctUntilChanged().collect { (block, _) ->
+                val hint = block?.takeIf { it.kind == Kind.REPS }?.let { active.hintFor(it) }
+                _state.update { it.copy(hint = hint) }
+            }
+        }
         viewModelScope.launch {
             while (isActive) {
-                val hr = c.health.latestHeartRate(withinMinutes = 5)
-                _state.update { it.copy(heartRate = hr) }
+                val bpm = heartRate()
+                _state.update { it.copy(heartRate = bpm) }
                 delay(30_000)
             }
         }
     }
 
-    private suspend fun tick() {
-        while (true) {
-            delay(1000)
-            val s = _state.value
-            if (s.phase == Phase.DONE) return
-            if (!s.running) continue
-            _state.update { it.copy(elapsedSec = it.elapsedSec + 1) }
-            val countdown = s.phase == Phase.REST || block.kind != Kind.REPS
-            if (!countdown) continue
-            val left = s.secondsLeft - 1
-            if (s.phase == Phase.WORK && block.kind == Kind.TIMED && block.perSide && left == block.seconds) {
-                buzz(150)
-                _state.update { it.copy(secondsLeft = left, switchSides = true) }
-                continue
+    private suspend fun open() {
+        val planned = Plan.fromValue(planValue)
+        val asked = loadWorkout(planValue)
+        if (asked == null) {
+            _state.update { if (planned == null) it.copy(gone = true) else it.copy(unsafe = true, title = planned.title, planValue = planValue) }
+            return
+        }
+        workout = asked
+        _state.update { it.copy(title = asked.title, planValue = planValue) }
+        when (val opened = active.open(asked)) {
+            is ActiveWorkout.Opened.Running -> {
+                startedAt = opened.startedAt
+                saved[KEY] = opened.startedAt
+                _state.update { it.copy(otherWorkout = null) }
+                loadHistory()
             }
-            if (left <= 3 && left > 0) buzz(40)
-            if (left <= 0) {
-                buzz(400)
-                if (s.phase == Phase.REST) startPending() else completeSet()
-            } else {
-                _state.update { it.copy(secondsLeft = left) }
-            }
+            is ActiveWorkout.Opened.Busy -> _state.update { it.copy(otherWorkout = opened.title, saveFailed = opened.saveFailed) }
         }
     }
 
-    private fun enterWork(blockIndex: Int, set: Int) {
-        val b = blocks[blockIndex]
-        val seconds = when (b.kind) {
-            Kind.REPS -> 0
-            Kind.TIMED -> if (b.perSide) b.seconds * 2 else b.seconds
-            Kind.CARDIO -> b.seconds
+    /** Saves what was done in the other workout (or tries again), then starts this one. */
+    fun saveOtherAndStart() = viewModelScope.launch {
+        active.finish()
+        active.awaitSave()
+        open()
+    }
+
+    /** Read once, before this workout adds its own sets. */
+    private suspend fun loadHistory() {
+        val since = startedAt
+        val today = db.workouts().sessionsOnce(0, Long.MAX_VALUE).filter { it.startedAt == since }.map { it.id }.toSet()
+        val history = db.workouts().sets(0, Long.MAX_VALUE).first().filter { it.sessionId !in today }.map { it.past() }
+        _state.update { it.copy(history = history) }
+        refresh()
+    }
+
+    private fun SetLog.past() = Past(exerciseId, day, setIndex, reps, weightKg, seconds)
+
+    private fun key(s: Session) = "${s.shownBlockIndex}:${s.shownBlock.exerciseId}"
+
+    /** Before the first set of an exercise that you hardly know, or when you ask. */
+    private fun autoLearn(s: Session, history: List<Past>): Boolean =
+        s.phase == Phase.WORK && s.set <= 1 && key(s) !in learned &&
+            s.sets.none { it.blockIndex == s.blockIndex && it.exerciseId == s.block.exerciseId } &&
+            needsLearn(history, s.block.exerciseId)
+
+    private fun refresh() {
+        val id = startedAt ?: return
+        val s = active.session.value?.takeIf { it.startedAt == id }
+        val finished = active.finished.value?.takeIf { it.startedAt == id }
+        val t = now()
+        if (s != null) {
+            lastPlanValue = s.planValue
+            saved[PLAN] = s.planValue
+            val k = "${key(s)}:${if (s.phase == Phase.REST) s.nextSet else s.set}"
+            if (k != targetKey) {
+                targetKey = k
+                target = maxOf(s.reps, s.shownBlock.repsMin)
+            }
         }
-        val sameBlock = blockIndex == _state.value.blockIndex && _state.value.phase != Phase.DONE
+        val history = _state.value.history
+        val auto = s != null && history != null && autoLearn(s, history)
         _state.update {
+            val done = finished != null
             it.copy(
-                blockIndex = blockIndex, set = set, phase = Phase.WORK,
-                secondsLeft = seconds, phaseTotal = seconds, switchSides = false,
-                reps = if (sameBlock && set > 1) it.reps else (if (b.repsMax > 0) b.repsMax else b.repsMin),
+                session = if (done) null else s,
+                secondsLeft = s?.let { x -> SessionEngine.secondsLeft(x, t) } ?: 0,
+                elapsedSec = s?.let { x -> SessionEngine.elapsedSec(x, t) } ?: 0,
+                hard = s != null && SessionEngine.isHard(s, t),
+                partSecondsLeft = s?.let { x -> SessionEngine.partSecondsLeft(x, t) } ?: 0,
+                done = done,
+                summary = finished?.summary,
+                saveFailed = finished?.failed == true,
+                // Discarded elsewhere (Today, or a start of another workout).
+                gone = !done && s == null,
+                nothing = finished?.nothing == true,
+                target = target,
+                learn = auto || (learnOpen && s != null),
+                learnAuto = auto,
+                title = s?.title ?: it.title,
+                planValue = lastPlanValue,
             )
         }
-        if (set == 1) loadBlockContext(b)
-    }
-
-    /** Pre-fills last weight used and suggests progression. */
-    private fun loadBlockContext(b: Block) {
-        mediaJob?.cancel()
-        _state.update { it.copy(hint = null) }
-        mediaJob = viewModelScope.launch {
-            if (b.kind == Kind.REPS) {
-                val p = prefillFor(c.db, c.settings.settings.first().weightUnit, b)
-                _state.update { it.copy(weightKg = p.weightKg, hint = p.hint) }
+        val summary = finished?.summary
+        if (summary != null && !resultAsked) {
+            resultAsked = true
+            viewModelScope.launch {
+                val result = readResult(id, Result(summary.minutes, summary.sets, summary.xp, summary.avgHr, summary.completed, summary.welcome))
+                _state.update { it.copy(result = result) }
             }
         }
     }
 
-    fun setReps(delta: Int) = _state.update { it.copy(reps = (it.reps + delta).coerceIn(0, 100)) }
-    /** One plate step up or down (+1 / −1) in the chosen unit, snapped so lb values stay whole. */
-    fun stepWeight(direction: Int) = _state.update {
-        val u = _unit.value
-        val shown = Math.round(u.fromKg(it.weightKg) / u.step * 2) / 2.0 * u.step
-        it.copy(weightKg = u.toKg((shown + direction * u.step).coerceIn(0.0, 900.0)))
-    }
-    fun toggleRunning() = _state.update { it.copy(running = !it.running) }
-
-    /** "Done set" for rep sets; also used to end a timed/cardio block early. */
-    fun completeSet() {
-        val s = _state.value
-        if (s.phase != Phase.WORK) return
-        val b = block
-        sets += SetLog(
-            sessionId = 0, exerciseId = b.exerciseId, setIndex = s.set,
-            reps = if (b.kind == Kind.REPS) s.reps else 0,
-            weightKg = if (b.kind == Kind.REPS) s.weightKg else 0.0,
-            seconds = if (b.kind == Kind.REPS) 0 else s.phaseTotal - s.secondsLeft,
-            day = LocalDate.now().toEpochDay(),
+    /** What the finished screen says, from the database: the saved workout against what came before it. */
+    private suspend fun readResult(started: Long, result: Result): DoneUi {
+        val sessions = db.workouts().sessionsOnce(0, Long.MAX_VALUE)
+        val mine = sessions.firstOrNull { it.startedAt == started }
+        val sets = db.workouts().sets(0, Long.MAX_VALUE).first()
+        val (today, earlier) = sets.partition { it.sessionId == mine?.id }
+        val date = mine?.let { LocalDate.ofEpochDay(it.day) } ?: LocalDate.now()
+        return doneUi(
+            planValue = lastPlanValue,
+            result = result,
+            todaySets = today.map { it.past() },
+            earlier = earlier.map { it.past() },
+            unit = unit.value,
+            today = date,
+            done = sessions.filter { it.completed }.map { LocalDate.ofEpochDay(it.day) }.toSet(),
+            first = sessions.minOfOrNull { it.day }?.let(LocalDate::ofEpochDay),
+            overrides = overrides(),
         )
-        _state.update { it.copy(setsDone = it.setsDone + 1) }
-        val lastSetOfBlock = s.set >= b.sets
-        val lastBlock = s.blockIndex >= blocks.lastIndex
-        when {
-            lastSetOfBlock && lastBlock -> finish()
-            b.restSec <= 0 -> if (lastSetOfBlock) enterWork(s.blockIndex + 1, 1) else enterWork(s.blockIndex, s.set + 1)
-            else -> {
-                val (nb, ns) = if (lastSetOfBlock) s.blockIndex + 1 to 1 else s.blockIndex to s.set + 1
-                _state.update {
-                    it.copy(
-                        phase = Phase.REST, secondsLeft = b.restSec, phaseTotal = b.restSec, running = true,
-                        nextBlockIndex = nb, nextSet = ns,
-                    )
-                }
-            }
+    }
+
+    fun openLearn() {
+        learnOpen = true
+        refresh()
+    }
+
+    /** "Start sets" or "Back": the exercise on screen counts as explained for this workout. */
+    fun closeLearn() {
+        active.session.value?.let {
+            learned += key(it)
+            saved[SEEN] = ArrayList(learned)
         }
+        learnOpen = false
+        refresh()
     }
 
-    private fun startPending() = enterWork(_state.value.nextBlockIndex, _state.value.nextSet)
-
-    fun skipRest() {
-        if (_state.value.phase == Phase.REST) startPending()
+    /**
+     * Stops a running timer while you read (how to do it, what hurts, the menu), and only that: a workout
+     * that you paused yourself stays paused. Every [hold] needs one [release].
+     */
+    fun hold() {
+        if (holds++ > 0) return
+        val s = active.session.value ?: return
+        held = !s.isPaused && s.phaseEndsAt != null
+        if (held) active.togglePause()
     }
 
-    fun addRest(seconds: Int) = _state.update {
-        if (it.phase == Phase.REST) it.copy(secondsLeft = it.secondsLeft + seconds, phaseTotal = it.phaseTotal + seconds) else it
+    fun release() {
+        if (holds == 0 || --holds > 0) return
+        if (held && active.session.value?.isPaused == true) active.togglePause()
+        held = false
     }
 
-    fun skipExercise() {
-        val s = _state.value
-        if (s.blockIndex >= blocks.lastIndex) finish() else enterWork(s.blockIndex + 1, 1)
+    /** The running timer is stopped by an open panel, not by you. */
+    val isHeld: Boolean get() = held
+
+    /** "Pause" or "Resume" in the menu, while the menu itself holds the timer. */
+    fun pauseFromMenu() {
+        if (held) held = false else active.togglePause()
     }
 
-    fun previousExercise() {
-        val s = _state.value
-        enterWork((s.blockIndex - 1).coerceAtLeast(0), 1)
+    fun reportPain(area: String, exerciseId: String) = viewModelScope.launch { pain.report(area, exerciseId) }
+    fun clearPain(area: String) = viewModelScope.launch { pain.clear(area) }
+    fun replaceForPain(exerciseId: String, avoid: Set<String>) = viewModelScope.launch {
+        active.replaceForPain(exerciseId, avoid)
     }
 
-    /** Throw the session away: nothing is saved, no XP, nothing sent to Health Connect. */
-    fun discard() {
-        _state.update { it.copy(phase = Phase.DONE, running = false) }
+    /** Called about four times a second, only while the screen is visible. */
+    fun tick() {
+        active.tick()
+        refresh()
     }
 
-    fun finish() {
-        if (_state.value.phase == Phase.DONE) return
-        _state.update { it.copy(phase = Phase.DONE, running = false) }
-        viewModelScope.launch {
-            val end = Instant.now()
-            val saved = c.sessions.save(workout, startedAt, end, sets.toList())
-            val minutes = ((end.toEpochMilli() - startedAt.toEpochMilli()) / 60_000).toInt()
-            _state.update {
-                it.copy(summary = Summary(minutes, sets.size, if (saved.completed) workout.xp else 0, saved.avgHr, saved.activeKcal?.toInt(), saved.completed))
-            }
-            c.wear.pushToday()
-        }
-    }
+    val block: Block? get() = state.value.session?.shownBlock
 
-    private fun buzz(ms: Long) {
-        val v: Vibrator? = if (Build.VERSION.SDK_INT >= 31) {
-            (appContext.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager)?.defaultVibrator
-        } else {
-            @Suppress("DEPRECATION")
-            appContext.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
-        }
-        v?.vibrate(VibrationEffect.createOneShot(ms, VibrationEffect.DEFAULT_AMPLITUDE))
-    }
+    fun completeSet() = active.completeSet()
+    fun rateLast(rir: Int) = active.rateLast(rir)
+    fun setReps(delta: Int) = active.addReps(delta)
+    fun stepWeight(direction: Int) = active.stepWeight(direction)
+    fun togglePause() = active.togglePause()
+    fun skipRest() = active.skipRest()
+    fun addRest(seconds: Int) = active.addRest(seconds)
+    fun skipExercise() = active.skipExercise()
+    fun previousExercise() = active.previousExercise()
+    fun undoLastSet() = active.undoLastSet()
+    fun swap(exerciseId: String) = viewModelScope.launch { active.swap(exerciseId) }
+    fun finish() = active.finish()
+    fun discard() = active.discard()
+    fun retrySave() = active.retrySave()
 
+    private companion object {
+        const val KEY = "startedAt"
+        const val PLAN = "plan"
+        const val SEEN = "learned"
+    }
 }

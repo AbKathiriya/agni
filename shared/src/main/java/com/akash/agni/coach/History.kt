@@ -78,6 +78,9 @@ internal fun DayOfWeek.label(): String = getDisplayName(TextStyle.FULL, Locale.U
 /** 18:40 -> "6:40". */
 internal fun LocalTime.label(): String = "${(hour + 11) % 12 + 1}:${minute.toString().padStart(2, '0')}"
 
+/** 18:40 -> "6:40 pm", where the text alone does not say which half of the day it is. */
+internal fun LocalTime.fullLabel(): String = label() + if (hour < 12) " am" else " pm"
+
 /** "today", "yesterday", "Friday" or "12 days ago". */
 internal fun ago(day: LocalDate, today: LocalDate): String = when (val n = ChronoUnit.DAYS.between(day, today)) {
     0L -> "today"

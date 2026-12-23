@@ -3,7 +3,6 @@ package com.akash.agni
 import com.akash.agni.data.Settings
 import com.akash.agni.domain.Targets
 import org.junit.Assert.assertEquals
-import org.junit.Ignore
 import org.junit.Test
 
 class TargetsTest {
@@ -33,9 +32,10 @@ class TargetsTest {
         assertEquals(1850, Targets.dailyKcal(s.copy(targetOverride = 1850), 80.0))
     }
 
-    @Ignore("Plan item 2.6")
     @Test
     fun aFixedTargetDoesNotGoBelowTheFloor() {
         assertEquals(1500, Targets.dailyKcal(s.copy(targetOverride = 180), 80.0))
+        assertEquals(1200, Targets.dailyKcal(s.copy(male = false, targetOverride = 180), 80.0))
+        assertEquals(1500, Targets.dailyKcal(s.copy(targetOverride = 1500), 80.0))
     }
 }
