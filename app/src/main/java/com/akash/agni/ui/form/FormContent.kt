@@ -157,7 +157,8 @@ class LiveActions(
 /** The camera picture with your outline, the count, and one thing to do. [camera] fills the picture. */
 @Composable
 fun LiveContent(ui: FormUi, voiceOn: Boolean, actions: LiveActions, camera: @Composable (Modifier) -> Unit) {
-    BoxWithConstraints(Modifier.fillMaxSize().background(Panel)) {
+    // The picture's color shows behind the panel's round corners.
+    BoxWithConstraints(Modifier.fillMaxSize().background(Night)) {
         val wide = maxWidth > maxHeight
         val picture: @Composable (Modifier) -> Unit = { modifier ->
             Box(modifier.background(Night).clipToBounds()) {
@@ -297,7 +298,6 @@ fun ResultContent(ui: FormUi, backText: String, actions: ResultActions) {
         Bottom {
             if (cant == null) {
                 PillButton(backText, actions.back, Modifier.fillMaxWidth())
-                PillButton("Check again", actions.again, Modifier.fillMaxWidth(), PillStyle.Mist, height = 52.dp)
             } else {
                 PillButton("Try again", actions.again, Modifier.fillMaxWidth())
                 PillButton(backText, actions.back, Modifier.fillMaxWidth(), PillStyle.Mist)
@@ -350,6 +350,7 @@ fun ResultContent(ui: FormUi, backText: String, actions: ResultActions) {
             a.fixes.forEach { Line(false, fixTitle(a, it), it.check.cue) }
             SheetCard { Text(CAMERA_LIMITS, Modifier.padding(16.dp, 14.dp), style = PosterType.detail) }
             TestQuestions(ui, actions)
+            PillButton("Check again", actions.again, Modifier.fillMaxWidth(), PillStyle.Mist, height = 52.dp)
         },
         bottomBar = bottom,
     )
@@ -398,13 +399,14 @@ private fun Sketch(stick: Stick, fault: Check?, modifier: Modifier) {
         val pad = 14.dp.toPx()
         val left = points.minOf { it.x }
         val top = points.maxOf { it.y }
+        val line = 7.dp.toPx()
+        val head = line * 4
         val w = (points.maxOf { it.x } - left).coerceAtLeast(.01f)
         val h = (top - points.minOf { it.y }).coerceAtLeast(.01f)
-        val k = minOf((size.width - 2 * pad) / w, (size.height - 2 * pad) / h)
+        val k = minOf((size.width - 2 * pad) / w, (size.height - 2 * pad - head) / h)
         val dx = (size.width - w * k) / 2
-        val dy = (size.height - h * k) / 2
+        val dy = (size.height - h * k + head) / 2
         fun at(p: P) = Offset(dx + (p.x - left) * k, dy + (top - p.y) * k)
-        val line = 7.dp.toPx()
         fun bone(a: P?, b: P?) {
             if (a != null && b != null) drawLine(ink, at(a), at(b), line, StrokeCap.Round)
         }

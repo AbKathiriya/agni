@@ -3,6 +3,7 @@ package com.akash.agni.ui
 import android.app.Application
 import android.content.pm.PackageManager
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
@@ -102,7 +103,11 @@ class FormScreenshotTest {
             val t = if (i < 20 || i >= 520) 0f else if (x < .5f) x * 2 else 2 - x * 2
             val good = motion.pose(t)
             // The back tips on to 55 degrees, past the figure's own chest drop.
-            val pose = if (!chest) good else good.copy(sh = pol(good.hip, good.lean + (55f - 29f) * t, 29f))
+            val pose = if (!chest) good else {
+                val sh = pol(good.hip, good.lean + (55f - 29f) * t, 29f)
+                val moved = sh - good.sh
+                good.copy(sh = sh, el = good.el!! + moved, ha = good.ha!! + moved)
+            }
             frame(pose, i * 40L)
         }
         return FormAnalyzer.analyze(Move.GOBLET_SQUAT, frames)
@@ -159,9 +164,11 @@ class FormScreenshotTest {
     }
 
     @Test fun setting() = shoot("form_setting") {
-        CameraCheckSettingContent(
-            true, listOf(MoveSummary(Move.GOBLET_SQUAT, 5, 5, 0), MoveSummary(Move.PLANK, 1, 0, 1)),
-        ) {}
+        Surface(color = PosterTheme.colors.sheet) {
+            CameraCheckSettingContent(
+                true, listOf(MoveSummary(Move.GOBLET_SQUAT, 5, 5, 0), MoveSummary(Move.PLANK, 1, 0, 1)),
+            ) {}
+        }
     }
 
     private val guide = Guide.parse(File("src/main/assets/guide.json").readText())
