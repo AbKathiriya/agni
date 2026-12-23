@@ -111,6 +111,7 @@ fun PosterScaffold(
     text: @Composable () -> Unit = {},
     hero: HeroFigure? = null,
     actions: (@Composable ColumnScope.() -> Unit)? = null,
+    titleTop: Dp = 2.dp,
     floorGap: Dp = 30.dp,
     actionsBottom: Dp = 20.dp,
     sheet: (@Composable ColumnScope.() -> Unit)? = null,
@@ -144,10 +145,8 @@ fun PosterScaffold(
                             if (hero != null) Hero(hero, { floorTop.intValue }, { titleBottom.intValue }, { textBottom.intValue })
                         }
                         CompositionLocalProvider(LocalContentColor provides c.field.on) {
-                            Column(Modifier.layoutId(TITLE).statusBarsPadding()) {
-                                topBar()
-                                Box(Modifier.padding(start = 20.dp, end = 20.dp, top = 2.dp)) { title() }
-                            }
+                            Box(Modifier.layoutId(BAR).statusBarsPadding()) { topBar() }
+                            Box(Modifier.layoutId(TITLE).padding(horizontal = 20.dp)) { title() }
                             Box(Modifier.layoutId(TEXT).padding(start = 20.dp, end = 20.dp, top = 12.dp)) { text() }
                         }
                         CompositionLocalProvider(LocalContentColor provides c.field.onFloor) {
@@ -181,7 +180,11 @@ fun PosterScaffold(
                     val width = constraints.maxWidth
                     val loose = Constraints(minWidth = width, maxWidth = width)
                     fun one(id: String) = measurables.first { it.layoutId == id }
+                    val bar = one(BAR).measure(loose)
                     val head = one(TITLE).measure(loose)
+                    // Negative titleTop pulls a title up beside a lone close button.
+                    val headY = bar.height + titleTop.roundToPx()
+                    val headBottom = headY + head.height
                     val body = one(TEXT).measure(Constraints(maxWidth = width))
                     val act = one(ACTIONS).measure(loose)
                     // The floor band reaches floorGap above the buttons; without buttons it is a thin strip.
@@ -190,7 +193,7 @@ fun PosterScaffold(
                         actions != null -> act.height + floorGap.roundToPx()
                         else -> 32.dp.roundToPx()
                     }
-                    val need = head.height + body.height + band + 8.dp.roundToPx()
+                    val need = headBottom + body.height + band + if (hasFloor) 8.dp.roundToPx() else 0
                     val field: Int
                     val sheetPlaced = if (sheet == null) {
                         field = maxOf(viewport, need)
@@ -205,13 +208,14 @@ fun PosterScaffold(
                         one(SHEET).measure(Constraints(minWidth = width, maxWidth = width, minHeight = rest))
                     }
                     floorTop.intValue = field - band
-                    titleBottom.intValue = head.height
-                    textBottom.intValue = head.height + body.height
+                    titleBottom.intValue = headBottom
+                    textBottom.intValue = headBottom + body.height
                     val figure = one(HERO).measure(Constraints.fixed(width, field))
                     layout(width, maxOf(field + (sheetPlaced?.height ?: 0), viewport)) {
                         figure.place(0, 0)
-                        head.place(0, 0)
-                        body.place(0, head.height)
+                        bar.place(0, 0)
+                        head.place(0, headY)
+                        body.place(0, headBottom)
                         act.place(0, field - act.height)
                         sheetPlaced?.place(0, field)
                     }
@@ -224,6 +228,7 @@ fun PosterScaffold(
 }
 
 private const val HERO = "hero"
+private const val BAR = "bar"
 private const val TITLE = "title"
 private const val TEXT = "text"
 private const val ACTIONS = "actions"
@@ -254,9 +259,10 @@ private fun Hero(hero: HeroFigure, floorTop: () -> Int, titleBottom: () -> Int, 
         val still = motion?.props ?: hero.still
         val feet = floorTop() + with(density) { 8.dp.toPx() }
         val box = if (hero.mirror) ViewBox(-bounds.left - bounds.width, bounds.top, bounds.width, bounds.height) else bounds
-        // A wide pose (sitting, lying) goes below all text; a tall one may stand beside it, under the title.
+        // A wide pose (sitting, lying) goes below all text. A tall one stands beside it, and its head may rise
+        // past the end of a short last line of the title.
         val wide = box.width > box.height * 1.1f
-        val roof = if (wide) textBottom().toFloat() else titleBottom() - with(density) { 12.dp.toPx() }
+        val roof = if (wide) textBottom().toFloat() else titleBottom() - with(density) { 64.dp.toPx() }
         val screens = (size.width / with(density) { 390.dp.toPx() }).coerceAtMost(1.15f)
         var k = with(density) { hero.dpPerUnit.dp.toPx() } * screens
         k = minOf(k, (feet - roof).coerceAtLeast(1f) / -box.top, size.width / box.width)
@@ -308,4 +314,36 @@ fun PosterBody(
     color: Color = LocalContentColor.current,
 ) {
     Text(text, modifier.fillMaxWidth(widthFraction), color = color, style = PosterType.body)
+}
+
+/**
+ * A plain page in the sheet color for Week and You: [header], then [content] that scrolls, then the [bottomBar].
+ * The header has no padding of its own.
+ *
+ * `PosterPage(header = { PosterTitle("Your week", size = 58.sp) }, bottomBar = { PosterNavBar(PosterTab.WEEK, go) }) { ... }`
+ */
+@Composable
+fun PosterPage(
+    modifier: Modifier = Modifier,
+    header: @Composable ColumnScope.() -> Unit = {},
+    bottomBar: (@Composable () -> Unit)? = null,
+    contentPadding: PaddingValues = PaddingValues(horizontal = 20.dp),
+    contentArrangement: Arrangement.Vertical = Arrangement.spacedBy(14.dp),
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val c = PosterTheme.colors
+    Column(modifier.fillMaxSize().background(c.sheet).imePadding()) {
+        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).statusBarsPadding()) {
+            header()
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .then(if (bottomBar == null) Modifier.navigationBarsPadding() else Modifier)
+                    .padding(contentPadding),
+                verticalArrangement = contentArrangement,
+                content = content,
+            )
+        }
+        bottomBar?.invoke()
+    }
 }

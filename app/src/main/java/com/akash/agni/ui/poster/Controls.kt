@@ -19,7 +19,10 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
@@ -35,11 +38,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
@@ -65,7 +70,7 @@ fun Stepper(
     Row(
         modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(36.dp))
+            .clip(RoundedCornerShape(24.dp))
             .background(if (c.dark) c.mist else c.sheet)
             .padding(8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -75,7 +80,7 @@ fun Stepper(
             Modifier.weight(1f).semantics(mergeDescendants = true) {},
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text(value, color = c.onSheet, style = PosterType.poster(36.sp, 1f), maxLines = 1)
+            PosterNumber(value, 36.sp, color = c.onSheet)
             Text(label, color = c.onSheet, style = PosterType.label, textAlign = TextAlign.Center)
         }
         StepButton(PosterIcons.Plus, plusLabel, onPlus, plusEnabled)
@@ -154,12 +159,11 @@ fun <T> ChoiceTiles(choices: List<Choice<T>>, selected: T, onSelect: (T) -> Unit
                 verticalArrangement = Arrangement.Center,
             ) {
                 val number = choice.title.all { it.isDigit() }
-                Text(
-                    choice.title,
-                    color = content,
-                    style = if (number) PosterType.poster(38.sp, .95f) else PosterType.text(20.sp, 700, 1.15f),
-                    textAlign = TextAlign.Center,
-                )
+                if (number) {
+                    PosterNumber(choice.title, 38.sp, lineHeight = .9f, color = content)
+                } else {
+                    Text(choice.title, color = content, style = PosterType.text(20.sp, 700, 1.15f), textAlign = TextAlign.Center)
+                }
                 Text(choice.detail, color = content, style = PosterType.text(14.sp, 500, 1.15f), textAlign = TextAlign.Center)
             }
         }
@@ -191,11 +195,11 @@ fun EffortTiles(selected: Int?, onSelect: (Int) -> Unit, modifier: Modifier = Mo
                     .semantics { contentDescription = if (n == 4) "4 or more" else "$n more" },
                 contentAlignment = Alignment.Center,
             ) {
-                Text(
+                PosterNumber(
                     if (n == 4) "4+" else "$n",
+                    30.sp,
                     Modifier.clearAndSetSemantics {},
                     color = if (on) c.onSelected else c.onSheet,
-                    style = PosterType.poster(30.sp, 1f),
                 )
             }
         }
@@ -239,6 +243,70 @@ fun SegmentedTabs(titles: List<String>, selected: Int, onSelect: (Int) -> Unit, 
                     style = PosterType.text(17.sp, 700, 1.1f),
                     textAlign = TextAlign.Center,
                 )
+            }
+        }
+    }
+}
+
+/**
+ * A slider with a thin track and a round knob, to scrub a move from start to end.
+ *
+ * `PosterSlider(t, { t = it }, "Move through the rep", Modifier.weight(1f))`
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun PosterSlider(value: Float, onValueChange: (Float) -> Unit, label: String, modifier: Modifier = Modifier) {
+    val color = LocalContentColor.current
+    Slider(
+        value = value,
+        onValueChange = onValueChange,
+        modifier = modifier.semantics { contentDescription = label },
+        thumb = { Box(Modifier.size(18.dp).clip(CircleShape).background(color)) },
+        track = { state ->
+            Box(Modifier.fillMaxWidth().height(8.dp).clip(CircleShape).background(color.copy(alpha = .25f))) {
+                Box(Modifier.fillMaxWidth(state.value.coerceIn(0f, 1f)).fillMaxHeight().background(color))
+            }
+        },
+    )
+}
+
+/**
+ * The main button and the one beside it. When both do not fit on one line (large fonts, small phones), they
+ * stack at full width. Do not give them a weight.
+ *
+ * `PosterActions({ StartButton("Start, 45 min", onStart, it) }, { PillButton("Adjust", onAdjust, it, PillStyle.Soft) })`
+ */
+@Composable
+fun PosterActions(
+    primary: @Composable (Modifier) -> Unit,
+    secondary: @Composable (Modifier) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Layout(
+        contents = listOf({ primary(Modifier) }, { secondary(Modifier) }),
+        modifier = modifier.fillMaxWidth(),
+    ) { (first, second), constraints ->
+        val width = constraints.maxWidth
+        val gap = 10.dp.roundToPx()
+        val a = first.first()
+        val b = second.first()
+        val side = b.maxIntrinsicWidth(Constraints.Infinity)
+        if (a.maxIntrinsicWidth(Constraints.Infinity) + gap + side <= width) {
+            val rest = width - gap - side
+            val height = maxOf(a.maxIntrinsicHeight(rest), b.maxIntrinsicHeight(side))
+            val left = a.measure(Constraints.fixed(rest, height))
+            val right = b.measure(Constraints.fixed(side, height))
+            layout(width, height) {
+                left.place(0, 0)
+                right.place(rest + gap, 0)
+            }
+        } else {
+            val full = Constraints(minWidth = width, maxWidth = width)
+            val top = a.measure(full)
+            val bottom = b.measure(full)
+            layout(width, top.height + gap + bottom.height) {
+                top.place(0, 0)
+                bottom.place(0, top.height + gap)
             }
         }
     }

@@ -9,6 +9,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -27,8 +30,10 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.akash.agni.data.DayKind
 
 /** How a day went. Each one has its own shape, so color is not the only sign. */
@@ -131,5 +136,45 @@ fun WeekStrip(days: List<WeekDay>, modifier: Modifier = Modifier, onDayClick: ((
                 )
             }
         }
+    }
+}
+
+/**
+ * A day of the week plan as a band of its color. Stack bands in a Column with
+ * `verticalArrangement = Arrangement.spacedBy((-24).dp)` so that each one tucks under the next.
+ *
+ * `DayBand(DayKind.LEGS, "Mon", "Legs and core", "6:40", detail = "45 min, 8 moves.", first = true)`
+ */
+@Composable
+fun DayBand(
+    kind: DayKind,
+    day: String,
+    name: String,
+    time: String,
+    modifier: Modifier = Modifier,
+    detail: String? = null,
+    first: Boolean = false,
+    height: Dp = if (first) 156.dp else 92.dp,
+    onClick: (() -> Unit)? = null,
+) {
+    Row(
+        modifier
+            .fillMaxWidth()
+            .heightIn(min = height)
+            .clip(RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp))
+            .background(kind.hue)
+            .then(if (onClick == null) Modifier.semantics(mergeDescendants = true) {} else Modifier.clickable(onClick = onClick))
+            .padding(start = 20.dp, end = 16.dp, top = 14.dp, bottom = 28.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        val small = PosterType.text(16.sp, 600, 1f)
+        Text(day, Modifier.widthIn(min = 38.dp).padding(top = 9.dp), color = PosterColors.Ink, style = small)
+        Column(Modifier.weight(1f)) {
+            PosterTitle(name, size = if (first) 44.sp else 31.sp, maxLines = 2, lineHeight = 1f, color = PosterColors.Ink)
+            if (detail != null) {
+                Text(detail, Modifier.padding(top = 4.dp), color = PosterColors.Ink, style = PosterType.text(16.sp, 500, 1.3f))
+            }
+        }
+        Text(time, Modifier.padding(top = 9.dp), color = PosterColors.Ink, style = small)
     }
 }

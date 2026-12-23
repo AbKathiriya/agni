@@ -4,6 +4,8 @@ import android.app.Application
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -12,7 +14,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -138,13 +139,13 @@ class PosterScreenshotTest {
             text = { PosterBody(why, widthFraction = if (rest) .75f else if (c.kind == DayKind.LEGS) .5f else .45f) },
             hero = HeroFigure.forDay(c.kind, c.dark, "Today's move"),
             actions = {
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    if (rest) {
-                        PillButton(start, {}, Modifier.fillMaxWidth())
-                    } else {
-                        StartButton(start, {}, Modifier.weight(1f))
-                        PillButton("Adjust", {}, style = PillStyle.Soft)
-                    }
+                if (rest) {
+                    PillButton(start, {}, Modifier.fillMaxWidth())
+                } else {
+                    PosterActions(
+                        { StartButton(start, {}, it) },
+                        { PillButton("Adjust", {}, it, style = PillStyle.Soft) },
+                    )
                 }
             },
             sheet = {
@@ -160,7 +161,8 @@ class PosterScreenshotTest {
     @Test fun adjust() = shoot("poster_adjust", DayKind.LEGS) {
         PosterScaffold(
             topBar = { PosterTopBar(leading = { RoundIconButton(PosterIcons.Back, "Back", {}) }) },
-            title = { PosterTitle("Make it fit.", size = 76.sp, maxLines = 1) },
+            title = { PosterTitle("Make it fit.", size = 76.sp, maxLines = 1, lineHeight = .86f) },
+            titleTop = 4.dp,
             text = { Spacer(Modifier.height(6.dp)) },
             sheetFills = true,
             sheetPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 22.dp, bottom = 20.dp),
@@ -193,13 +195,13 @@ class PosterScreenshotTest {
                     trailing = { RoundIconButton(PosterIcons.Voice, "Hear the steps", {}) },
                 )
             },
-            title = { PosterTitle("Goblet squat", size = 54.sp, maxLines = 1) },
+            title = { PosterTitle("Goblet squat", size = 54.sp, maxLines = 1, lineHeight = .9f) },
             text = { PosterBody("Chest up, elbows down", Modifier.padding(top = 40.dp), .5f) },
             hero = HeroFigure(PosterPoses.squat, "Bottom of the squat", originX = .765f, dpPerUnit = 3.3f),
             actions = {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text("Stand", style = PosterType.label)
-                    Slider(1f, {}, Modifier.weight(1f))
+                    PosterSlider(1f, {}, "Move through the rep", Modifier.weight(1f))
                     Text("Sit", style = PosterType.label)
                 }
             },
@@ -239,15 +241,15 @@ class PosterScreenshotTest {
             },
             title = {
                 Column {
-                    ProgressSegments(2, 8, Modifier.padding(top = 4.dp, bottom = 12.dp))
+                    ProgressSegments(2, 8, Modifier.padding(top = 4.dp, bottom = 14.dp))
                     PosterTitle("Goblet squat", size = 40.sp, maxLines = 1, lineHeight = .95f)
                     Text("Set 2 of 3. Last time you did 11.", style = PosterType.body)
                 }
             },
             text = {
                 Column {
-                    BigNumber("12", Modifier.fillMaxWidth(.5f), size = 210.sp)
-                    Text("reps to aim for", style = PosterType.text(20.sp, 600, 1.15f))
+                    BigNumber("12", Modifier.padding(top = 17.dp).fillMaxWidth(.5f), size = 210.sp, lineHeight = .8f)
+                    Text("reps to aim for", Modifier.padding(top = 8.dp), style = PosterType.text(20.sp, 600, 1.15f))
                     PosterBody("Knees out. Push the floor away.", Modifier.padding(top = 30.dp), .42f)
                 }
             },
@@ -265,7 +267,8 @@ class PosterScreenshotTest {
 
     @Test fun rest() = shoot("poster_rest", DayKind.LEGS, dark = true) {
         val c = PosterTheme.colors
-        Column(Modifier.fillMaxSize().background(c.sheet).padding(horizontal = 20.dp).padding(top = 80.dp, bottom = 28.dp)) {
+        Column(Modifier.fillMaxSize().background(c.sheet).padding(horizontal = 20.dp).padding(bottom = 28.dp)) {
+            Spacer(Modifier.height(68.dp))
             Text("Rest", color = c.onSheetVariant, style = PosterType.text(22.sp, 700, 1.2f))
             BigTimer(48)
             RestBar(48, 75)
@@ -288,7 +291,8 @@ class PosterScreenshotTest {
         PosterScaffold(
             topBar = { PosterTopBar { RoundIconButton(PosterIcons.Close, "Close", {}) } },
             title = { PosterTitle("Legs,\ndone.", size = 118.sp, lineHeight = .82f) },
-            text = { PosterBody("12 reps in every squat set. Aim for 13 next Monday.", Modifier.padding(top = 8.dp), .45f) },
+            titleTop = (-26).dp,
+            text = { PosterBody("12 reps in every squat set. Aim for 13 next Monday.", Modifier.padding(top = 22.dp), .45f) },
             hero = HeroFigure(PosterPoses.cheer, "A man with both arms up", originX = .744f, dpPerUnit = 2.55f),
             sheetFills = true,
             fieldHeight = 494.dp,
@@ -305,6 +309,31 @@ class PosterScreenshotTest {
         )
     }
 
+    @Test fun week() = shoot("poster_week", DayKind.LEGS) {
+        PosterPage(
+            header = {
+                Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 22.dp, bottom = 16.dp)) {
+                    Column(Modifier.weight(1f)) {
+                        PosterTitle("Your week", size = 58.sp, maxLines = 1, lineHeight = .88f)
+                        Text("Times come from your last 8 weeks.", style = PosterType.detail, color = PosterTheme.colors.onSheetVariant)
+                    }
+                    PillButton("Edit", {}, style = PillStyle.Mist, height = 44.dp, fontSize = 17.sp)
+                }
+            },
+            bottomBar = { PosterNavBar(PosterTab.WEEK, {}) },
+            contentPadding = PaddingValues(0.dp),
+            contentArrangement = Arrangement.spacedBy((-24).dp),
+        ) {
+            DayBand(DayKind.LEGS, "Mon", "Legs and core", "6:40", detail = "45 min, 8 moves. Squat with 12.5 kg.", first = true)
+            DayBand(DayKind.WALK, "Tue", "Incline walk", "7:10")
+            DayBand(DayKind.UPPER, "Wed", "Back and chest", "6:40")
+            DayBand(DayKind.WALK, "Thu", "Incline walk", "7:10")
+            DayBand(DayKind.FULL, "Fri", "Whole body", "6:15")
+            DayBand(DayKind.WALK, "Sat", "Long walk", "10:00")
+            DayBand(DayKind.REST, "Sun", "Rest", "", detail = "One minute to plan next week.", height = 210.dp)
+        }
+    }
+
     @Test
     @Config(qualifiers = "w390dp-h1500dp-xhdpi")
     fun galleryLight() = shoot("poster_gallery_light", DayKind.LEGS) { Gallery() }
@@ -313,23 +342,24 @@ class PosterScreenshotTest {
     @Config(qualifiers = "w390dp-h1500dp-xhdpi")
     fun galleryDark() = shoot("poster_gallery_dark", DayKind.LEGS, dark = true) { Gallery() }
 
+    @OptIn(ExperimentalLayoutApi::class)
     @Composable
     private fun Gallery() {
         val c = PosterTheme.colors
         Column(Modifier.fillMaxSize().background(c.sheet).padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             PosterTitle("22 workouts\nin 4 weeks", size = 58.sp, lineHeight = .9f)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 PillButton("Start", {})
                 PillButton("Log food", {}, style = PillStyle.Accent, height = 44.dp, fontSize = 17.sp)
                 PillButton("Edit", {}, style = PillStyle.Mist, height = 44.dp, fontSize = 17.sp)
-                PillButton("Hurts", {}, style = PillStyle.Danger, height = 44.dp, fontSize = 17.sp)
+                PillButton("Something hurts", {}, style = PillStyle.Danger, height = 44.dp, fontSize = 17.sp)
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 for (icon in listOf(
                     PosterIcons.Today, PosterIcons.Week, PosterIcons.Food, PosterIcons.You, PosterIcons.Gear, PosterIcons.Play,
                     PosterIcons.Pause, PosterIcons.Back, PosterIcons.Close, PosterIcons.Minus, PosterIcons.Plus, PosterIcons.Voice,
                     PosterIcons.Heart, PosterIcons.Check, PosterIcons.Camera, PosterIcons.Video, PosterIcons.Mic,
-                )) androidx.compose.material3.Icon(icon, null, Modifier.size(17.dp))
+                )) androidx.compose.material3.Icon(icon, null, Modifier.size(24.dp))
             }
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 for (state in DayState.entries) DayTile(DayKind.LEGS, state, Modifier.weight(1f))

@@ -122,7 +122,7 @@ fun StatRow(stats: List<Stat>, modifier: Modifier = Modifier) {
     FlowRow(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         for (stat in stats) {
             Column(Modifier.semantics(mergeDescendants = true) {}) {
-                Text(stat.value, style = PosterType.poster(38.sp, 1f))
+                PosterNumber(stat.value, 38.sp)
                 Text(stat.label, color = PosterTheme.colors.onSheetVariant, style = PosterType.label)
             }
         }
@@ -159,7 +159,7 @@ fun SheetCard(
 @Composable
 fun StatTile(value: String, detail: String, modifier: Modifier = Modifier) {
     SheetCard(modifier) {
-        Text(value, style = PosterType.poster(40.sp, 1f))
+        PosterNumber(value, 40.sp)
         Text(detail, color = PosterTheme.colors.onSheetVariant, style = PosterType.text(16.sp, 500, 1.25f))
     }
 }
@@ -218,7 +218,7 @@ fun ListRow(
                 Box(
                     Modifier.widthIn(min = 34.dp).heightIn(min = 34.dp).clip(RoundedCornerShape(10.dp)).background(c.accent),
                     contentAlignment = Alignment.Center,
-                ) { Text(badge, color = c.onAccent, style = PosterType.poster(20.sp, 1f)) }
+                ) { PosterNumber(badge, 20.sp, color = c.onAccent) }
             }
             Text(title, Modifier.weight(1f), style = if (badge == null) PosterType.row else PosterType.strong)
             if (trailing != null) Text(trailing, color = c.onSheetVariant, style = PosterType.row)

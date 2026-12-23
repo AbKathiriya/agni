@@ -7,6 +7,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -17,6 +18,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
+import kotlin.math.roundToInt
 
 /** True when [text] in [style] fits [width] in [maxLines] lines without a word cut in two. */
 private fun TextMeasurer.fits(text: String, style: TextStyle, width: Int, maxLines: Int): Boolean {
@@ -26,6 +28,31 @@ private fun TextMeasurer.fits(text: String, style: TextStyle, width: Int, maxLin
         val end = result.getLineEnd(line)
         end >= text.length || text[end - 1].isWhitespace() || text[end - 1] == '-' || text[end].isWhitespace()
     }
+}
+
+/** The height of one line of Anek Latin, in ems. */
+private const val NATURAL_LINE = 1.1f
+
+/**
+ * Cuts the room that Compose keeps above the first and below the last line when [lineHeight] is tighter than
+ * the font, so that display text sits where the design (CSS line boxes) has it.
+ */
+private fun Modifier.tight(lineHeight: Float, size: TextUnit) = layout { measurable, constraints ->
+    val placeable = measurable.measure(constraints)
+    val trim = ((NATURAL_LINE - lineHeight) * size.toPx()).roundToInt().coerceAtLeast(0)
+    layout(placeable.width, (placeable.height - trim).coerceAtLeast(0)) { placeable.place(0, -trim / 2) }
+}
+
+/** A number in the poster face with an exact line box, for tiles and cards. */
+@Composable
+internal fun PosterNumber(
+    text: String,
+    size: TextUnit,
+    modifier: Modifier = Modifier,
+    lineHeight: Float = 1f,
+    color: Color = LocalContentColor.current,
+) {
+    Text(text, modifier.tight(lineHeight, size), color = color, style = PosterType.poster(size, lineHeight), maxLines = 1)
 }
 
 /**
@@ -59,7 +86,7 @@ private fun FittedText(
             }
             at(low)
         }
-        Text(text, color = color, style = style, maxLines = maxLines)
+        Text(text, Modifier.tight(lineHeight, style.fontSize), color = color, style = style, maxLines = maxLines)
     }
 }
 
@@ -92,9 +119,10 @@ fun BigNumber(
     modifier: Modifier = Modifier,
     size: TextUnit = 104.sp,
     color: Color = LocalContentColor.current,
+    lineHeight: Float = .86f,
 ) {
     val sample = remember(text) { text.replace(Regex("[0-9]"), "0") }
-    FittedText(text, sample, size, 1, .86f, color, modifier)
+    FittedText(text, sample, size, 1, lineHeight, color, modifier)
 }
 
 /**
