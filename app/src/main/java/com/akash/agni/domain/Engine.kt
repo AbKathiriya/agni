@@ -157,6 +157,7 @@ class Engine(
                 kcal = kcal(d),
                 meals = meals(d),
                 anyLog = d in byDay || hasSession,
+                oldRuleItems = if (d < s.rulesFromDay) byDay[d].orEmpty().size else null,
                 trained = DayRules.trained(
                     restDay = plan == null,
                     walkDay = plan?.id == Plan.inclineWalk.id || plan?.id == Plan.longWalk.id,

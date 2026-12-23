@@ -19,6 +19,19 @@ class DayRulesTest {
     private fun good(i: Int) = DayFacts(monday + i, 2000, 1800.0, meals = 2, anyLog = true, trained = true)
     private fun empty(i: Int) = DayFacts(monday + i, 2000, 0.0, meals = 0, anyLog = false, trained = true)
 
+    /** He logged lunch only (two foods, 700 kcal) for weeks. The update must not take that streak away. */
+    @Test
+    fun daysBeforeTheNewRulesKeepTheOldRule() {
+        fun lunchOnly(i: Int, old: Boolean) =
+            DayFacts(monday + i, 2000, 700.0, meals = 1, anyLog = true, trained = true, oldRuleItems = if (old) 2 else null)
+        val before = (0..13).map { lunchOnly(it, old = true) }
+        assertEquals(14, DayRules.streak(before, monday + 14).streak)
+        assertEquals(0, DayRules.streak((0..13).map { lunchOnly(it, old = false) }, monday + 14).streak)
+        assertEquals(15, DayRules.streak(before + good(14), monday + 15).streak)
+        // One food was never enough.
+        assertEquals(0, DayRules.streak(before.map { it.copy(oldRuleItems = 1) }, monday + 14).streak)
+    }
+
     @Test
     fun aCompleteDayNeedsTwoMealsAndAThousandKcal() {
         assertTrue(DayRules.isComplete(2, 1000.0))

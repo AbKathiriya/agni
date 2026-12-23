@@ -104,7 +104,7 @@ class ActiveWorkout(
                 _session.value?.let { return Opened.Busy(it.title, saveFailed = true) }
             } else if (workoutOf(current).id == workout.id) {
                 return Opened.Running(current.startedAt)
-            } else if (current.setsDone > 0) {
+            } else if (SessionEngine.finish(current, now()).setsDone > 0) { // counts a walk that is still running
                 return Opened.Busy(current.title, saveFailed = false)
             } else {
                 discard()

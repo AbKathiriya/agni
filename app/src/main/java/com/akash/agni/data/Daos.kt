@@ -135,6 +135,10 @@ interface WorkoutDao {
     @Query("UPDATE workout_sessions SET hidden = 1, completed = 0 WHERE id = :sessionId")
     suspend fun hide(sessionId: Long)
 
+    /** Without the warm-up sets (set 0). */
+    @Query("SELECT COUNT(*) FROM set_logs WHERE sessionId = :sessionId AND setIndex > 0")
+    suspend fun realSetCount(sessionId: Long): Int
+
     @Query("SELECT COUNT(*) FROM set_logs WHERE sessionId = :sessionId")
     suspend fun setCount(sessionId: Long): Int
 

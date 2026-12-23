@@ -38,6 +38,8 @@ data class Settings(
     val treatName: String = "Saturday thali",
     val treatKcal: Int = 400,
     val startDay: Long = LocalDate.now().toEpochDay(),
+    /** Days before this one keep the streak rule that was valid then, see [com.akash.agni.domain.DayFacts]. */
+    val rulesFromDay: Long = 0,
     val startWeightKg: Double = 80.0,
     val weightUnit: WeightUnit = WeightUnit.KG,
     val lengthUnit: LengthUnit = LengthUnit.IN,
@@ -65,6 +67,7 @@ class SettingsStore(private val store: DataStore<Preferences>) {
         val treatName = stringPreferencesKey("treat_name")
         val treatKcal = intPreferencesKey("treat_kcal")
         val startDay = longPreferencesKey("start_day")
+        val rulesFrom = longPreferencesKey("rules_from_day")
         val startWeight = doublePreferencesKey("start_weight")
         val weightUnit = stringPreferencesKey("weight_unit")
         val lengthUnit = stringPreferencesKey("length_unit")
@@ -89,6 +92,7 @@ class SettingsStore(private val store: DataStore<Preferences>) {
             treatName = p[K.treatName] ?: d.treatName,
             treatKcal = p[K.treatKcal] ?: d.treatKcal,
             startDay = p[K.startDay] ?: d.startDay,
+            rulesFromDay = p[K.rulesFrom] ?: d.rulesFromDay,
             startWeightKg = p[K.startWeight] ?: d.startWeightKg,
             weightUnit = p[K.weightUnit]?.let { runCatching { WeightUnit.valueOf(it) }.getOrNull() } ?: d.weightUnit,
             lengthUnit = p[K.lengthUnit]?.let { runCatching { LengthUnit.valueOf(it) }.getOrNull() } ?: d.lengthUnit,
@@ -113,6 +117,7 @@ class SettingsStore(private val store: DataStore<Preferences>) {
         p[K.treatName] = s.treatName
         p[K.treatKcal] = s.treatKcal
         p[K.startDay] = s.startDay
+        if (s.rulesFromDay > 0) p[K.rulesFrom] = s.rulesFromDay
         p[K.startWeight] = s.startWeightKg
         p[K.weightUnit] = s.weightUnit.name
         p[K.lengthUnit] = s.lengthUnit.name
@@ -121,9 +126,16 @@ class SettingsStore(private val store: DataStore<Preferences>) {
             .joinToString("\n") { (day, v) -> "$day=" + v.replace("\n", " ") }
     }
 
-    /** Pins the start day on first launch so streaks and the calorie bank have a fixed origin. */
+    /**
+     * Pins the start day on first launch so streaks and the calorie bank have a fixed origin, and the first
+     * day of the current rules on the first launch of the build that brought them.
+     */
     suspend fun ensureStartDay() {
-        store.edit { p -> if (p[K.startDay] == null) p[K.startDay] = LocalDate.now().toEpochDay() }
+        store.edit { p ->
+            val today = LocalDate.now().toEpochDay()
+            if (p[K.startDay] == null) p[K.startDay] = today
+            if (p[K.rulesFrom] == null) p[K.rulesFrom] = today
+        }
     }
 
     suspend fun update(transform: (Settings) -> Settings) {
