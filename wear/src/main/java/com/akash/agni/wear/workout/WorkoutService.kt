@@ -247,7 +247,7 @@ class WorkoutService : LifecycleService() {
         lifecycleScope.launch {
             val ok = when (recordingAction(ExerciseTracker.owner(this@WorkoutService), resumed, takeOver)) {
                 Recording.ATTACH -> t.attach()
-                Recording.SKIP -> false
+                Recording.SKIP -> false.also { heartLost(LOST) }
                 Recording.START -> {
                     if (resumed) workout.update(System.currentTimeMillis()) { it.copy(totals = it.totals.newExercise()) }
                     t.start(
