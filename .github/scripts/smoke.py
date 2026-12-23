@@ -188,6 +188,9 @@ def phone():
     time.sleep(3)
     tap(r"Add \d+ foods?")
     screenshot("food-logged")
+    # The tab bar is away while the keyboard is up. Back closes it.
+    adb("shell", "input", "keyevent", "BACK")
+    time.sleep(2)
     # The player reads the guide and draws the figures; finishing writes a workout session.
     tap("Today", scrolls=0)
     tap(r"Start, \d+ min")
@@ -233,7 +236,7 @@ def watch():
             break
     for _ in range(10):
         time.sleep(5)
-        if find("Done( set)?|Skip( exercise| rest)?"):
+        if find("Done( set)?|Skip( exercise| rest)?") is not None:
             break
     check_alive("workout started")
     screenshot("player")
