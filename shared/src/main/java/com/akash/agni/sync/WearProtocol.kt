@@ -1,5 +1,8 @@
 package com.akash.agni.sync
 
+import com.akash.agni.data.Block
+import com.akash.agni.player.BlockJson
+import com.akash.agni.player.DoneSet
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -12,6 +15,9 @@ import org.json.JSONObject
  *   (sets, heart rate, calories, XP, Health Connect) and then deletes the item.
  * - Watch -> phone: a [REFRESH] message when the watch app opens, so a new day's plan arrives even if the
  *   phone app has not been opened today.
+ *
+ * The two apps can be different builds for some days. So fields are only ever added, and always optional:
+ * an old build ignores them, and a new build copes without them.
  *
  * Both apps must have the same application id and be signed with the same key, or the Data Layer drops it.
  */
@@ -36,9 +42,23 @@ data class WatchPlan(
     /** By exercise id, for every rep exercise in the plan (so any workout started on the watch is pre-filled). */
     val hints: Map<String, ExerciseHint>,
     val sentAt: Long,
+    /** The exact blocks for today when they differ from the plan (the coach changed them); null = use the plan. */
+    val blocks: List<Block>? = null,
+    val stepGoal: Int? = null,
+    val calorieTarget: Int? = null,
 )
 
-data class WatchSet(val exerciseId: String, val setIndex: Int, val reps: Int, val weightKg: Double, val seconds: Int)
+data class WatchSet(
+    val exerciseId: String,
+    val setIndex: Int,
+    val reps: Int,
+    val weightKg: Double,
+    val seconds: Int,
+    /** Reps left in the tank, 0..4. */
+    val rir: Int? = null,
+)
+
+fun DoneSet.toWatchSet() = WatchSet(exerciseId, setIndex, reps, weightKg, seconds, rir)
 
 data class WatchSession(
     val planValue: String,
@@ -49,6 +69,9 @@ data class WatchSession(
     /** Total calories (resting + active) measured by the watch; the phone subtracts the resting part. */
     val kcalTotal: Double?,
     val sets: List<WatchSet>,
+    val title: String? = null,
+    /** The blocks that were done, when the watch knows them. */
+    val blocks: List<Block>? = null,
 )
 
 object WearCodec {
@@ -68,6 +91,9 @@ object WearCodec {
             .put("done", p.doneToday)
             .put("sentAt", p.sentAt)
             .put("hints", hints)
+            .putOpt("blocks", p.blocks?.let(BlockJson::encode))
+            .putOpt("stepGoal", p.stepGoal)
+            .putOpt("kcalTarget", p.calorieTarget)
             .toString()
     }
 
@@ -88,6 +114,9 @@ object WearCodec {
             doneToday = o.optBoolean("done", false),
             hints = hints,
             sentAt = o.optLong("sentAt", 0L),
+            blocks = blocks(o),
+            stepGoal = intOrNull(o, "stepGoal"),
+            calorieTarget = intOrNull(o, "kcalTarget"),
         )
     }.getOrNull()
 
@@ -101,6 +130,7 @@ object WearCodec {
                     .put("reps", it.reps)
                     .put("kg", it.weightKg)
                     .put("sec", it.seconds)
+                    .putOpt("rir", it.rir)
             )
         }
         val o = JSONObject()
@@ -109,6 +139,8 @@ object WearCodec {
             .put("start", s.startedAt)
             .put("end", s.endedAt)
             .put("sets", sets)
+            .putOpt("title", s.title)
+            .putOpt("blocks", s.blocks?.let(BlockJson::encode))
         if (s.avgHr != null) o.put("avgHr", s.avgHr)
         if (s.maxHr != null) o.put("maxHr", s.maxHr)
         if (s.kcalTotal != null && !s.kcalTotal.isNaN()) o.put("kcal", s.kcalTotal)
@@ -120,7 +152,7 @@ object WearCodec {
         val arr = o.optJSONArray("sets") ?: JSONArray()
         val sets = (0 until arr.length()).map { i ->
             val x = arr.getJSONObject(i)
-            WatchSet(x.getString("ex"), x.getInt("i"), x.optInt("reps"), x.optDouble("kg", 0.0), x.optInt("sec"))
+            WatchSet(x.getString("ex"), x.getInt("i"), x.optInt("reps"), x.optDouble("kg", 0.0), x.optInt("sec"), intOrNull(x, "rir"))
         }
         WatchSession(
             planValue = o.getString("plan"),
@@ -130,6 +162,14 @@ object WearCodec {
             maxHr = if (o.has("maxHr")) o.getInt("maxHr") else null,
             kcalTotal = if (o.has("kcal")) o.getDouble("kcal") else null,
             sets = sets,
+            title = if (o.has("title")) o.getString("title") else null,
+            blocks = blocks(o),
         )
     }.getOrNull()
+
+    /** Blocks that this build cannot read (a newer exercise) count as absent, so that nothing else is lost. */
+    private fun blocks(o: JSONObject): List<Block>? =
+        o.optJSONArray("blocks")?.let { runCatching { BlockJson.decode(it) }.getOrNull() }
+
+    private fun intOrNull(o: JSONObject, key: String): Int? = if (o.has(key)) o.optInt(key) else null
 }

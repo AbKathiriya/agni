@@ -20,3 +20,9 @@ android {
         jvmTarget = "17"
     }
 }
+
+dependencies {
+    testImplementation(libs.junit)
+    // The Android stubs of org.json throw in JVM tests.
+    testImplementation(libs.org.json)
+}
