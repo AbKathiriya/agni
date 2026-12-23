@@ -34,7 +34,7 @@ object PhoneSync {
 
     fun unit(): WeightUnit = _plan.value?.unit?.let { runCatching { WeightUnit.valueOf(it) }.getOrNull() } ?: WeightUnit.KG
 
-    private fun offer(json: String?) {
+    internal fun offer(json: String?) {
         val p = json?.let { WearCodec.decodePlan(it) } ?: return
         if ((_plan.value?.sentAt ?: 0L) <= p.sentAt) _plan.value = p
     }

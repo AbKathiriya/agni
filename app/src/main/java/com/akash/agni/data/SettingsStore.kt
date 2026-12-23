@@ -1,6 +1,7 @@
 package com.akash.agni.data
 
 import android.content.Context
+import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.doublePreferencesKey
@@ -41,7 +42,10 @@ data class Settings(
 
 private val Context.dataStore by preferencesDataStore("settings")
 
-class SettingsStore(private val context: Context) {
+class SettingsStore(private val store: DataStore<Preferences>) {
+    /** The app's settings file. Tests pass their own store instead. */
+    constructor(context: Context) : this(context.dataStore)
+
     private object K {
         val theme = stringPreferencesKey("theme")
         val palette = stringPreferencesKey("palette")
@@ -62,7 +66,7 @@ class SettingsStore(private val context: Context) {
         val overrides = stringPreferencesKey("plan_overrides")
     }
 
-    val settings: Flow<Settings> = context.dataStore.data.map(::read)
+    val settings: Flow<Settings> = store.data.map(::read)
 
     private fun read(p: Preferences): Settings {
         val d = Settings()
@@ -115,10 +119,10 @@ class SettingsStore(private val context: Context) {
 
     /** Pins the start day on first launch so streaks and the calorie bank have a fixed origin. */
     suspend fun ensureStartDay() {
-        context.dataStore.edit { p -> if (p[K.startDay] == null) p[K.startDay] = LocalDate.now().toEpochDay() }
+        store.edit { p -> if (p[K.startDay] == null) p[K.startDay] = LocalDate.now().toEpochDay() }
     }
 
     suspend fun update(transform: (Settings) -> Settings) {
-        context.dataStore.edit { p -> write(p, transform(read(p))) }
+        store.edit { p -> write(p, transform(read(p))) }
     }
 }
