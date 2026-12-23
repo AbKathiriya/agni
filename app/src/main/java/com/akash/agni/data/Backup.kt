@@ -111,8 +111,11 @@ class Backup(
         val fileDay = dump.exportedAt?.takeIf { !dump.isSafetyCopy }
             ?.atZone(ZoneId.systemDefault())?.toLocalDate()?.toEpochDay()
         val newest = listOfNotNull(lastExport, fileDay, dump.settings[SettingsStore.LAST_EXPORT] as? Long).maxOrNull()
+        // The weekly backup's folder is a permission of this install, so it is not taken from the file.
+        fun ofBackup(key: String) = key.startsWith(SettingsStore.BACKUP_PREFIX)
+        val restored = dump.settings.filterKeys { !ofBackup(it) } + rawNow.filterKeys(::ofBackup)
         settings.importRaw(
-            if (newest == null) dump.settings else dump.settings + (SettingsStore.LAST_EXPORT to newest)
+            if (newest == null) restored else restored + (SettingsStore.LAST_EXPORT to newest)
         )
         settings.ensureStartDay()
 

@@ -9,6 +9,8 @@
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
     <!-- In-app updates: installs newer builds downloaded from the GitHub releases page -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- One quiet note when the weekly backup has failed for three weeks -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <!-- Health Connect: Samsung Health and Google Fit both write into Health Connect -->
     <uses-permission android:name="android.permission.health.READ_STEPS" />
@@ -37,6 +39,7 @@
         android:roundIcon="@mipmap/ic_launcher_round"
         android:label="@string/app_name"
         android:supportsRtl="true"
+        android:enableOnBackInvokedCallback="true"
         android:theme="@style/Theme.Agni">
 
         <activity

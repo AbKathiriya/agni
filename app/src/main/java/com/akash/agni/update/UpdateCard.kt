@@ -1,114 +1,150 @@
 package com.akash.agni.update
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.SystemUpdate
-import androidx.compose.material3.Button
-import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.akash.agni.container
-import com.akash.agni.ui.components.AgniCard
-import com.akash.agni.ui.components.Muted
-import kotlinx.coroutines.launch
-import java.io.File
-
-private sealed interface UpdateState {
-    data object Idle : UpdateState
-    data object Checking : UpdateState
-    data object UpToDate : UpdateState
-    data class Available(val release: Updater.Release) : UpdateState
-    data class Downloading(val release: Updater.Release, val progress: Float) : UpdateState
-    data class Ready(val release: Updater.Release, val apk: File) : UpdateState
-    data class Failed(val message: String) : UpdateState
-}
+import com.akash.agni.ui.poster.MeterBar
+import com.akash.agni.ui.poster.PillButton
+import com.akash.agni.ui.poster.PillStyle
+import com.akash.agni.ui.poster.PosterTheme
+import com.akash.agni.ui.poster.PosterType
+import com.akash.agni.ui.poster.SheetCard
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 /**
- * [manual] = Settings: always visible, with a "Check for updates" button.
- * Otherwise (Today screen): checks quietly and only appears when there is something to install.
+ * The app's updates. On Today (`UpdateCard()`) it checks quietly and only appears when there is something to
+ * install; in Settings ([manual]) it is always there, with the installed version and a button to check.
  */
 @Composable
-fun UpdateCard(manual: Boolean) {
+fun UpdateCard(manual: Boolean = false) {
     val context = LocalContext.current
     val updater = context.container.updater
-    val scope = rememberCoroutineScope()
-    var state by remember { mutableStateOf<UpdateState>(UpdateState.Idle) }
+    val state by updater.state.collectAsStateWithLifecycle()
 
-    fun check(force: Boolean) = scope.launch {
-        state = UpdateState.Checking
-        state = updater.check(force)?.let { UpdateState.Available(it) } ?: UpdateState.UpToDate
-    }
+    // Coming back from the "install unknown apps" switch must redraw the card.
+    var canInstall by remember { mutableStateOf(updater.canInstall()) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { canInstall = updater.canInstall() }
+    LaunchedEffect(Unit) { if (!manual) updater.check() }
 
-    fun install(release: Updater.Release, apk: File) {
-        if (updater.canInstall()) {
-            context.startActivity(updater.installIntent(apk))
-        } else {
-            // One-time: let Agni install updates. Come back and tap Install again.
-            context.startActivity(updater.allowInstallsIntent())
-        }
-        state = UpdateState.Ready(release, apk)
-    }
+    UpdateContent(
+        state,
+        InstalledApp(updater.currentVersionName, updater.currentBuild, updater.lastSuccess, canInstall),
+        manual,
+        onCheck = { updater.check(force = true) },
+        onDownload = updater::download,
+        onInstall = { ready ->
+            // The permission is asked once: he comes back and taps Install again.
+            if (!updater.canInstall()) context.startActivity(updater.allowInstallsIntent())
+            else updater.installIntent(ready)?.let { context.startActivity(it) }
+        },
+    )
+}
 
-    fun download(release: Updater.Release) = scope.launch {
-        state = UpdateState.Downloading(release, 0f)
-        runCatching { updater.download(release) { p -> state = UpdateState.Downloading(release, p) } }
-            .onSuccess { install(release, it) }
-            .onFailure { state = UpdateState.Failed("Download failed. Check your connection and try again.") }
-    }
+/** What is known about the app that runs now. */
+data class InstalledApp(val version: String, val build: Long, val lastCheck: Long?, val canInstall: Boolean)
 
-    LaunchedEffect(Unit) { if (!manual) check(force = false) }
-
-    val visible = manual || state is UpdateState.Available || state is UpdateState.Downloading || state is UpdateState.Ready
+@Composable
+fun UpdateContent(
+    state: UpdateState,
+    app: InstalledApp,
+    manual: Boolean,
+    onCheck: () -> Unit,
+    onDownload: (Release) -> Unit,
+    onInstall: (UpdateState.Ready) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val visible = manual || state is UpdateState.Available || state is UpdateState.Downloading ||
+        state is UpdateState.Ready || (state as? UpdateState.Failed)?.release != null
     if (!visible) return
 
-    AgniCard(color = if (manual) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.primaryContainer) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Icon(Icons.Rounded.SystemUpdate, null, tint = MaterialTheme.colorScheme.primary)
-            Text(if (manual) "App updates" else "Update available", style = MaterialTheme.typography.titleMedium)
-        }
-        when (val s = state) {
-            UpdateState.Idle, UpdateState.UpToDate, UpdateState.Checking, is UpdateState.Failed -> {
-                Muted(
-                    when (s) {
+    val colors = PosterTheme.colors
+    SheetCard(modifier.fillMaxWidth()) {
+        @Composable
+        fun line(text: String, color: Color = colors.onSheetVariant) = Text(text, color = color, style = PosterType.detail)
+
+        @Composable
+        fun button(label: String, onClick: () -> Unit, style: PillStyle = PillStyle.Primary, enabled: Boolean = true) =
+            PillButton(label, onClick, Modifier.fillMaxWidth().padding(top = 10.dp), style = style, enabled = enabled, height = 52.dp)
+
+        val idle = state is UpdateState.Idle || state is UpdateState.Checking || state is UpdateState.UpToDate
+        Text(
+            if (idle || (state as? UpdateState.Failed)?.release == null && state is UpdateState.Failed) "Agni ${app.version}"
+            else "Update available",
+            style = PosterType.strong,
+        )
+        when (state) {
+            UpdateState.Idle, UpdateState.Checking, is UpdateState.UpToDate -> {
+                line(
+                    when (state) {
                         UpdateState.Checking -> "Checking…"
-                        UpdateState.UpToDate -> "You're on the latest build (${updater.currentVersionName})."
-                        is UpdateState.Failed -> s.message
-                        else -> "Installed: ${updater.currentVersionName}"
-                    }
+                        is UpdateState.UpToDate -> "You have the latest build. Checked ${moment(state.checkedAt)}."
+                        else -> app.lastCheck?.let { "Last checked ${moment(it)}." } ?: "Not checked yet."
+                    },
                 )
-                OutlinedButton(onClick = { check(force = true) }, enabled = s != UpdateState.Checking) { Text("Check for updates") }
+                button("Check for updates", onCheck, PillStyle.Soft, enabled = state != UpdateState.Checking)
+            }
+            is UpdateState.Failed -> {
+                line(state.error.text(::clock), MaterialTheme.colorScheme.error)
+                val release = state.release
+                if (release != null) {
+                    button("Try again", { onDownload(release) })
+                } else {
+                    app.lastCheck?.let { line("Last successful check ${moment(it)}.") }
+                    button("Check for updates", onCheck, PillStyle.Soft)
+                }
             }
             is UpdateState.Available -> {
-                Muted("Build ${s.release.build} is ready (you have build ${updater.currentBuild}). Your data stays.")
-                Button(onClick = { download(s.release) }, modifier = Modifier.fillMaxWidth().height(48.dp)) { Text("Update now") }
+                val from = state.release.published?.let { ", from ${date(it.toEpochMilli())}" }.orEmpty()
+                line("Build ${state.release.build}$from, ${size(state.release.sizeBytes)}. You have build ${app.build}. Your data stays.")
+                button("Update now", { onDownload(state.release) })
             }
             is UpdateState.Downloading -> {
-                Muted("Downloading build ${s.release.build}…")
-                LinearProgressIndicator(progress = { s.progress }, modifier = Modifier.fillMaxWidth())
+                val percent = (state.progress * 100).toInt()
+                line("Downloading build ${state.release.build}… $percent%")
+                MeterBar(
+                    state.progress, "$percent percent downloaded", Modifier.padding(top = 10.dp),
+                    track = colors.sheet,
+                )
             }
             is UpdateState.Ready -> {
-                Muted(
-                    if (updater.canInstall()) "Downloaded. Tap Install and confirm."
-                    else "Allow Agni to install updates (one time), then come back and tap Install."
+                line(
+                    if (app.canInstall) "Build ${state.release.build} is downloaded. Tap Install and confirm."
+                    else "Allow Agni to install updates (one time), then come back and tap Install.",
                 )
-                Button(onClick = { install(s.release, s.apk) }, modifier = Modifier.fillMaxWidth().height(48.dp)) { Text("Install") }
+                if (!state.signatureChecked) line("Agni could not check the signature. Android checks it when you install.")
+                button("Install", { onInstall(state) })
             }
         }
     }
 }
+
+private fun at(millis: Long) = Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault())
+
+private fun clock(millis: Long): String = at(millis).format(DateTimeFormatter.ofPattern("HH:mm"))
+
+private fun date(millis: Long): String = at(millis).format(DateTimeFormatter.ofPattern("d MMMM"))
+
+/** "today at 14:05" or "on 20 December at 14:05". */
+private fun moment(millis: Long): String =
+    (if (at(millis).toLocalDate() == LocalDate.now()) "today" else "on ${date(millis)}") + " at ${clock(millis)}"
+
+private fun size(bytes: Long): String = String.format(Locale.getDefault(), "%.1f MB", bytes / 1_000_000.0)
