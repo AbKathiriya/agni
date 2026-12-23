@@ -1,4 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Agni</string>
+    <!-- Home screen widgets -->
+    <string name="widget_today_label">Agni today</string>
+    <string name="widget_today_description">Today\'s workout and the food you have left</string>
+    <string name="widget_food_label">Log food</string>
+    <string name="widget_food_description">Calories left, and one tap to log food</string>
+    <!-- Example day for the widget picker only -->
+    <string name="widget_preview_title">Legs are ready.</string>
+    <string name="widget_preview_detail">Legs and core, 37 min</string>
+    <string name="widget_preview_start">Start</string>
+    <string name="widget_preview_food">410 kcal left today</string>
+    <string name="widget_preview_log_food">Log food</string>
 </resources>

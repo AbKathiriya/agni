@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Widget picker preview, the colors of a leg day (see PosterColors). -->
+    <color name="widget_field">#FF120E2E</color>
+    <color name="widget_on_field">#FFFFFFFF</color>
+    <color name="widget_action">#FFFFB21A</color>
+    <color name="widget_on_action">#FF1C1646</color>
+    <color name="widget_sheet">#FF1C1646</color>
+    <color name="widget_on_sheet">#FFFFFFFF</color>
+    <color name="widget_accent">#FF3B2FB5</color>
+    <color name="widget_on_accent">#FFFFFFFF</color>
+</resources>
