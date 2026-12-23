@@ -82,3 +82,12 @@ fun overLine(over: Int, bank: Int?, isToday: Boolean): String = when {
     bank != null && bank >= over -> "$over over. The bank covers it."
     else -> "$over over. It comes out of this week's bank."
 }
+
+/** A typed amount. "1,000" is a thousand, "1,5" one and a half. */
+fun amountValue(text: String): Double? {
+    val t = text.trim()
+    val plain = if (THOUSANDS.matches(t)) t.replace(",", "") else t.replace(',', '.')
+    return plain.toDoubleOrNull()?.takeIf { it >= 0 && !it.isInfinite() }
+}
+
+private val THOUSANDS = Regex("""[1-9]\d{0,2}(,\d{3})+(\.\d+)?""")

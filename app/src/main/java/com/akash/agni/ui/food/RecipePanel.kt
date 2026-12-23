@@ -1,5 +1,6 @@
 package com.akash.agni.ui.food
 
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -12,7 +13,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -37,28 +37,42 @@ import kotlin.math.roundToInt
 private fun RecipeItem.ingredient() = Ingredient(name, amount, unit, Nutrition(kcal, protein, carbs, fat))
 
 /** One row of the recipe: the ingredient as added, and the amount as typed now. */
-private data class Line(val base: Ingredient, val amount: String) {
+internal data class Line(val base: Ingredient, val amount: String) {
     val now: Ingredient get() = base.withAmount(amount.number() ?: 0.0)
 }
 
 private fun line(i: Ingredient) = Line(i, plainNumber(i.amount))
 
+/** A recipe as far as he has typed it. It lives with the open panel, so turning the phone keeps it. */
+class RecipeDraft(food: Food? = null) {
+    internal var name by mutableStateOf(food?.name.orEmpty())
+    /** Null until he changes them: then the stored ones show. */
+    internal var makes by mutableStateOf<String?>(null)
+    internal var lines by mutableStateOf<List<Line>?>(null)
+    internal var adding by mutableStateOf(false)
+    internal var query by mutableStateOf("")
+    internal var pick by mutableStateOf<Pick?>(null)
+}
+
 /** "One katori of my shaak": what goes in the pot and how many katoris come out. */
 @Composable
-internal fun RecipeEditor(food: Food?, state: FoodState, actions: FoodActions, onClose: () -> Unit) {
+internal fun RecipeEditor(food: Food?, draft: RecipeDraft, state: FoodState, actions: FoodActions, onClose: () -> Unit) {
     val stored = food?.let { state.recipes[it.id] }.orEmpty()
-    var name by remember { mutableStateOf(food?.name.orEmpty()) }
-    var makes by remember { mutableStateOf(stored.firstOrNull()?.makes?.let(::plainNumber).orEmpty()) }
-    var lines by remember { mutableStateOf(stored.map { line(it.ingredient()) }) }
-    var adding by remember { mutableStateOf(false) }
-    var deleting by remember { mutableStateOf(false) }
+    val makes = draft.makes ?: stored.firstOrNull()?.makes?.let(::plainNumber).orEmpty()
+    val lines = draft.lines ?: stored.map { line(it.ingredient()) }
+    var deleting by rememberSaveable { mutableStateOf(false) }
 
     if (deleting && food != null) {
         DeleteFood(food, state, { actions.deleteFood(food); onClose() }) { deleting = false }
         return
     }
-    if (adding) {
-        AddIngredient(state, onAdd = { lines = lines + line(it); adding = false }, onClose = { adding = false })
+    if (draft.adding) {
+        fun done() {
+            draft.adding = false
+            draft.pick = null
+            draft.query = ""
+        }
+        AddIngredient(draft, state, onAdd = { draft.lines = lines + line(it); done() }, onClose = ::done)
         return
     }
     val items = lines.map { it.now }.filter { it.amount > 0 }
@@ -75,13 +89,13 @@ internal fun RecipeEditor(food: Food?, state: FoodState, actions: FoodActions, o
             )
             PillButton(
                 "Save recipe",
-                { actions.saveRecipe(food?.id ?: 0, name.trim(), makes.number() ?: 0.0, items); onClose() },
-                Modifier.fillMaxWidth(), enabled = name.isNotBlank() && per != null, height = 56.dp,
+                { actions.saveRecipe(food?.id ?: 0, draft.name.trim(), makes.number() ?: 0.0, items); onClose() },
+                Modifier.fillMaxWidth(), enabled = draft.name.isNotBlank() && per != null, height = 56.dp,
             )
         },
     ) {
-        TextInput("Name, for example my bhindi shaak", name, { name = it })
-        NumberInput("How many katoris does the pot make?", makes, { makes = it })
+        TextInput("Name, for example my bhindi shaak", draft.name, { draft.name = it })
+        NumberInput("How many katoris does the pot make?", makes, { draft.makes = it })
         lines.forEachIndexed { i, l ->
             Column(Modifier.fillMaxWidth()) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -91,15 +105,15 @@ internal fun RecipeEditor(food: Food?, state: FoodState, actions: FoodActions, o
                     }
                     NumberInput(
                         l.base.unit, l.amount,
-                        { next -> lines = lines.mapIndexed { n, old -> if (n == i) old.copy(amount = next) else old } },
+                        { next -> draft.lines = lines.mapIndexed { n, old -> if (n == i) old.copy(amount = next) else old } },
                         Modifier.weight(.7f).padding(start = 8.dp),
                     )
-                    RoundIconButton(PosterIcons.Close, "Remove ${l.base.name}", { lines = lines.filterIndexed { n, _ -> n != i } })
+                    RoundIconButton(PosterIcons.Close, "Remove ${l.base.name}", { draft.lines = lines.filterIndexed { n, _ -> n != i } })
                 }
                 HorizontalDivider(Modifier.padding(top = 8.dp), color = PosterTheme.colors.line)
             }
         }
-        PillButton("Add an ingredient", { adding = true }, Modifier.fillMaxWidth(), style = PillStyle.Mist, height = 48.dp)
+        PillButton("Add an ingredient", { draft.adding = true }, Modifier.fillMaxWidth(), style = PillStyle.Mist, height = 48.dp)
         Text("Spices and salt add next to nothing, so you can leave them out.", style = PosterType.detail)
         if (food != null) {
             Text("Days you already logged keep their numbers.", style = PosterType.detail)
@@ -108,7 +122,7 @@ internal fun RecipeEditor(food: Food?, state: FoodState, actions: FoodActions, o
     }
 }
 
-private sealed interface Pick {
+internal sealed interface Pick {
     data class Raw(val food: RawFood) : Pick
     data class Listed(val food: Food) : Pick
     data object Typed : Pick
@@ -116,15 +130,14 @@ private sealed interface Pick {
 
 /** Raw ingredients first, then his foods, and typing it in for anything else. */
 @Composable
-private fun AddIngredient(state: FoodState, onAdd: (Ingredient) -> Unit, onClose: () -> Unit) {
-    var query by remember { mutableStateOf("") }
-    var pick by remember { mutableStateOf<Pick?>(null) }
-    when (val p = pick) {
+private fun AddIngredient(draft: RecipeDraft, state: FoodState, onAdd: (Ingredient) -> Unit, onClose: () -> Unit) {
+    val query = draft.query
+    when (val p = draft.pick) {
         null -> Panel("Add an ingredient", onClose) {
-            TextInput("Search", query, { query = it })
-            PillButton("Type it in", { pick = Pick.Typed }, Modifier.fillMaxWidth(), style = PillStyle.Mist, height = 48.dp)
+            TextInput("Search", query, { draft.query = it })
+            PillButton("Type it in", { draft.pick = Pick.Typed }, Modifier.fillMaxWidth(), style = PillStyle.Mist, height = 48.dp)
             RawFoods.search(query).forEach { raw ->
-                Column(Modifier.fillMaxWidth().heightIn(min = 52.dp).clickable { pick = Pick.Raw(raw) }.padding(vertical = 6.dp)) {
+                Column(Modifier.fillMaxWidth().heightIn(min = 52.dp).clickable { draft.pick = Pick.Raw(raw) }.padding(vertical = 6.dp)) {
                     Text(raw.name, style = PosterType.row)
                     Text("${raw.per100.kcal.kcal()} kcal in 100 g", style = PosterType.detail, color = PosterTheme.colors.onSheetVariant)
                 }
@@ -132,12 +145,12 @@ private fun AddIngredient(state: FoodState, onAdd: (Ingredient) -> Unit, onClose
             if (query.isNotBlank()) {
                 state.foods.filter { it.name.contains(query.trim(), true) || it.aliases.contains(query.trim(), true) }
                     .take(15)
-                    .forEach { f -> FoodRow(f, { pick = Pick.Listed(f) }) }
+                    .forEach { f -> FoodRow(f, { draft.pick = Pick.Listed(f) }) }
             }
         }
-        is Pick.Raw -> RawAmount(p.food, onAdd) { pick = null }
-        is Pick.Listed -> ListedAmount(p.food, onAdd) { pick = null }
-        Pick.Typed -> TypedIngredient(onAdd) { pick = null }
+        is Pick.Raw -> RawAmount(p.food, onAdd) { draft.pick = null }
+        is Pick.Listed -> ListedAmount(p.food, onAdd) { draft.pick = null }
+        Pick.Typed -> TypedIngredient(onAdd) { draft.pick = null }
     }
 }
 
@@ -148,8 +161,8 @@ private fun AmountFooter(enabled: Boolean, onAdd: () -> Unit) {
 
 @Composable
 private fun RawAmount(raw: RawFood, onAdd: (Ingredient) -> Unit, onClose: () -> Unit) {
-    var unit by remember { mutableStateOf(raw.units.first()) }
-    var amount by remember { mutableStateOf("") }
+    var unit by rememberSaveable { mutableStateOf(raw.units.first()) }
+    var amount by rememberSaveable { mutableStateOf("") }
     val made = amount.number()?.takeIf { it > 0 }?.let { raw.ingredient(it, unit) }
     Panel(raw.name, onClose, footer = { AmountFooter(made != null) { made?.let(onAdd) } }) {
         NumberInput("How much ($unit)", amount, { amount = it })
@@ -160,7 +173,7 @@ private fun RawAmount(raw: RawFood, onAdd: (Ingredient) -> Unit, onClose: () -> 
 
 @Composable
 private fun ListedAmount(food: Food, onAdd: (Ingredient) -> Unit, onClose: () -> Unit) {
-    var amount by remember { mutableStateOf("1") }
+    var amount by rememberSaveable { mutableStateOf("1") }
     val made = amount.number()?.takeIf { it > 0 }?.let {
         Ingredient(food.name, it, food.unit, Nutrition(food.kcal, food.protein, food.carbs, food.fat) * it)
     }
@@ -172,13 +185,13 @@ private fun ListedAmount(food: Food, onAdd: (Ingredient) -> Unit, onClose: () ->
 
 @Composable
 private fun TypedIngredient(onAdd: (Ingredient) -> Unit, onClose: () -> Unit) {
-    var name by remember { mutableStateOf("") }
-    var amount by remember { mutableStateOf("") }
-    var unit by remember { mutableStateOf("g") }
-    var kcal by remember { mutableStateOf("") }
-    var protein by remember { mutableStateOf("") }
-    var carbs by remember { mutableStateOf("") }
-    var fat by remember { mutableStateOf("") }
+    var name by rememberSaveable { mutableStateOf("") }
+    var amount by rememberSaveable { mutableStateOf("") }
+    var unit by rememberSaveable { mutableStateOf("g") }
+    var kcal by rememberSaveable { mutableStateOf("") }
+    var protein by rememberSaveable { mutableStateOf("") }
+    var carbs by rememberSaveable { mutableStateOf("") }
+    var fat by rememberSaveable { mutableStateOf("") }
     val made = amount.number()?.takeIf { it > 0 && name.isNotBlank() && kcal.number() != null }?.let {
         Ingredient(
             name.trim(), it, unit,

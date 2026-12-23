@@ -11,6 +11,8 @@ data class FoodRef(
     val unit: String = "serving",
     val kcal: Double = 0.0,
     val useCount: Int = 0,
+    /** His own food or recipe: it wins over a listed food with the same words. */
+    val custom: Boolean = false,
 )
 
 /** Same names as `data.Meal` (not imported, it pulls in Room): map with `Meal.valueOf(it.name)`. */
@@ -41,6 +43,15 @@ private class Token(val raw: String, val start: Int, val end: Int) {
     val isNumber = raw.first().isDigit() || raw.first() == '.' && raw.length > 1 || raw.first() in FoodWords.fractionSigns
 }
 
+private const val POTATO = "Bateta nu shaak"
+private val SHAAK_BY_ANOTHER_NAME =
+    setOf("Ringan no olo", "Undhiyu", "Chana masala", "Rajma", "Paneer bhurji", "Palak paneer")
+
+private val STAPLES = setOf(
+    "Rotli (plain)", "Rotli with ghee", "Bhakhri", "Bajra rotlo", "Jowar rotlo", "Tandoori roti", "Bhaat (steamed rice)",
+    "Gujarati dal", "Dal fry", "Gujarati kadhi", "Dahi", "Chaas", "Masala chai", "Idli", "Sambar", "Coconut chutney",
+)
+
 private val TOKEN = Regex("""\d+\s*/\s*\d+|\d*\.\d+|\d+|[½¼¾]|[\p{L}\p{M}]+|[,;\n+&|•/*×.]""")
 private val HARD = setOf(",", ";", "\n", "+", "&", "|", "•", "/", ".")
 
@@ -52,6 +63,10 @@ private class Parser(private val text: String, private val index: FoodIndex, pri
     private val items = mutableListOf<Item>()
     private var meal: MealName? = null
     private var pending: Amount? = null
+
+    /** Where the last food's words ended: a food starting right there had nothing between them. */
+    private var foodEnd = -1
+    private var foodStaple = false
 
     /** Token range of words not understood yet. */
     private var unknownFrom = -1
@@ -69,6 +84,12 @@ private class Parser(private val text: String, private val index: FoodIndex, pri
         if (t.raw in HARD) {
             endSegment()
             return i + 1
+        }
+        // "ghee vagar", "I didn't have rice": the whole clause is shown to him and nothing is logged.
+        negated(i)?.let { end ->
+            endSegment()
+            items += Item(null, 1.0, slice(i, end), emptyList(), false)
+            return end
         }
         // "no ghee" must never log ghee: keep both words together for him to see.
         if (t.raw == "no" || t.raw == "without") {
@@ -103,6 +124,33 @@ private class Parser(private val text: String, private val index: FoodIndex, pri
         return i + 1
     }
 
+    /** Where the clause starting at [i] ends, if it says something was not eaten. */
+    private fun negated(i: Int): Int? {
+        fun breaks(k: Int) = tokens[k].raw in HARD || tokens[k].raw in FoodWords.clauseWords
+        if (i > 0 && !breaks(i - 1) || breaks(i)) return null
+        var end = i
+        var not = false
+        while (end < tokens.size && !breaks(end)) {
+            val w = tokens[end].raw
+            if (w in FoodWords.negations || w == "did" && word(end + 1) == "not") not = true
+            end++
+        }
+        return end.takeIf { not }
+    }
+
+    /** The word that says what kind of dish follows [from], past "nu", "no" and the like. */
+    private fun headAfter(from: Int): Int {
+        var j = from
+        while (word(j) in FoodWords.particles ||
+            word(j) == "no" && tokens.getOrNull(j + 1)?.word.let { it == "shaak" || it == "halwa" || it == "pak" }
+        ) j++
+        return j
+    }
+
+    private fun isShaak(food: FoodRef) = "shaak" in food.name.lowercase() || food.name in SHAAK_BY_ANOTHER_NAME
+
+    private fun saysShaak(from: Int, to: Int) = tokens.subList(from, to).any { it.word == "shaak" }
+
     /** Longest food phrase starting at [i]: exact spelling first, then sound, then one typo. */
     private fun match(i: Int): Pair<Match, Int>? {
         if (i >= tokens.size || tokens[i].isNumber) return null
@@ -126,15 +174,37 @@ private class Parser(private val text: String, private val index: FoodIndex, pri
         return null
     }
 
-    private fun food(from: Int, next: Int, match: Match): Int {
-        // "banana milkshake" is not a banana, and "karela shaak" is not the usual shaak.
-        val head = tokens.getOrNull(next)
-        val followed = head != null && head.word in FoodWords.dishWords && match(next) == null
+    private fun food(from: Int, matched: Int, found: Match): Int {
+        var next = matched
+        var match = found
+        // "banana milkshake" is not a banana, "kela nu shaak" is not a banana either.
+        val h = headAfter(next)
+        val head = tokens.getOrNull(h)
+        val dish = head != null && head.word in FoodWords.dishWords && match(h) == null
+        val otherShaak = h > next && head?.word == "shaak" && !isShaak(match.food)
+        val followed = dish || otherShaak
+        // "karela shaak" is not the usual shaak.
         val described = unknownFrom >= 0 && unknownTo == from && tokens[from].word in FoodWords.genericHeads
         if (followed || described) {
             if (unknownFrom < 0) unknownFrom = from
-            unknownTo = if (followed) next + 1 else next
+            unknownTo = if (followed) h + 1 else next
             return unknownTo
+        }
+        // "kobi bataka nu shaak" is one dish of two vegetables; "bhinda nu shaak" leaves no "nu shaak" behind.
+        if (isShaak(match.food) && !saysShaak(from, next)) {
+            if (head?.word == "shaak") {
+                next = h + 1
+            } else {
+                match(next)?.let { (second, to) ->
+                    val after = headAfter(to)
+                    val end = if (tokens.getOrNull(after)?.word == "shaak") after + 1 else to
+                    if (isShaak(second.food) && saysShaak(next, end)) {
+                        val (main, other) = if (match.food.name == POTATO) second.food to match.food else match.food to second.food
+                        match = Match(main, (listOf(other) + match.choices).distinctBy { it.id }.filter { it.id != main.id }, false)
+                        next = end
+                    }
+                }
+            }
         }
         flushUnknown()
         val amount = pending
@@ -179,7 +249,14 @@ private class Parser(private val text: String, private val index: FoodIndex, pri
             }
         }
         val (servings, converted) = value?.let { Units.servings(it, unit, food.unit) } ?: (1.0 to true)
-        items += Item(food, servings, slice(start, end), choices.take(4), match.sure && converted && !vague)
+        // Two foods with nothing between them may be one dish we don't know ("batata vada"): check both.
+        // Not two parts of an everyday meal ("dal bhaat", "rotli shaak"), which people say in one breath.
+        val staple = food.name in STAPLES || isShaak(food) && tokens.subList(from, next).any { it.word == "shaak" || it.word == "olo" }
+        val touching = from == foodEnd && !(staple && foodStaple)
+        if (touching) items[items.lastIndex] = items.last().copy(sure = false)
+        items += Item(food, servings, slice(start, end), choices.take(4), match.sure && converted && !vague && !touching)
+        foodEnd = next
+        foodStaple = staple
         return end
     }
 
@@ -224,6 +301,10 @@ private class Parser(private val text: String, private val index: FoodIndex, pri
         }
         val value = FoodWords.numberWords[w] ?: return null
         var next = i + 1
+        // "paune be" is a quarter less than two, "sava be" a quarter more.
+        if (value == 0.75 || value == 1.25) {
+            FoodWords.numberWords[word(next)]?.takeIf { it >= 1 }?.let { return it + (value - 1) to next + 1 }
+        }
         if (w == "couple" && word(next) == "of") next++
         if (w == "half" && (word(next) == "a" || word(next) == "an")) next++
         return value to next
@@ -245,6 +326,7 @@ private class Parser(private val text: String, private val index: FoodIndex, pri
             }
         }
         numberAt(j)?.let { (v, next) ->
+            if (word(j) in FoodWords.unclearNumbers) vague = true
             value = v
             j = next
             andHalf(j)?.let { value = v + 0.5; j = it }

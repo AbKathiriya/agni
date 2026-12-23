@@ -31,7 +31,7 @@ internal object Units {
         val per = parts.first().toDoubleOrNull()?.takeIf { parts.size > 1 && it > 0 } ?: 1.0
         val last = parts.last()
         val base = words[last] ?: last
-        val counted = base == "piece" || base == "slice"
+        val counted = base == "piece" || base == "slice" || base == "tbsp" || base == "tsp"
         return when {
             // "2 beers" is two cans; "2 paneer" for a 100 g row is anyone's guess.
             spoken == null -> when {
@@ -42,7 +42,9 @@ internal object Units {
             spoken == base && (base == "g" || base == "ml") -> value / per to true
             spoken == base && counted -> value / per to true
             spoken == base -> value to true
-            spoken == "piece" && counted -> value / per to true
+            spoken == "piece" && (base == "piece" || base == "slice") -> value / per to true
+            spoken == "tbsp" && base == "tsp" -> value * 3 / per to true
+            spoken == "tsp" && base == "tbsp" -> value / 3 / per to true
             // A plate of pani puri or one scoop is simply one serving of it.
             spoken == "serving" || (spoken == "plate" && per > 1) -> value to true
             spoken == "spoon" && (base == "tbsp" || base == "tsp") -> value to true

@@ -1,5 +1,8 @@
 package com.akash.agni.ui.food
 
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
 import android.os.SystemClock
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -148,7 +151,7 @@ private class Logs(val day: LocalDate, val today: LocalDate, val logs: List<Food
 
 private val SHORT_DAY = DateTimeFormatter.ofPattern("EEE d MMM")
 
-private fun Food.ref() = FoodRef(id, name, aliases, category, unit, kcal, useCount)
+private fun Food.ref() = FoodRef(id, name, aliases, category, unit, kcal, useCount, custom)
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class FoodViewModel(
@@ -174,6 +177,9 @@ class FoodViewModel(
     private val input = MutableStateFlow(Input())
     private val _text = MutableStateFlow("")
     val text: StateFlow<String> = _text
+
+    /** The screen open on top. Here, so that turning the phone keeps it and what is typed in it. */
+    var panel by mutableStateOf<FoodPanel?>(null)
 
     private val bar = MutableStateFlow<UndoBar?>(null)
     private var takeBack: (suspend () -> Unit)? = null

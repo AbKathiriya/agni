@@ -19,6 +19,81 @@ private val FOODS: List<FoodRef> = run {
 
 private val NOON = LocalTime.of(12, 0)
 
+private val MINE = FOODS +
+    FoodRef(500, "My bhindi shaak", "", "My foods", "katori", 120.0, custom = true) +
+    FoodRef(501, "Dal", "", "My foods", "katori", 90.0, custom = true)
+
+/** What the review of the first parser found. */
+private val REVIEWED: List<Pair<String, String>> = listOf(
+    // one dish, not two sure foods
+    "batata vada" to "?batata vada=1",
+    "bateta vada" to "?bateta vada=1",
+    "bataka vada" to "?bataka vada=1",
+    "dahi vada" to "?dahi vada=1",
+    "curd vada" to "?curd vada=1",
+    "bateta poha" to "Poha=1",
+    "batata poha" to "Poha=1",
+    "ringan bharta" to "Ringan no olo=1",
+    "kela shaak" to "~Banana=1; ~Mixed veg shaak=1",
+    "banana almonds" to "~Banana=1; ~Almonds=1",
+    "samosa chai" to "~Samosa=1; ~$CHAI=1",
+    "poha dahi" to "~Poha=1; ~Dahi=1",
+    "bhindi bhaat" to "~Bhindi nu shaak=1; ~$RICE=1",
+    "samosa, chai" to "Samosa=1; $CHAI=1",
+    "samosa and chai" to "Samosa=1; $CHAI=1",
+    "samosa ane chai" to "Samosa=1; $CHAI=1",
+    "samosa sathe chai" to "Samosa=1; $CHAI=1",
+    "samosa 2 jalebi" to "Samosa=1; Jalebi=2",
+    // the ingredient is not the dish
+    "dudhi no halwo" to "?dudhi no halwo=1",
+    "dudhi halvo" to "?dudhi halvo=1",
+    "doodh pak" to "?doodh pak=1",
+    "doodh paak" to "?doodh paak=1",
+    "kela nu shaak" to "?kela nu shaak=1",
+    "kela no shaak" to "?kela no shaak=1",
+    "rotli nu shaak" to "?rotli nu shaak=1",
+    // two vegetables, one shaak
+    "kobi bataka nu shaak" to "~Kobi nu shaak=1",
+    "tindora bataka nu shaak" to "~Tindora nu shaak=1",
+    "bataka tindora nu shaak" to "~Tindora nu shaak=1",
+    "ringan bateta nu shaak" to "~Ringan nu shaak=1",
+    "bhinda bataka nu shaak" to "~Bhindi nu shaak=1",
+    "kobi, bataka nu shaak" to "Kobi nu shaak=1; Bateta nu shaak=1",
+    // without, and not eaten
+    "ghee vagar" to "?ghee vagar=1",
+    "vagar ghee" to "?vagar ghee=1",
+    "rotli, ghee vagar" to "$ROTLI=1; ?ghee vagar=1",
+    "khand vagar ni chai" to "?khand vagar ni chai=1",
+    "rotli nathi khadhi" to "?rotli nathi khadhi=1",
+    "did not eat rice" to "?did not eat rice=1",
+    "i didn't have dal" to "?i didn't have dal=1",
+    "dal and didnt eat rice" to "$DAL=1; ?didnt eat rice=1",
+    // spelling, and no "nu shaak" left over
+    "bhinda nu shaak" to "Bhindi nu shaak=1",
+    "bhinda shaak" to "Bhindi nu shaak=1",
+    "bataka nu shaak" to "Bateta nu shaak=1",
+    "batata nu shaak" to "Bateta nu shaak=1",
+    "dudhi nu shaak" to "Dudhi chana dal nu shaak=1",
+    // amounts
+    "2 tbsp ghee" to "Ghee=6",
+    "3 tsp peanut butter" to "Peanut butter=1",
+    "2 tbsp coconut chutney" to "Coconut chutney=1",
+    "paune katori dal" to "$DAL=0.75",
+    "sava rotli" to "$ROTLI=1.25",
+    "dodh rotli" to "$ROTLI=1.5",
+    "paune be rotli" to "$ROTLI=1.75",
+    "adhi rotli" to "~$ROTLI=2.5",
+    "ardha rotli" to "$ROTLI=0.5",
+)
+
+private val OWN_FIRST: List<Pair<String, String>> = listOf(
+    "bhindi shaak" to "My bhindi shaak=1",
+    "bhindi nu shaak" to "My bhindi shaak=1",
+    "bhinda nu shaak" to "My bhindi shaak=1",
+    "my bhindi shaak" to "My bhindi shaak=1",
+    "dal" to "Dal=1",
+)
+
 /**
  * One expected item: "Name=servings", "~Name=servings" when he must check it, "?words=servings" when
  * not understood.
@@ -226,6 +301,17 @@ class FoodTextTest {
             if (got == want) null else "\"$said\": wanted [$want] got [$got]"
         }
         println("sentences: ${SENTENCES.size - failed.size}/${SENTENCES.size}")
+        assertTrue(failed.joinToString("\n"), failed.isEmpty())
+    }
+
+    @Test
+    fun reviewedSentences() {
+        fun check(cases: List<Pair<String, String>>, foods: List<FoodRef>) = cases.mapNotNull { (said, want) ->
+            val got = run(said, foods)
+            if (got == want) null else "\"$said\": wanted [$want] got [$got]"
+        }
+        val failed = check(REVIEWED, FOODS) + check(OWN_FIRST, MINE)
+        println("reviewed: ${REVIEWED.size + OWN_FIRST.size - failed.size}/${REVIEWED.size + OWN_FIRST.size}")
         assertTrue(failed.joinToString("\n"), failed.isEmpty())
     }
 

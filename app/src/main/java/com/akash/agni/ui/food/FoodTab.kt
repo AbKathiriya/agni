@@ -47,7 +47,6 @@ fun FoodTab(nav: AppNav) {
     // Immediate, so that fast typing never loses the cursor.
     val text by vm.text.collectAsStateWithLifecycle(context = Dispatchers.Main.immediate)
     val actions = remember(vm) { vm.actions() }
-    var panel by remember { mutableStateOf<FoodPanel?>(null) }
     var notice by remember { mutableStateOf<String?>(null) }
 
     val speech = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -63,8 +62,8 @@ fun FoodTab(nav: AppNav) {
         FoodContent(
             state, text, actions,
             keyboardUp = keyboardUp,
-            panel = panel,
-            onPanel = { panel = it },
+            panel = vm.panel,
+            onPanel = { vm.panel = it },
             onSpeak = {
                 notice = null
                 try {

@@ -1,5 +1,6 @@
 package com.akash.agni.backup
 
+import java.io.OutputStream
 import android.annotation.SuppressLint
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -28,6 +29,12 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import java.util.concurrent.TimeUnit
+
+/** For counting what an export would hold without keeping it. */
+private object NoOutput : OutputStream() {
+    override fun write(b: Int) = Unit
+    override fun write(b: ByteArray, off: Int, len: Int) = Unit
+}
 
 /** The weekly backup into his folder: the schedule, one run of it, and what he is told. */
 class AutoBackup(
@@ -68,11 +75,13 @@ class AutoBackup(
             val today = LocalDate.now()
             val failure = try {
                 withContext(Dispatchers.IO) {
+                    val rows = backup.export(NoOutput).counts.values.sum()
                     writeBackup(
                         SafFolder(context.contentResolver, Uri.parse(folder)),
                         today,
                         write = { backup.export(it) },
                         verify = { input, written -> backup.inspect(input).let { it.canRestore && it.summary == written } },
+                        holdsMore = { input -> (backup.inspect(input).summary?.counts?.values?.sum() ?: 0) > rows },
                     )
                 }
                 null
