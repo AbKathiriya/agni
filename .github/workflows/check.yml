@@ -1,7 +1,8 @@
 name: Check branch
 
-# Builds the phone and watch apps on every branch except main, without publishing a release
+# Tests and builds the phone and watch apps on every branch except main, without publishing a release
 # (the in-app updater only looks at releases from main). Grab the APKs from the run's artifacts.
+# Branch builds get no signing secret: they are signed with a debug key and can't update an installed release.
 on:
   push:
     branches-ignore: [main]
@@ -9,7 +10,11 @@ on:
 
 jobs:
   build:
+    # A "[record]" push is handled by record.yml: the files it records don't exist yet, so don't check it here.
+    if: ${{ !contains(github.event.head_commit.message || '', '[record]') }}
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@v4
 
@@ -20,9 +25,27 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
+      # compareRoborazziDebug makes the screenshot tests draw the screens (testDebugUnitTest alone skips the
+      # capture) and writes a diff image where a screen differs from its baseline. A diff does not fail the run.
+      - name: Run unit and screenshot tests
+        run: |
+          chmod +x gradlew
+          ./gradlew testDebugUnitTest compareRoborazziDebug --continue --stacktrace
+
+      - name: List failed tests
+        if: failure()
+        run: python3 -I .github/scripts/failed-tests.py
+
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: agni-test-reports
+          path: |
+            */build/reports/tests
+            */build/test-results
+            */build/outputs/roborazzi
+
       - name: Build phone and watch APKs
-        env:
-          AGNI_KEYSTORE_PASSWORD: ${{ secrets.AGNI_KEYSTORE_PASSWORD }}
         run: |
           chmod +x gradlew
           ./gradlew :app:assembleRelease :wear:assembleRelease --stacktrace
