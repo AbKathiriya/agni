@@ -59,6 +59,14 @@ fun AgniWearApp(reopened: Int, dimmed: Dimmed?) {
         onDispose { client.removeListener(PhoneSync.listener) }
     }
 
+    LaunchedEffect(Unit) {
+        repeat(30) {
+            kotlinx.coroutines.delay(2000)
+            val s = ui
+            android.util.Log.i("AGNIDBG", "route=${nav.currentBackStackEntry?.destination?.route} ui=${s?.session?.phase} dimmed=${dimmed != null} summary=${s?.summary != null}")
+        }
+    }
+
     // A running workout always opens on the player; a finished one returns home.
     LaunchedEffect(active, reopened) {
         val route = nav.currentBackStackEntry?.destination?.route
@@ -75,6 +83,7 @@ fun AgniWearApp(reopened: Int, dimmed: Dimmed?) {
                         composable(HOME) { HomeScreen(onOpenPlayer = { nav.navigate(PLAYER) }) }
                         composable(PLAYER) {
                             val state = ui
+                            android.util.Log.i("AGNIDBG", "player page state=${state?.session?.phase}")
                             if (state != null) PlayerScreen(state, onClose = { WorkoutService.close(context) })
                         }
                     }

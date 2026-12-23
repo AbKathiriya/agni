@@ -185,7 +185,7 @@ private fun RepsScreen(ui: WorkoutUi, act: PlayerActions, open: (Overlay) -> Uni
             FitText(
                 b.exercise.name,
                 WatchType.text(17.sp, 700),
-                Modifier.fillMaxWidth().padding(horizontal = screen * .13f).heightIn(max = screen * .18f),
+                Modifier.fillMaxWidth().padding(horizontal = screen * .13f).heightIn(max = screen * .22f),
                 maxLines = 2,
             )
             FitText(
@@ -229,7 +229,7 @@ private fun AdjustScreen(ui: WorkoutUi, act: PlayerActions, onDone: () -> Unit) 
     var onWeight by remember { mutableStateOf(hasWeight) }
     HeroPage(onStep = { if (onWeight) act.weight(it) else act.reps(it) }) { screen ->
         Column(
-            Modifier.fillMaxSize().padding(start = 16.dp, end = 16.dp, bottom = 56.dp),
+            Modifier.fillMaxSize().padding(start = screen * .14f, end = screen * .14f, top = screen * .06f, bottom = 56.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(screen * .025f, Alignment.CenterVertically),
         ) {
@@ -277,7 +277,7 @@ private fun StepRow(
 @Composable
 private fun RoundStep(sign: String, description: String, onClick: () -> Unit) {
     Box(
-        Modifier.size(52.dp).clip(RoundedCornerShape(50)).background(WatchColors.NightCard)
+        Modifier.size(48.dp).clip(RoundedCornerShape(50)).background(WatchColors.NightCard)
             .clickable(role = Role.Button, onClick = onClick)
             .clearAndSetSemantics { contentDescription = description },
         contentAlignment = Alignment.Center,
@@ -337,6 +337,7 @@ private fun RestScreen(ui: WorkoutUi, now: Long, act: PlayerActions, open: (Over
             if (next.kind == Kind.REPS && usesWeight(next, s.weightKg)) " · ${weightLabel(s.weightKg, ui.unit)}" else ""
     }
     HeroPage(
+        indicator = false,
         more = {
             if (askRepsLeft) {
                 PillButton("How many more could you do?", { open(Overlay.REPS_LEFT) }, Modifier.fillMaxWidth())
@@ -347,7 +348,7 @@ private fun RestScreen(ui: WorkoutUi, now: Long, act: PlayerActions, open: (Over
     ) { screen ->
         Ring(progress, hue, WatchColors.NightCard)
         Column(
-            Modifier.fillMaxSize().padding(top = screen * .075f, bottom = screen * .12f),
+            Modifier.fillMaxSize().padding(top = screen * .095f, bottom = screen * .12f),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             HeartLine(ui, WatchColors.Lilac, "Rest")
@@ -394,6 +395,7 @@ private fun TimedScreen(ui: WorkoutUi, now: Long, act: PlayerActions, open: (Ove
     }
     HeroPage(
         modifier = Modifier.background(background),
+        indicator = false,
         more = {
             if (b.swaps.isNotEmpty()) PillButton("Busy?", { open(Overlay.BUSY) }, Modifier.fillMaxWidth())
             PillButton("Skip exercise", { act.skipExercise() }, Modifier.fillMaxWidth())
@@ -403,14 +405,14 @@ private fun TimedScreen(ui: WorkoutUi, now: Long, act: PlayerActions, open: (Ove
     ) { screen ->
         Ring(progress, ring, if (hard) Color(0x401C1646) else WatchColors.NightCard)
         Column(
-            Modifier.fillMaxSize().padding(top = screen * .075f, bottom = screen * .14f),
+            Modifier.fillMaxSize().padding(top = screen * .09f, bottom = screen * .14f),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             HeartLine(ui, if (hard) WatchColors.Ink else hue)
             FitText(
                 b.exercise.name,
                 WatchType.text(17.sp, 700),
-                Modifier.fillMaxWidth().padding(horizontal = screen * .13f).heightIn(max = screen * .18f),
+                Modifier.fillMaxWidth().padding(horizontal = screen * .13f).heightIn(max = screen * .22f),
                 text,
                 maxLines = 2,
             )
@@ -509,7 +511,7 @@ private fun SummaryScreen(summary: Summary?, act: PlayerActions) {
 @Composable
 private fun Stat(value: String, label: String) {
     Column(
-        Modifier.fillMaxWidth().padding(horizontal = 12.dp).semantics(mergeDescendants = true) {},
+        Modifier.fillMaxWidth().padding(horizontal = 24.dp).semantics(mergeDescendants = true) {},
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(value, style = WatchType.poster(40.sp), color = WatchColors.White, maxLines = 1)

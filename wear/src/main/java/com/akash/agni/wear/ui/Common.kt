@@ -34,6 +34,9 @@ import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.rotary.onRotaryScrollEvent
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.TextStyle
@@ -66,6 +69,7 @@ private val RotaryStepDp = 24.dp
 fun HeroPage(
     modifier: Modifier = Modifier,
     onStep: ((Int) -> Unit)? = null,
+    indicator: Boolean = true,
     more: @Composable ColumnScope.() -> Unit = {},
     hero: @Composable BoxScope.(Dp) -> Unit,
 ) {
@@ -75,8 +79,10 @@ fun HeroPage(
     val haptic = LocalHapticFeedback.current
     val threshold = with(LocalDensity.current) { RotaryStepDp.toPx() }
     val steps = remember(threshold) { RotarySteps(threshold) }
-    ScreenScaffold(scrollState = scroll) { _ ->
-        BoxWithConstraints(modifier.fillMaxSize()) {
+    val page: @Composable BoxScope.(PaddingValues) -> Unit = { _ ->
+        BoxWithConstraints(modifier.fillMaxSize().onGloballyPositioned {
+            android.util.Log.i("AGNIDBG", "page size=${it.size} at=${it.boundsInWindow()} step=${onStep != null} ind=$indicator")
+        }) {
             val screen = maxHeight
             // In here: the column exists only once this is composed.
             LaunchedEffect(Unit) { focus.requestFocus() }
@@ -109,6 +115,9 @@ fun HeroPage(
             }
         }
     }
+    // The ring screens have no scroll bar: it would lie on the ring.
+    if (indicator) ScreenScaffold(scrollState = scroll, content = page)
+    else ScreenScaffold(scrollState = scroll, scrollIndicator = {}, content = page)
 }
 
 /**
@@ -188,7 +197,9 @@ fun BoxScope.MainButton(label: String, container: Color, content: Color, onClick
         buttonSize = EdgeButtonSize.Small,
         colors = ButtonDefaults.buttonColors(containerColor = container, contentColor = content),
     ) {
-        Text(label, style = WatchType.text(18.sp, 700), color = content, maxLines = 1)
+        // A small watch with large text has no room for the label at full size.
+        val tight = LocalConfiguration.current.screenWidthDp < 210 && LocalDensity.current.fontScale > 1.1f
+        Text(label, style = WatchType.text(if (tight) 15.sp else 18.sp, 700), color = content, maxLines = 1)
     }
 }
 

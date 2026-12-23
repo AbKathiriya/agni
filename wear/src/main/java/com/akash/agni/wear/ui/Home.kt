@@ -106,7 +106,8 @@ private fun BoxScope.Poster(kind: DayKind, name: String, detail: String) {
         val oneLine = "$name, $detail"
         val fits = measurer.measure(oneLine, WatchType.poster(27.sp), softWrap = false, density = density)
             .size.width <= with(density) { (maxWidth - side * 2).toPx() }
-        Athlete(kind, topAt = if (fits) .24f else .33f, floorAt = .72f, modifier = Modifier.fillMaxSize())
+        val larger = (density.fontScale - 1f).coerceAtLeast(0f) * .2f
+        Athlete(kind, topAt = (if (fits) .27f else .33f) + larger, floorAt = .72f, modifier = Modifier.fillMaxSize())
         Column(
             Modifier.align(Alignment.TopCenter).padding(top = top, start = side, end = side)
                 .semantics(mergeDescendants = true) { heading() },

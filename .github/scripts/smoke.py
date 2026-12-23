@@ -210,6 +210,10 @@ def watch():
         print(adb("shell", "dumpsys window | grep -E 'mCurrentFocus|mAwake' ; dumpsys power | grep mWakefulness=", check=False))
         png = subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True).stdout
         print("PNG " + base64.b64encode(png).decode())
+        time.sleep(8)
+        print(adb("shell", "cat", "/sdcard/ui.xml", check=False)[:3000])
+        print(f"later: {on_screen()}")
+        print(adb("logcat", "-d", "-s", "AGNIDBG", check=False)[-5000:])
     watch_log_a_set()
     screenshot("after-set")
     print(f"after set: {on_screen()}")

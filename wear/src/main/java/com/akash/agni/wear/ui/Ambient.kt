@@ -19,6 +19,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -48,11 +49,13 @@ fun rememberClockFormat(): (Long) -> String {
 @Composable
 fun AmbientContent(face: AmbientFace, time: String, dimmed: Dimmed) {
     val (x, y) = if (dimmed.burnIn) Shifts[dimmed.tick % Shifts.size] else 0 to 0
-    val outline = Stroke(with(LocalDensity.current) { 1.5.dp.toPx() })
+    // Twice the line that shows: the black fill on top hides the inner half, and with it the places where
+    // the parts of a letter overlap in the font.
+    val outline = Stroke(with(LocalDensity.current) { 3.dp.toPx() })
     BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black)) {
         val screen = maxHeight
         Column(
-            Modifier.fillMaxSize().offset(x.dp, y.dp).padding(vertical = screen * .08f),
+            Modifier.fillMaxSize().offset(x.dp, y.dp).padding(vertical = screen * .05f),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
@@ -64,13 +67,12 @@ fun AmbientContent(face: AmbientFace, time: String, dimmed: Dimmed) {
                 Color.White,
                 maxLines = 2,
             )
-            FitText(
-                face.big,
-                WatchType.poster(70.sp).copy(drawStyle = outline),
-                Modifier.fillMaxWidth().padding(horizontal = screen * .08f).heightIn(max = screen * .3f),
-                Color.White,
-                minSize = 30.sp,
-            )
+            // Takes what the other lines leave, so a large font shrinks the digits and nothing is cut off.
+            Box(Modifier.weight(1f, fill = false).heightIn(max = screen * .3f), contentAlignment = Alignment.Center) {
+                val width = Modifier.fillMaxWidth().padding(horizontal = screen * .08f)
+                FitText(face.big, WatchType.poster(70.sp).copy(drawStyle = outline), width, Color.White, 30.sp)
+                FitText(face.big, WatchType.poster(70.sp), width.clearAndSetSemantics {}, Color.Black, 30.sp)
+            }
             face.lines.forEach { line ->
                 Box(Modifier.fillMaxWidth().padding(horizontal = screen * .12f), contentAlignment = Alignment.Center) {
                     Text(
