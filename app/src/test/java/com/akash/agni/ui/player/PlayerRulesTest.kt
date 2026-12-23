@@ -15,8 +15,13 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
-/** The pure rules behind the workout screens. */
+/** The rules behind the workout screens. Robolectric only for a real org.json. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], application = android.app.Application::class)
 class PlayerRulesTest {
 
     private val guide = Guide.parse(
