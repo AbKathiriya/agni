@@ -49,7 +49,7 @@ class PlayerFlowTest {
     private val app: Application get() = RuntimeEnvironment.getApplication()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var clock = 0L
-    private val pain = PainLog()
+    private val pain by lazy { PainLog(t.db) }
     private lateinit var active: ActiveWorkout
 
     @Before

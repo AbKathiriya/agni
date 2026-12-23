@@ -89,7 +89,7 @@ class PlayerViewModel(
     private val now: () -> Long = System::currentTimeMillis,
     /** The coach's workout for this plan value, with its changes of today. Null = nothing in it is safe now. */
     private val loadWorkout: suspend (String) -> Workout? = { Plan.fromValue(it) },
-    private val pain: PainLog = PainLog(),
+    private val pain: PainLog = PainLog(db),
     private val overrides: suspend () -> Map<Long, String> = { emptyMap() },
 ) : ViewModel() {
 
