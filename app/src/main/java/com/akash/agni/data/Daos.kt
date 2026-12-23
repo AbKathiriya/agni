@@ -153,6 +153,21 @@ interface WorkoutDao {
 }
 
 @Dao
+interface DayRecordDao {
+    @Query("SELECT * FROM day_records ORDER BY day")
+    fun all(): Flow<List<DayRecord>>
+
+    @Query("SELECT * FROM day_records ORDER BY day")
+    suspend fun allOnce(): List<DayRecord>
+
+    @Query("SELECT * FROM day_records WHERE day = :day")
+    suspend fun byDay(day: Long): DayRecord?
+
+    @Upsert
+    suspend fun put(record: DayRecord)
+}
+
+@Dao
 interface MeasurementDao {
     @Query("SELECT * FROM measurements ORDER BY day, id")
     fun all(): Flow<List<Measurement>>
@@ -180,6 +195,9 @@ interface JournalDao {
 interface XpDao {
     @Query("SELECT COALESCE(SUM(xp), 0) FROM xp_events")
     fun total(): Flow<Int>
+
+    @Query("SELECT day FROM xp_events WHERE type = :type")
+    suspend fun daysOf(type: String): List<Long>
 
     @Query("SELECT * FROM xp_events WHERE day = :day")
     fun forDay(day: Long): Flow<List<XpEvent>>

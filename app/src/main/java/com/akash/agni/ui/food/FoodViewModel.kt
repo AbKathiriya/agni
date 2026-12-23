@@ -8,11 +8,13 @@ import com.akash.agni.data.FoodLog
 import com.akash.agni.data.Meal
 import com.akash.agni.data.SavedMeal
 import com.akash.agni.data.SavedMealItem
+import com.akash.agni.domain.DayRules
 import com.akash.agni.domain.Snapshot
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
@@ -23,7 +25,10 @@ import java.time.LocalTime
 @OptIn(ExperimentalCoroutinesApi::class)
 class FoodViewModel(private val c: AppContainer) : ViewModel() {
 
-    val day = MutableStateFlow(LocalDate.now())
+    /** A past day the user opened on purpose; null shows today and follows the date. */
+    private val opened = MutableStateFlow<LocalDate?>(null)
+    val day: StateFlow<LocalDate> = combine(opened, c.today.date) { picked, today -> DayRules.shownDay(picked, today) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, c.today.date.value)
     val query = MutableStateFlow("")
 
     val logs: StateFlow<List<FoodLog>> = day.flatMapLatest { c.db.foodLogs().forDay(it.toEpochDay()) }
@@ -39,9 +44,11 @@ class FoodViewModel(private val c: AppContainer) : ViewModel() {
     val snapshot: StateFlow<Snapshot?> = c.engine.snapshot().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     fun shiftDay(days: Long) {
-        val next = day.value.plusDays(days)
-        if (!next.isAfter(LocalDate.now())) day.value = next
+        opened.value = DayRules.openedAfterShift(opened.value, c.today.now(), days)
     }
+
+    /** The day a new log goes to. Reads the clock, so nothing lands on yesterday just after midnight. */
+    private fun logDay() = DayRules.shownDay(opened.value, c.today.now()).toEpochDay()
 
     fun defaultMeal(): Meal {
         val h = LocalTime.now().hour
@@ -55,7 +62,7 @@ class FoodViewModel(private val c: AppContainer) : ViewModel() {
 
     fun add(food: Food, meal: Meal, servings: Double) = viewModelScope.launch {
         val log = FoodLog(
-            day = day.value.toEpochDay(), meal = meal, foodId = food.id, name = food.name, unit = food.unit,
+            day = logDay(), meal = meal, foodId = food.id, name = food.name, unit = food.unit,
             servings = servings, kcalPer = food.kcal, proteinPer = food.protein, carbsPer = food.carbs, fatPer = food.fat,
         )
         val id = c.db.foodLogs().insert(log)
@@ -78,7 +85,7 @@ class FoodViewModel(private val c: AppContainer) : ViewModel() {
         c.db.savedMeals().items(meal.id).forEach { item ->
             val food = c.db.foods().byId(item.foodId) ?: return@forEach
             val log = FoodLog(
-                day = day.value.toEpochDay(), meal = meal.meal, foodId = food.id, name = food.name, unit = food.unit,
+                day = logDay(), meal = meal.meal, foodId = food.id, name = food.name, unit = food.unit,
                 servings = item.servings, kcalPer = food.kcal, proteinPer = food.protein, carbsPer = food.carbs, fatPer = food.fat,
             )
             val id = c.db.foodLogs().insert(log)

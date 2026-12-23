@@ -116,9 +116,8 @@ class SettingsStore(private val store: DataStore<Preferences>) {
         p[K.startWeight] = s.startWeightKg
         p[K.weightUnit] = s.weightUnit.name
         p[K.lengthUnit] = s.lengthUnit.name
-        // Keep a month of history so past streak days stay correct; drop older entries.
-        val keepFrom = LocalDate.now().toEpochDay() - 60
-        p[K.overrides] = s.planOverrides.filterKeys { it >= keepFrom }.entries
+        // Every change is kept: dropping old ones would turn a moved workout into a missed one.
+        p[K.overrides] = s.planOverrides.entries
             .joinToString("\n") { (day, v) -> "$day=" + v.replace("\n", " ") }
     }
 

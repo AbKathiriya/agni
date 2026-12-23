@@ -1,7 +1,13 @@
 package com.akash.agni
 
+import android.app.Activity
 import android.app.Application
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.os.Bundle
+import androidx.core.content.ContextCompat
 import com.akash.agni.data.AgniDatabase
 import com.akash.agni.data.Seeder
 import com.akash.agni.data.SettingsStore
@@ -10,12 +16,14 @@ import com.akash.agni.domain.Coach
 import com.akash.agni.domain.Engine
 import com.akash.agni.domain.Schedule
 import com.akash.agni.domain.SessionSaver
+import com.akash.agni.domain.Today
 import com.akash.agni.health.HealthConnectManager
 import com.akash.agni.update.Updater
 import com.akash.agni.wear.WearSync
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -26,7 +34,9 @@ class AppContainer(context: Context) {
     val db = AgniDatabase.build(context)
     val settings = SettingsStore(context)
     val health = HealthConnectManager(context)
-    val engine = Engine(db, settings)
+    /** The current date, see [Today]. */
+    val today = Today()
+    val engine = Engine(db, settings, today)
     val updater = Updater(context)
     val importer = ActivityImporter(db, health, settings)
     val coach = Coach(db, health)
@@ -40,9 +50,15 @@ class AppContainer(context: Context) {
             settings.ensureStartDay()
             Seeder(context, db).seedIfEmpty()
         }
-        // Keep the watch's plan current whenever the plan or weight unit changes (and once at start).
+        scope.launch { today.followMidnight() }
         scope.launch {
-            settings.settings.map { it.planOverrides to it.weightUnit }.distinctUntilChanged().collect { wear.pushToday() }
+            settings.ensureStartDay()
+            engine.keepRecords()
+        }
+        // Keep the watch's plan current whenever the plan, weight unit or date changes (and once at start).
+        scope.launch {
+            val plan = settings.settings.map { it.planOverrides to it.weightUnit }.distinctUntilChanged()
+            combine(today.date, plan, ::Pair).collect { wear.pushToday() }
         }
     }
 }
@@ -54,6 +70,34 @@ class AgniApp : Application() {
     override fun onCreate() {
         super.onCreate()
         container = AppContainer(this)
+        watchTheDate()
+    }
+
+    /** Reads the date again when the app comes to the foreground and when the clock or time zone changes. */
+    private fun watchTheDate() {
+        registerActivityLifecycleCallbacks(object : Application.ActivityLifecycleCallbacks {
+            override fun onActivityStarted(activity: Activity) {
+                container.today.now()
+            }
+
+            override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit
+            override fun onActivityResumed(activity: Activity) = Unit
+            override fun onActivityPaused(activity: Activity) = Unit
+            override fun onActivityStopped(activity: Activity) = Unit
+            override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
+            override fun onActivityDestroyed(activity: Activity) = Unit
+        })
+        val changes = IntentFilter().apply {
+            addAction(Intent.ACTION_DATE_CHANGED)
+            addAction(Intent.ACTION_TIME_CHANGED)
+            addAction(Intent.ACTION_TIMEZONE_CHANGED)
+        }
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                container.today.now()
+            }
+        }
+        ContextCompat.registerReceiver(this, receiver, changes, ContextCompat.RECEIVER_NOT_EXPORTED)
     }
 }
 

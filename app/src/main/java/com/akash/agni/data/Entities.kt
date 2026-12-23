@@ -95,6 +95,22 @@ data class SetLog(
     val weightKg: Double,
     val seconds: Int,
     val day: Long,
+    /** Reps left in the tank, asked after a set. Null when not asked. */
+    val rir: Int? = null,
+)
+
+/**
+ * What was true for one day, so that later changes to the target or the plan don't rewrite it. Today's
+ * record is kept up to date while the app runs; a finished day's record stays as it was.
+ */
+@Entity(tableName = "day_records")
+data class DayRecord(
+    @PrimaryKey val day: Long,
+    val target: Int,
+    /** A [Plan.valueOf] string. */
+    val planValue: String,
+    /** Whether the step goal was met. Null when the steps are not known. */
+    val stepsMet: Boolean? = null,
 )
 
 @Entity(tableName = "measurements", indices = [Index("day")])

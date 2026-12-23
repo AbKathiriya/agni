@@ -64,16 +64,18 @@ import com.akash.agni.ui.components.StatTile
 import com.akash.agni.ui.components.short
 import com.akash.agni.ui.components.signed
 import com.akash.agni.ui.theme.NumberStyle
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class ProgressViewModel(private val c: AppContainer) : ViewModel() {
-    private val today = LocalDate.now().toEpochDay()
     val measurements = c.db.measurements().all().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
-    val journal = c.db.journal().forDay(today).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    val journal = c.today.date.flatMapLatest { c.db.journal().forDay(it.toEpochDay()) }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
     val recentJournal = c.db.journal().recent().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
     val settings = c.settings.settings.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), Settings())
 
@@ -85,13 +87,14 @@ class ProgressViewModel(private val c: AppContainer) : ViewModel() {
     /** Values arrive already converted to kg and inches. */
     fun log(weight: Double?, waist: Double?, hips: Double?, thigh: Double?) = viewModelScope.launch {
         if (weight == null && waist == null && hips == null && thigh == null) return@launch
-        c.db.measurements().insert(Measurement(day = today, weightKg = weight, waistIn = waist, hipsIn = hips, thighIn = thigh))
+        val date = c.today.now()
+        c.db.measurements().insert(Measurement(day = date.toEpochDay(), weightKg = weight, waistIn = waist, hipsIn = hips, thighIn = thigh))
         if (weight != null) c.health.writeWeight(weight)
-        c.engine.awardMeasurement(LocalDate.now())
+        c.engine.awardMeasurement(date)
     }
 
     fun saveJournal(text: String, energy: Int, sleep: Double?) = viewModelScope.launch {
-        c.db.journal().upsert(JournalEntry(day = today, text = text, energy = energy, sleepHours = sleep))
+        c.db.journal().upsert(JournalEntry(day = c.today.now().toEpochDay(), text = text, energy = energy, sleepHours = sleep))
     }
 }
 

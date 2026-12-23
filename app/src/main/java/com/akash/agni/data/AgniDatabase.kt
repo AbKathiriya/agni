@@ -11,9 +11,9 @@ import androidx.sqlite.db.SupportSQLiteDatabase
     entities = [
         Food::class, FoodLog::class, SavedMeal::class, SavedMealItem::class,
         WorkoutSession::class, SetLog::class, Measurement::class, JournalEntry::class,
-        XpEvent::class, Reward::class, ExerciseMedia::class,
+        XpEvent::class, Reward::class, ExerciseMedia::class, DayRecord::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = true,
 )
 abstract class AgniDatabase : RoomDatabase() {
@@ -22,6 +22,7 @@ abstract class AgniDatabase : RoomDatabase() {
     abstract fun savedMeals(): SavedMealDao
     abstract fun workouts(): WorkoutDao
     abstract fun measurements(): MeasurementDao
+    abstract fun dayRecords(): DayRecordDao
     abstract fun journal(): JournalDao
     abstract fun xp(): XpDao
     abstract fun rewards(): RewardDao
@@ -41,9 +42,20 @@ abstract class AgniDatabase : RoomDatabase() {
             }
         }
 
+        /** v3: what was true for each day, and the reps left after a set. Keeps all existing data. */
+        private val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS day_records (day INTEGER NOT NULL, target INTEGER NOT NULL, " +
+                        "planValue TEXT NOT NULL, stepsMet INTEGER, PRIMARY KEY(day))"
+                )
+                db.execSQL("ALTER TABLE set_logs ADD COLUMN rir INTEGER")
+            }
+        }
+
         fun build(context: Context): AgniDatabase =
             Room.databaseBuilder(context, AgniDatabase::class.java, "agni.db")
-                .addMigrations(MIGRATION_1_2)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                 .build()
     }
 }
