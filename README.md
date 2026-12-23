@@ -59,7 +59,7 @@ The guide and the coach do not replace a trainer or a doctor.
 - **Exercise photos** come from [free-exercise-db](https://github.com/yuhonas/free-exercise-db) (public domain). The figures are drawn by the app.
 - **Food values are home-cooking averages.** Adjust a food in the app, or make a recipe from its ingredients.
 - **Speech** for food uses the phone's speech service in Indian English.
-- **Versions** are pinned in `gradle/libs.versions.toml`. Newer Health Connect releases changed how record `Metadata` is created; if you upgrade, replace `Metadata(clientRecordId = …)` with `Metadata.manualEntry(clientRecordId = …)` and add `metadata = Metadata.manualEntry()` to the weight and exercise records in `health/HealthConnectManager.kt`.
+- **Versions** are pinned in `gradle/libs.versions.toml` (AGP 8.13, Kotlin 2.3, compile SDK 36). Releases are made smaller with R8. After a library update, push a branch: "Smoke test" starts both release apps on emulators and taps through them, because a missing R8 rule shows up only at run time.
 
 ## Tips
 
