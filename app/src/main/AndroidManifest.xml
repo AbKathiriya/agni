@@ -5,6 +5,8 @@
     <uses-permission android:name="android.permission.VIBRATE" />
     <!-- In-app updates: installs newer builds downloaded from the GitHub releases page -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- One quiet note when the weekly backup has failed for three weeks -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <!-- Health Connect: Samsung Health and Google Fit both write into Health Connect -->
     <uses-permission android:name="android.permission.health.READ_STEPS" />

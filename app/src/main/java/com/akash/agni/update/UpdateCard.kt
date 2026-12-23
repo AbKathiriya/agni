@@ -15,29 +15,19 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.akash.agni.container
 import com.akash.agni.ui.components.AgniCard
 import com.akash.agni.ui.components.Muted
-import kotlinx.coroutines.launch
-import java.io.File
-
-private sealed interface UpdateState {
-    data object Idle : UpdateState
-    data object Checking : UpdateState
-    data object UpToDate : UpdateState
-    data class Available(val release: Updater.Release) : UpdateState
-    data class Downloading(val release: Updater.Release, val progress: Float) : UpdateState
-    data class Ready(val release: Updater.Release, val apk: File) : UpdateState
-    data class Failed(val message: String) : UpdateState
-}
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 /**
  * [manual] = Settings: always visible, with a "Check for updates" button.
@@ -47,34 +37,18 @@ private sealed interface UpdateState {
 fun UpdateCard(manual: Boolean) {
     val context = LocalContext.current
     val updater = context.container.updater
-    val scope = rememberCoroutineScope()
-    var state by remember { mutableStateOf<UpdateState>(UpdateState.Idle) }
+    val state by updater.state.collectAsStateWithLifecycle()
 
-    fun check(force: Boolean) = scope.launch {
-        state = UpdateState.Checking
-        state = updater.check(force)?.let { UpdateState.Available(it) } ?: UpdateState.UpToDate
+    fun install(ready: UpdateState.Ready) {
+        // The permission is asked once: he comes back and taps Install again.
+        if (!updater.canInstall()) context.startActivity(updater.allowInstallsIntent())
+        else updater.installIntent(ready)?.let { context.startActivity(it) }
     }
 
-    fun install(release: Updater.Release, apk: File) {
-        if (updater.canInstall()) {
-            context.startActivity(updater.installIntent(apk))
-        } else {
-            // One-time: let Agni install updates. Come back and tap Install again.
-            context.startActivity(updater.allowInstallsIntent())
-        }
-        state = UpdateState.Ready(release, apk)
-    }
+    LaunchedEffect(Unit) { if (!manual) updater.check() }
 
-    fun download(release: Updater.Release) = scope.launch {
-        state = UpdateState.Downloading(release, 0f)
-        runCatching { updater.download(release) { p -> state = UpdateState.Downloading(release, p) } }
-            .onSuccess { install(release, it) }
-            .onFailure { state = UpdateState.Failed("Download failed. Check your connection and try again.") }
-    }
-
-    LaunchedEffect(Unit) { if (!manual) check(force = false) }
-
-    val visible = manual || state is UpdateState.Available || state is UpdateState.Downloading || state is UpdateState.Ready
+    val visible = manual || state is UpdateState.Available || state is UpdateState.Downloading ||
+        state is UpdateState.Ready || (state as? UpdateState.Failed)?.release != null
     if (!visible) return
 
     AgniCard(color = if (manual) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.primaryContainer) {
@@ -83,32 +57,62 @@ fun UpdateCard(manual: Boolean) {
             Text(if (manual) "App updates" else "Update available", style = MaterialTheme.typography.titleMedium)
         }
         when (val s = state) {
-            UpdateState.Idle, UpdateState.UpToDate, UpdateState.Checking, is UpdateState.Failed -> {
+            UpdateState.Idle, UpdateState.Checking, is UpdateState.UpToDate -> {
                 Muted(
                     when (s) {
                         UpdateState.Checking -> "Checking…"
-                        UpdateState.UpToDate -> "You're on the latest build (${updater.currentVersionName})."
-                        is UpdateState.Failed -> s.message
+                        is UpdateState.UpToDate ->
+                            "You have the latest build (${updater.currentVersionName}). Checked ${moment(s.checkedAt)}."
                         else -> "Installed: ${updater.currentVersionName}"
-                    }
+                    },
                 )
-                OutlinedButton(onClick = { check(force = true) }, enabled = s != UpdateState.Checking) { Text("Check for updates") }
+                OutlinedButton(onClick = { updater.check(force = true) }, enabled = s != UpdateState.Checking) {
+                    Text("Check for updates")
+                }
+            }
+            is UpdateState.Failed -> {
+                Text(s.error.text(::clock), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
+                val release = s.release
+                if (release != null) {
+                    Button(onClick = { updater.download(release) }, modifier = Modifier.fillMaxWidth().height(48.dp)) {
+                        Text("Try again")
+                    }
+                } else {
+                    updater.lastSuccess?.let { Muted("Last successful check ${moment(it)}.", style = MaterialTheme.typography.bodySmall) }
+                    OutlinedButton(onClick = { updater.check(force = true) }) { Text("Check for updates") }
+                }
             }
             is UpdateState.Available -> {
-                Muted("Build ${s.release.build} is ready (you have build ${updater.currentBuild}). Your data stays.")
-                Button(onClick = { download(s.release) }, modifier = Modifier.fillMaxWidth().height(48.dp)) { Text("Update now") }
+                val from = s.release.published?.let { ", from ${date(it.toEpochMilli())}" }.orEmpty()
+                Muted("Build ${s.release.build}$from, ${size(s.release.sizeBytes)}. You have build ${updater.currentBuild}. Your data stays.")
+                Button(onClick = { updater.download(s.release) }, modifier = Modifier.fillMaxWidth().height(48.dp)) { Text("Update now") }
             }
             is UpdateState.Downloading -> {
-                Muted("Downloading build ${s.release.build}…")
+                Muted("Downloading build ${s.release.build}… ${(s.progress * 100).toInt()}%")
                 LinearProgressIndicator(progress = { s.progress }, modifier = Modifier.fillMaxWidth())
             }
             is UpdateState.Ready -> {
                 Muted(
-                    if (updater.canInstall()) "Downloaded. Tap Install and confirm."
-                    else "Allow Agni to install updates (one time), then come back and tap Install."
+                    if (updater.canInstall()) "Build ${s.release.build} is downloaded. Tap Install and confirm."
+                    else "Allow Agni to install updates (one time), then come back and tap Install.",
                 )
-                Button(onClick = { install(s.release, s.apk) }, modifier = Modifier.fillMaxWidth().height(48.dp)) { Text("Install") }
+                if (!s.signatureChecked) {
+                    Muted("Agni could not check the signature. Android checks it when you install.", style = MaterialTheme.typography.bodySmall)
+                }
+                Button(onClick = { install(s) }, modifier = Modifier.fillMaxWidth().height(48.dp)) { Text("Install") }
             }
         }
     }
 }
+
+private fun at(millis: Long) = Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault())
+
+private fun clock(millis: Long): String = at(millis).format(DateTimeFormatter.ofPattern("HH:mm"))
+
+private fun date(millis: Long): String = at(millis).format(DateTimeFormatter.ofPattern("d MMMM"))
+
+/** "today at 14:05" or "on 20 December at 14:05". */
+private fun moment(millis: Long): String =
+    (if (at(millis).toLocalDate() == LocalDate.now()) "today" else "on ${date(millis)}") + " at ${clock(millis)}"
+
+private fun size(bytes: Long): String = String.format(Locale.getDefault(), "%.1f MB", bytes / 1_000_000.0)

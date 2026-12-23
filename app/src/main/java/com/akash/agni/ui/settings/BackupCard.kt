@@ -5,19 +5,27 @@ import android.net.Uri
 import android.provider.DocumentsContract
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.akash.agni.backup.AutoBackup
+import com.akash.agni.backup.AutoBackupState
+import com.akash.agni.backup.BackupRules
 import com.akash.agni.container
 import com.akash.agni.data.Backup
 import com.akash.agni.ui.components.AgniCard
@@ -114,6 +122,8 @@ fun BackupCard() {
                 color = if (state.failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
             )
         }
+        HorizontalDivider()
+        WeeklyBackup(remember { AutoBackup(context, c.settings, backup) }, restoring = state.busy)
     }
 
     state.pending?.let { pending ->
@@ -136,6 +146,54 @@ fun BackupCard() {
             dismissButton = { TextButton(onClick = dismiss) { Text("Cancel") } },
         )
     }
+}
+
+/** The weekly copy into a folder he picks. */
+@Composable
+private fun WeeklyBackup(auto: AutoBackup, restoring: Boolean) {
+    val c = LocalContext.current.applicationContext.container
+    val state by c.settings.autoBackup.collectAsStateWithLifecycle(initialValue = AutoBackupState())
+    val running by AutoBackup.running.collectAsStateWithLifecycle()
+    val busy = running || restoring
+
+    // Puts the weekly job back if it got lost. An existing one is left as it is.
+    LaunchedEffect(state.on) { if (state.on && state.folder != null) auto.schedule() }
+
+    val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri != null) c.scope.launch {
+            // A provider that won't keep the permission can't be used; the switch stays as it was.
+            if (runCatching { auto.choose(uri) }.isSuccess) auto.run()
+        }
+    }
+
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text("Back up each week", Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+        Switch(
+            checked = state.on,
+            enabled = !busy,
+            onCheckedChange = { on ->
+                if (on && state.folder == null) folderPicker.launch(null) else c.scope.launch { auto.setOn(on) }
+            },
+        )
+    }
+    Muted(
+        "Keeps the newest ${BackupRules.KEEP} files in a folder you pick. Google Drive usually can't be picked here, " +
+            "and a folder on this phone is lost with the phone, so export to Drive now and then.",
+        style = MaterialTheme.typography.bodySmall,
+    )
+    if (state.folder == null) return
+    Muted("Folder: ${state.folderName ?: "chosen folder"}", style = MaterialTheme.typography.bodySmall)
+    Muted(
+        state.lastDay?.let { "Last backup: ${day(LocalDate.ofEpochDay(it))}" } ?: "No backup yet",
+        style = MaterialTheme.typography.bodySmall,
+    )
+    state.error?.let {
+        Text(BackupRules.failureText(it), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
+    }
+    OutlinedButton(onClick = { c.scope.launch { auto.run() } }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
+        Text(if (running) "Backing up…" else "Back up now")
+    }
+    TextButton(onClick = { folderPicker.launch(null) }, enabled = !busy) { Text("Change folder") }
 }
 
 private fun open(context: Context, uri: Uri) = checkNotNull(context.contentResolver.openInputStream(uri))
