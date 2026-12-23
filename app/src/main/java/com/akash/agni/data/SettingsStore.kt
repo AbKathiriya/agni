@@ -132,19 +132,19 @@ class SettingsStore(private val store: DataStore<Preferences>) {
     }
 
     /** The day of the last export the user made, or null. */
-    val lastExportDay: Flow<Long?> = context.dataStore.data.map { it[longPreferencesKey(LAST_EXPORT)] }
+    val lastExportDay: Flow<Long?> = store.data.map { it[longPreferencesKey(LAST_EXPORT)] }
 
     suspend fun setLastExportDay(day: Long) {
-        context.dataStore.edit { it[longPreferencesKey(LAST_EXPORT)] = day }
+        store.edit { it[longPreferencesKey(LAST_EXPORT)] = day }
     }
 
     /** Every stored key with its typed value, for [Backup]; new keys are included by themselves. */
     suspend fun exportRaw(): Map<String, Any> =
-        context.dataStore.data.first().asMap().entries.associate { (key, value) -> key.name to value }
+        store.data.first().asMap().entries.associate { (key, value) -> key.name to value }
 
     /** Replaces every stored key with [values]. */
     suspend fun importRaw(values: Map<String, Any>) {
-        context.dataStore.edit { p ->
+        store.edit { p ->
             p.clear()
             values.forEach { (name, value) ->
                 when (value) {
