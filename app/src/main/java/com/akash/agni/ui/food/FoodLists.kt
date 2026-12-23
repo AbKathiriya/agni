@@ -1,5 +1,7 @@
 package com.akash.agni.ui.food
 
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.getValue
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -292,11 +294,13 @@ internal fun DayList(state: FoodState, actions: FoodActions, onPanel: (FoodPanel
 /** Tap to change, swipe to delete. A screen reader gets delete as an action. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun LogRow(log: FoodLog, actions: FoodActions, onClick: () -> Unit) {
+internal fun LogRow(log: FoodLog, actions: FoodActions, onClick: () -> Unit) {
     val c = PosterTheme.colors
+    // The swipe state keeps its first callback; an edited amount must be the one that Undo puts back.
+    val current by rememberUpdatedState(log)
     val swipe = rememberSwipeToDismissBoxState(
         confirmValueChange = { value ->
-            if (value != SwipeToDismissBoxValue.Settled) actions.remove(log)
+            if (value != SwipeToDismissBoxValue.Settled) actions.remove(current)
             value != SwipeToDismissBoxValue.Settled
         },
     )

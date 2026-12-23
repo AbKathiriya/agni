@@ -107,4 +107,15 @@ class FoodEntryTest {
         }
         assertEquals("a second time adds nothing", linked.aliases, Draft.withAlias(linked.aliases, "varan"))
     }
+
+    @Test
+    fun typedAmounts() {
+        assertEquals(1000.0, amountValue("1,000")!!, 0.0)
+        assertEquals(12500.5, amountValue("12,500.5")!!, 0.0)
+        assertEquals(1.5, amountValue("1,5")!!, 0.0)
+        assertEquals(0.125, amountValue("0,125")!!, 0.0)
+        assertEquals(2.5, amountValue("2.5")!!, 0.0)
+        assertNull(amountValue("-1"))
+        assertNull(amountValue("1,00,"))
+    }
 }

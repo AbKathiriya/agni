@@ -53,12 +53,16 @@ private fun CommitField(
     var edited by remember(value) { mutableStateOf(false) }
     var problem by remember(value) { mutableStateOf<String?>(null) }
     val focus = LocalFocusManager.current
+    val saved by rememberUpdatedState(value)
     val commit by rememberUpdatedState<() -> Unit> {
         if (edited) {
             problem = check(text)
             if (problem == null) {
                 edited = false
                 onCommit(text)
+                // What was typed may have been corrected to the value already saved, which changes nothing
+                // here by itself: go back to the saved one. A new value replaces it as it arrives.
+                text = saved
             }
         }
     }

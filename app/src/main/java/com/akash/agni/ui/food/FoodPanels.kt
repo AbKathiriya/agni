@@ -1,5 +1,6 @@
 package com.akash.agni.ui.food
 
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -16,7 +17,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -49,7 +49,7 @@ sealed interface FoodPanel {
     data object QuickList : FoodPanel
     /** [id] 0 is a new quick meal. */
     data class Quick(val id: Long, val name: String, val meal: Meal, val items: List<Pair<Long, Double>>) : FoodPanel
-    data class Recipe(val food: Food? = null) : FoodPanel
+    data class Recipe(val food: Food? = null, val draft: RecipeDraft = RecipeDraft(food)) : FoodPanel
 }
 
 /** A recipe is edited by its ingredients; any other custom food by its numbers. */
@@ -98,7 +98,7 @@ internal fun FoodPanelView(panel: FoodPanel, state: FoodState, actions: FoodActi
         FoodPanel.MyFoods -> MyFoods(state, onPanel)
         FoodPanel.QuickList -> QuickList(state, onPanel)
         is FoodPanel.Quick -> QuickEditor(panel, state, actions, close)
-        is FoodPanel.Recipe -> RecipeEditor(panel.food, state, actions, close)
+        is FoodPanel.Recipe -> RecipeEditor(panel.food, panel.draft, state, actions, close)
     }
 }
 
@@ -115,8 +115,8 @@ private fun Amount(
     onDelete: (() -> Unit)?,
     onClose: () -> Unit,
 ) {
-    var servings by remember { mutableDoubleStateOf(servings0) }
-    var meal by remember { mutableStateOf(meal0) }
+    var servings by rememberSaveable { mutableDoubleStateOf(servings0) }
+    var meal by rememberSaveable { mutableStateOf(meal0) }
     Panel(
         name, onClose,
         footer = {
@@ -144,13 +144,13 @@ private fun FoodEditor(
     onDelete: (() -> Unit)?,
     onSave: (Food) -> Unit,
 ) {
-    var name by remember { mutableStateOf(initialName) }
-    var unit by remember { mutableStateOf(existing?.unit ?: "katori") }
-    var kcal by remember { mutableStateOf(existing?.kcal?.let(::plainNumber).orEmpty()) }
-    var protein by remember { mutableStateOf(existing?.protein?.let(::plainNumber).orEmpty()) }
-    var carbs by remember { mutableStateOf(existing?.carbs?.let(::plainNumber).orEmpty()) }
-    var fat by remember { mutableStateOf(existing?.fat?.let(::plainNumber).orEmpty()) }
-    var deleting by remember { mutableStateOf(false) }
+    var name by rememberSaveable { mutableStateOf(initialName) }
+    var unit by rememberSaveable { mutableStateOf(existing?.unit ?: "katori") }
+    var kcal by rememberSaveable { mutableStateOf(existing?.kcal?.let(::plainNumber).orEmpty()) }
+    var protein by rememberSaveable { mutableStateOf(existing?.protein?.let(::plainNumber).orEmpty()) }
+    var carbs by rememberSaveable { mutableStateOf(existing?.carbs?.let(::plainNumber).orEmpty()) }
+    var fat by rememberSaveable { mutableStateOf(existing?.fat?.let(::plainNumber).orEmpty()) }
+    var deleting by rememberSaveable { mutableStateOf(false) }
 
     if (deleting && existing != null && onDelete != null) {
         DeleteFood(existing, state, onDelete) { deleting = false }
@@ -210,7 +210,7 @@ internal fun DeleteFood(food: Food, state: FoodState, onDelete: () -> Unit, onKe
 
 @Composable
 private fun LinkFood(line: DraftLine, state: FoodState, actions: FoodActions, onPanel: (FoodPanel?) -> Unit) {
-    var query by remember { mutableStateOf("") }
+    var query by rememberSaveable { mutableStateOf("") }
     Panel("Which food is “${Draft.foodPhrase(line.heard)}”?", { onPanel(null) }) {
         TextInput("Search your foods", query, { query = it })
         state.foods.filter { query.isBlank() || it.name.contains(query.trim(), true) || it.aliases.contains(query.trim(), true) }
@@ -254,12 +254,12 @@ private fun QuickList(state: FoodState, onPanel: (FoodPanel?) -> Unit) {
 
 @Composable
 private fun QuickEditor(panel: FoodPanel.Quick, state: FoodState, actions: FoodActions, onClose: () -> Unit) {
-    var name by remember { mutableStateOf(panel.name) }
-    var meal by remember { mutableStateOf(panel.meal) }
-    var items by remember { mutableStateOf(panel.items) }
-    var adding by remember { mutableStateOf(false) }
-    var query by remember { mutableStateOf("") }
-    var deleting by remember { mutableStateOf(false) }
+    var name by rememberSaveable { mutableStateOf(panel.name) }
+    var meal by rememberSaveable { mutableStateOf(panel.meal) }
+    var items by rememberSaveable { mutableStateOf(panel.items) }
+    var adding by rememberSaveable { mutableStateOf(false) }
+    var query by rememberSaveable { mutableStateOf("") }
+    var deleting by rememberSaveable { mutableStateOf(false) }
     val byId = state.foods.associateBy { it.id }
     val saved = state.quick.firstOrNull { it.meal.id == panel.id }?.meal
 

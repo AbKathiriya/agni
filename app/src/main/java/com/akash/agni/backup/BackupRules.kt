@@ -21,11 +21,12 @@ data class AutoBackupState(
 object BackupRules {
     const val KEEP = 8
 
-    private val NAME = Regex("""agni-\d{4}-\d{2}-\d{2}\.json""")
+    private val NAME = Regex("""agni-\d{4}-\d{2}-\d{2}(-\d+)?\.json""")
 
-    fun fileName(date: LocalDate) = "agni-$date.json"
+    /** [copy] 2 and up are further files of the same day. */
+    fun fileName(date: LocalDate, copy: Int = 1) = if (copy == 1) "agni-$date.json" else "agni-$date-$copy.json"
 
-    fun tempName(date: LocalDate) = fileName(date) + ".part"
+    fun tempName(date: LocalDate, copy: Int = 1) = fileName(date, copy) + ".part"
 
     /**
      * The backups to delete: all but the newest [KEEP]. Only exact backup names count, so a file he put

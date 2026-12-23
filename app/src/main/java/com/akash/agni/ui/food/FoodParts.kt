@@ -37,6 +37,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.akash.agni.data.Meal
+import com.akash.agni.domain.food.amountValue
 import com.akash.agni.domain.food.amountText
 import com.akash.agni.ui.poster.PosterIcons
 import com.akash.agni.ui.poster.PosterTheme
@@ -148,4 +149,4 @@ internal fun NumberInput(label: String, value: String, onChange: (String) -> Uni
 }
 
 /** A typed number; a comma counts as the decimal point. Null when it is not a number yet. */
-internal fun String.number(): Double? = replace(',', '.').toDoubleOrNull()?.takeIf { it >= 0 && !it.isInfinite() }
+internal fun String.number(): Double? = amountValue(this)

@@ -100,6 +100,31 @@ class BackupRunnerTest {
     }
 
     @Test
+    fun aFileOfTodayWithMoreInItIsNeverOverwritten() {
+        for (canRename in listOf(true, false)) {
+            val folder = FakeFolder(canRename)
+            fun backUp(text: String) = runBlocking {
+                writeBackup(
+                    folder, date,
+                    write = { it.write(text.toByteArray()); text },
+                    verify = { input, written -> input.readBytes().decodeToString() == written },
+                    holdsMore = { it.readBytes().size > text.length },
+                )
+            }
+            backUp("everything he had")
+            backUp("new phone")
+            val second = BackupRules.fileName(date, 2)
+            assertEquals("everything he had", folder.text(name))
+            assertEquals("new phone", folder.text(second))
+
+            // The next one of the day replaces the small second file, not the first.
+            backUp("new phone, more")
+            assertEquals(setOf(name, second), folder.content.keys)
+            assertEquals("new phone, more", folder.text(second))
+        }
+    }
+
+    @Test
     fun folderErrorsHavePlainReasons() {
         val folder = FakeFolder().apply { gone = SecurityException("revoked") }
         val gone = assertThrows(FolderGone::class.java) { run(folder) }

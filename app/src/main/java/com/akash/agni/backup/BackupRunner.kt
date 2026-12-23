@@ -41,10 +41,16 @@ suspend fun <T> writeBackup(
     date: LocalDate,
     write: suspend (OutputStream) -> T,
     verify: suspend (InputStream, T) -> Boolean,
+    holdsMore: suspend (InputStream) -> Boolean = { false },
 ) {
-    val name = BackupRules.fileName(date)
-    val tempName = BackupRules.tempName(date)
     val before = folder.files()
+    // A file of today with more in it stays (say, after a reinstall and before the restore).
+    var copy = 1
+    while (before.filter { it.name == BackupRules.fileName(date, copy) }
+            .any { entry -> folder.read(entry).use { holdsMore(it) } }
+    ) copy++
+    val name = BackupRules.fileName(date, copy)
+    val tempName = BackupRules.tempName(date, copy)
     before.filter { it.name == tempName }.forEach { folder.delete(it) }
     val sameDay = before.filter { it.name == name }
 

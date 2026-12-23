@@ -7,6 +7,9 @@ internal object FoodWords {
         fun add(to: String, vararg from: String) = from.forEach { put(it, to) }
         add("rotli", "roti", "rotis", "rotlis", "rotali", "chapati", "chapatis", "chapatti", "chapattis", "chappati", "phulka", "phulkas", "fulka", "fulkas")
         add("rotlo", "rotla", "rotlas")
+        add("bhindi", "bhinda")
+        add("bateta", "batata", "bataka")
+        add("halwa", "halwo", "halvo", "halva")
         add("shaak", "shak", "saak", "sabzi", "sabji", "subji", "subzi", "sabzee")
         add("bhaat", "bhat", "rice", "chawal", "chaval")
         add("dal", "daal", "dhal", "dall")
@@ -76,7 +79,9 @@ internal object FoodWords {
     val numberWords: Map<String, Double> = buildMap {
         fun add(v: Double, vararg w: String) = w.forEach { put(it, v) }
         add(0.25, "quarter")
-        add(0.5, "half", "aadhi", "aadha", "aadho", "adhi", "adha", "adho", "ardha", "addha")
+        add(0.5, "half", "adhi", "aadhi", "aadha", "aadho", "adha", "adho", "ardha", "addha")
+        add(0.75, "paune", "pona", "poni")
+        add(1.25, "sava", "sawa", "savva")
         add(1.0, "one", "ek")
         add(1.5, "dodh", "dedh", "dodho", "derh")
         add(2.0, "two", "be", "bey", "do", "couple")
@@ -93,9 +98,18 @@ internal object FoodWords {
         add(12.0, "twelve", "dozen", "barah")
     }
 
+    /** "adhi" is typed for both half and two and a half, so he is asked to check it. */
+    val unclearNumbers = setOf("adhi")
+
+    /** A clause with one of these says what he did not eat, or ate without: nothing in it is logged. */
+    val negations = setOf("vagar", "nathi", "didnt", "didn")
+
+    /** These start a new clause, so a "not" on one side leaves the other alone. */
+    val clauseWords = setOf("and", "ane", "aur", "but")
+
     /** Words that carry no food: they also end a run of unknown words. */
     val fillers = setOf(
-        "and", "with", "ane", "aur", "plus", "n", "also", "then", "in", "of", "for", "at", "on", "the", "my", "some",
+        "and", "with", "ane", "sathe", "saathe", "aur", "plus", "n", "also", "then", "in", "of", "for", "at", "on", "the", "my", "some",
         "i", "had", "ate", "have", "eaten", "got", "just", "please", "add", "log", "was", "were", "me", "it",
         "today", "tonight", "like", "little", "bit", "extra", "mane", "joiye", "leftover", "fresh", "hot", "um", "uh", "after", "that", "evening", "homemade",
         "maine", "mai", "mein", "hu", "khayu", "khadhu", "khadha", "khaya", "khaye", "pidhi", "pidhu", "piya",
@@ -109,12 +123,12 @@ internal object FoodWords {
     val dishWords = setOf(
         "milkshake", "shake", "smoothie", "juice", "chip", "wafer", "cake", "icecream", "halwa", "paratha", "parantha",
         "sandwich", "curry", "soup", "lassi", "sheera", "shira", "bhajiya", "bhajia", "pakora", "pakoda", "roll", "wrap",
-        "pie", "bar", "biscuit", "cookie", "chunk", "kheer", "raita", "korma", "kofta", "puff", "oil", "powder", "flour",
+        "pak", "paak", "pie", "bar", "biscuit", "cookie", "chunk", "kheer", "raita", "korma", "kofta", "puff", "oil", "powder", "flour",
         "pudding", "dhokli", "vada", "pav", "tikki", "cutlet", "frankie", "manchurian", "pulp",
     )
 
     /** Dishes not in the list whose last word alone is: they stay whole. */
-    val otherDishes = setOf("fruit salad")
+    val otherDishes = setOf("fruit salad", "bateta vada", "dahi vada")
 
     /** Words that name a whole family, so an unknown word in front makes a different dish. */
     val genericHeads = setOf(

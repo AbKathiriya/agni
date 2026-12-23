@@ -19,7 +19,7 @@ internal object FoodAliases {
         "Bhindi nu shaak" to listOf("bhindi", "okra", "bhinda"),
         "Bateta nu shaak" to listOf("bateta", "batata", "potato shaak", "aloo shaak", "potato"),
         "Ringan nu shaak" to listOf("ringan", "brinjal", "eggplant", "baingan"),
-        "Ringan no olo" to listOf("olo", "baingan bharta", "ringan olo"),
+        "Ringan no olo" to listOf("olo", "baingan bharta", "ringan bharta", "ringan olo"),
         "Sev tameta nu shaak" to listOf("sev tameta", "sev tomato", "sev tamatar"),
         "Dudhi chana dal nu shaak" to listOf("dudhi chana dal", "dudhi chana", "dudhi", "lauki", "bottle gourd", "lauki chana dal"),
         "Tindora nu shaak" to listOf("tindora", "tendli", "ivy gourd"),
@@ -111,7 +111,7 @@ internal object FoodAliases {
     /** Single words of the database's alias string that are too vague to stand for the food alone. */
     val notAlone = setOf(
         "cottage", "cheese", "cumin", "mung", "bhaat", "masala", "sauce", "red", "white", "toor", "khatti", "mithi",
-        "gourd", "bottle", "ivy", "whole", "kidney", "bean", "sev", "tomato", "mixed", "puffed", "cucumber", "kutchi",
+        "gourd", "bottle", "ivy", "bateta", "whole", "kidney", "bean", "sev", "tomato", "mixed", "puffed", "cucumber", "kutchi",
         "bataka", "rava", "millet", "potato", "seed", "fry", "butter", "fried", "chinese", "pav", "bhaji", "shake", "garlic",
         "hung", "spinach", "scrambled",
     )

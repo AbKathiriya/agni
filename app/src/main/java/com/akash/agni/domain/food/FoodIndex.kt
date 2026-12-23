@@ -7,7 +7,7 @@ internal class Match(val food: FoodRef, val choices: List<FoodRef>, val sure: Bo
 /** Every phrase that can mean a food, built once per parse (his list is about a hundred rows). */
 internal class FoodIndex(private val foods: List<FoodRef>) {
 
-    /** [rank]: [GUESS] (beats all, never sure), 0 a name, 1 one of our aliases, 2 a database alias. */
+    /** [rank]: [OWN] his own food (beats all), [GUESS] (beats the list, never sure), 0 a name, 1 one of our aliases, 2 a database alias. */
     private class Entry(val food: FoodRef, val rank: Int, val order: Int)
 
     private val exact = HashMap<String, MutableList<Entry>>()
@@ -19,11 +19,16 @@ internal class FoodIndex(private val foods: List<FoodRef>) {
     init {
         val byName = foods.associateBy { it.name }
         for (food in foods) {
-            add(food.name, food, 0)
+            val named = if (food.custom) OWN else 0
+            add(food.name, food, named)
+            // "My bhindi shaak" is what he means by "bhindi shaak".
+            if (food.custom && food.name.startsWith("my ", ignoreCase = true)) add(food.name.substring(3), food, OWN)
             val base = food.name.substringBefore('(').trim()
             // "(raw)" and "(no sugar)" say which one it is, so the short name alone is not theirs.
-            if (base != food.name && !food.name.endsWith("(no sugar)") && !food.name.endsWith("(raw)")) add(base, food, 0)
-            databaseAliases(food.aliases).forEach { add(it, food, 2) }
+            if (base != food.name && !food.name.endsWith("(no sugar)") && !food.name.endsWith("(raw)")) add(base, food, named)
+            // Only whole names he typed outrank the list, not single words split out of them.
+            val typed = food.custom && (',' in food.aliases || ' ' !in food.aliases.trim())
+            databaseAliases(food.aliases).forEach { add(it, food, if (typed || food.custom && it == food.aliases) OWN else 2) }
         }
         FoodAliases.names.forEach { (name, list) -> byName[name]?.let { f -> list.forEach { add(it, f, 1) } } }
         FoodAliases.guesses.forEach { (phrase, list) ->
@@ -33,6 +38,7 @@ internal class FoodIndex(private val foods: List<FoodRef>) {
 
     private companion object {
         const val GUESS = -1
+        const val OWN = -2
     }
 
     /** A custom food may list aliases with commas; the seeded ones are single words run together. */
@@ -102,7 +108,7 @@ internal class FoodIndex(private val foods: List<FoodRef>) {
             .distinctBy { it.id }
             .filter { it.id != food.id }
             .take(4)
-        val ambiguous = best == GUESS || (best == 2 && top.distinctBy { it.food.id }.size > 1)
+        val ambiguous = best == GUESS || ((best == 2 || best == OWN) && top.distinctBy { it.food.id }.size > 1)
         return Match(food, others, !ambiguous)
     }
 
