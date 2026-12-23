@@ -206,7 +206,8 @@ class PlayerViewModel(private val c: AppContainer, private val appContext: Conte
         _state.update { it.copy(phase = Phase.DONE, running = false) }
         viewModelScope.launch {
             val end = Instant.now()
-            val saved = c.sessions.save(workout, startedAt, end, sets.toList())
+            val completed = sets.size * 2 >= workout.blocks.sumOf { it.sets }
+            val saved = c.sessions.save(workout, startedAt, end, sets.toList(), completed)
             val minutes = ((end.toEpochMilli() - startedAt.toEpochMilli()) / 60_000).toInt()
             _state.update {
                 it.copy(summary = Summary(minutes, sets.size, if (saved.completed) workout.xp else 0, saved.avgHr, saved.activeKcal?.toInt(), saved.completed))
