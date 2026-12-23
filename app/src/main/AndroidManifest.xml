@@ -23,6 +23,10 @@
     <uses-permission android:name="android.permission.health.WRITE_NUTRITION" />
 
     <queries>
+        <!-- The coach voice: without this, Android 11 and up hide the speech engine -->
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
         <package android:name="com.google.android.apps.healthdata" />
         <intent>
             <action android:name="android.intent.action.VIEW" />
