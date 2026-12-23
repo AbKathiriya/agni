@@ -39,6 +39,12 @@ def fail(message):
     print(adb("logcat", "-d", "-b", "crash", check=False))
     print("--- app and runtime log ---")
     print(adb("logcat", "-d", "-t", "400", "AndroidRuntime:E", "ActivityManager:I", "*:S", check=False))
+    print("--- front activity ---")
+    print(adb("shell", "dumpsys activity activities | grep -E 'ResumedActivity' || true", check=False))
+    print("--- the app's own log ---")
+    pid = adb("shell", "pidof", PKG, check=False).split()
+    if pid:
+        print(adb("logcat", "-d", "-t", "80", "--pid", pid[0], "*:I", check=False))
     sys.exit(1)
 
 
@@ -144,7 +150,8 @@ def prepare_phone():
     adb("root", check=False)
     adb("wait-for-device")
     adb("shell", "settings", "put", "global", "auto_time", "0")
-    adb("shell", "date", "122812002026.00")
+    adb("shell", "cmd", "alarm", "set-time", "1798488000000")  # Monday 28 December 2026, 12:00 in California
+    print(adb("shell", "date"))
     # Swipes across a soft keyboard type words of their own. "input text" works without one.
     for ime in adb("shell", "ime", "list", "-s").split():
         adb("shell", "ime", "disable", ime, check=False)
@@ -224,7 +231,10 @@ def watch():
         screenshot("permission")
         if not tap("(?i)(allow|while using( the)? app|allow all the time|only this time)", required=False, scrolls=1):
             break
-    time.sleep(5)
+    for _ in range(10):
+        time.sleep(5)
+        if find("Done( set)?|Skip( exercise| rest)?"):
+            break
     check_alive("workout started")
     screenshot("player")
     print(f"player: {on_screen()}")
