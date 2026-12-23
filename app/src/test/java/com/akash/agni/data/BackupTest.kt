@@ -46,6 +46,8 @@ class BackupTest {
         backup.safetyCopy.delete()
         // The DataStore is one per process, so start every test from nothing.
         settings.importRaw(emptyMap())
+        // The app pins the start day at launch, so it is always there.
+        settings.ensureStartDay()
     }
 
     @After
