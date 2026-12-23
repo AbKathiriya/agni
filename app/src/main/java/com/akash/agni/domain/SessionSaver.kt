@@ -1,6 +1,7 @@
 package com.akash.agni.domain
 
 import androidx.room.withTransaction
+import com.akash.agni.coach.WelcomeAward
 import com.akash.agni.data.AgniDatabase
 import com.akash.agni.data.SetLog
 import com.akash.agni.data.Workout
@@ -22,8 +23,10 @@ class SessionSaver(
     private val db: AgniDatabase,
     private val health: HealthConnectManager,
     private val engine: Engine,
+    private val welcome: WelcomeAward? = null,
 ) {
-    data class Saved(val id: Long, val completed: Boolean, val avgHr: Int?, val activeKcal: Double?)
+    /** [welcome] is the text of a welcome back bonus that this save paid. */
+    data class Saved(val id: Long, val completed: Boolean, val avgHr: Int?, val activeKcal: Double?, val welcome: String? = null)
 
     private data class Stored(val saved: Saved, val day: Long, val fresh: WorkoutSession?)
 
@@ -71,6 +74,7 @@ class SessionSaver(
         // Both are safe to repeat: XP is unique per day and type, Health Connect replaces by client id.
         if (saved.completed) {
             runCatching { engine.awardWorkout(stored.day, workout) }
+            saved = saved.copy(welcome = runCatching { welcome?.check(stored.day) }.getOrNull())
             runCatching { health.writeWorkout(saved.id, workout.title, startedAt, end, workout.cardioOnly) }
         }
         return saved

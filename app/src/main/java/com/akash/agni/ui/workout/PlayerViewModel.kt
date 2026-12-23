@@ -5,10 +5,20 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.akash.agni.data.Block
 import com.akash.agni.data.Kind
+import com.akash.agni.data.Workout
+import com.akash.agni.domain.PainLog
+import com.akash.agni.player.Phase
+import com.akash.agni.ui.player.Moment
+import com.akash.agni.ui.player.Past
+import com.akash.agni.ui.player.DoneUi
+import com.akash.agni.ui.player.Result
+import com.akash.agni.ui.player.doneUi
+import com.akash.agni.ui.player.needsLearn
+import java.time.LocalDate
 import com.akash.agni.data.Plan
 import com.akash.agni.data.WeightUnit
-import com.akash.agni.domain.prefillFor
 import com.akash.agni.data.AgniDatabase
+import com.akash.agni.data.SetLog
 import com.akash.agni.player.Session
 import com.akash.agni.player.SessionEngine
 import com.akash.agni.workout.ActiveWorkout
@@ -44,7 +54,29 @@ data class PlayerState(
     val otherWorkout: String? = null,
     /** There is nothing to show: leave the screen. */
     val gone: Boolean = false,
+    /** It ended with nothing logged, so there is nothing to save. */
+    val nothing: Boolean = false,
+    /** Every move of the workout loads an area that hurts, so it is not started. */
+    val unsafe: Boolean = false,
+    /** Every set done before this workout; null while it loads. */
+    val history: List<Past>? = null,
+    /** The reps to aim for in the set that is shown. */
+    val target: Int = 0,
+    /** Set when "How to do it" should be on screen; [learnAuto] when the player opened it itself. */
+    val learn: Boolean = false,
+    val learnAuto: Boolean = false,
+    val pain: Set<String> = emptySet(),
+    /** The finished screen, once the workout is saved. */
+    val result: DoneUi? = null,
+    val title: String = "",
+    val planValue: String = "",
 )
+
+/** The state as the screen functions read it; null when no workout is shown. */
+fun PlayerState.moment(unit: WeightUnit): Moment? {
+    val s = session?.takeIf { it.phase != Phase.DONE } ?: return null
+    return Moment(s, secondsLeft, partSecondsLeft, hard, unit, history.orEmpty(), hint, heartRate, target, pain)
+}
 
 /** A thin view of [ActiveWorkout], which owns the workout; clearing this changes nothing. */
 class PlayerViewModel(
@@ -53,11 +85,16 @@ class PlayerViewModel(
     private val saved: SavedStateHandle,
     weightUnit: Flow<WeightUnit>,
     private val heartRate: suspend () -> Int?,
-    workoutId: String,
+    private val planValue: String,
     private val now: () -> Long = System::currentTimeMillis,
+    /** The coach's workout for this plan value, with its changes of today. Null = nothing in it is safe now. */
+    private val loadWorkout: suspend (String) -> Workout? = { Plan.fromValue(it) },
+    private val pain: PainLog = PainLog(),
+    private val overrides: suspend () -> Map<Long, String> = { emptyMap() },
 ) : ViewModel() {
 
-    val workout = Plan.byId[workoutId] ?: Plan.lowerCore
+    /** The workout that was asked for, once loaded. */
+    private var workout: Workout? = null
 
     val unit = weightUnit.stateIn(viewModelScope, SharingStarted.Eagerly, WeightUnit.LB)
 
@@ -66,6 +103,18 @@ class PlayerViewModel(
 
     /** Start time of the workout this screen shows; kept so that a restored screen does not start a new one. */
     private var startedAt: Long? = saved[KEY]
+
+    /** The last workout seen, for the finished screen after it left [ActiveWorkout]. */
+    private var lastPlanValue: String = saved[PLAN] ?: planValue
+
+    /** Exercises whose "How to do it" you closed, as block index and exercise. */
+    private val learned: MutableSet<String> = saved.get<ArrayList<String>>(SEEN).orEmpty().toMutableSet()
+    private var learnOpen = false
+    private var holds = 0
+    private var held = false
+    private var targetKey: String? = null
+    private var target = 0
+    private var resultAsked = false
 
     init {
         val restored = startedAt
@@ -77,11 +126,16 @@ class PlayerViewModel(
                 open()
             } else if (active.session.value?.startedAt != restored && active.finished.value?.startedAt != restored) {
                 _state.update { it.copy(gone = true) }
+            } else {
+                loadHistory()
             }
         }
         viewModelScope.launch {
-            combine(state, unit) { s, u -> s.session?.shownBlock to u }.distinctUntilChanged().collect { (block, u) ->
-                val hint = block?.takeIf { it.kind == Kind.REPS }?.let { prefillFor(db, u, it).hint }
+            pain.areas.collect { areas -> _state.update { it.copy(pain = areas) } }
+        }
+        viewModelScope.launch {
+            combine(state, unit) { s, u -> s.session?.shownBlock to u }.distinctUntilChanged().collect { (block, _) ->
+                val hint = block?.takeIf { it.kind == Kind.REPS }?.let { active.hintFor(it) }
                 _state.update { it.copy(hint = hint) }
             }
         }
@@ -95,12 +149,20 @@ class PlayerViewModel(
     }
 
     private suspend fun open() {
-        when (val opened = active.open(workout)) {
+        val planned = Plan.fromValue(planValue)
+        val asked = loadWorkout(planValue)
+        if (asked == null) {
+            _state.update { if (planned == null) it.copy(gone = true) else it.copy(unsafe = true, title = planned.title, planValue = planValue) }
+            return
+        }
+        workout = asked
+        _state.update { it.copy(title = asked.title, planValue = planValue) }
+        when (val opened = active.open(asked)) {
             is ActiveWorkout.Opened.Running -> {
                 startedAt = opened.startedAt
                 saved[KEY] = opened.startedAt
                 _state.update { it.copy(otherWorkout = null) }
-                refresh()
+                loadHistory()
             }
             is ActiveWorkout.Opened.Busy -> _state.update { it.copy(otherWorkout = opened.title, saveFailed = opened.saveFailed) }
         }
@@ -113,11 +175,41 @@ class PlayerViewModel(
         open()
     }
 
+    /** Read once, before this workout adds its own sets. */
+    private suspend fun loadHistory() {
+        val since = startedAt
+        val today = db.workouts().sessionsOnce(0, Long.MAX_VALUE).filter { it.startedAt == since }.map { it.id }.toSet()
+        val history = db.workouts().sets(0, Long.MAX_VALUE).first().filter { it.sessionId !in today }.map { it.past() }
+        _state.update { it.copy(history = history) }
+        refresh()
+    }
+
+    private fun SetLog.past() = Past(exerciseId, day, setIndex, reps, weightKg, seconds)
+
+    private fun key(s: Session) = "${s.shownBlockIndex}:${s.shownBlock.exerciseId}"
+
+    /** Before the first set of an exercise that you hardly know, or when you ask. */
+    private fun autoLearn(s: Session, history: List<Past>): Boolean =
+        s.phase == Phase.WORK && s.set <= 1 && key(s) !in learned &&
+            s.sets.none { it.blockIndex == s.blockIndex && it.exerciseId == s.block.exerciseId } &&
+            needsLearn(history, s.block.exerciseId)
+
     private fun refresh() {
         val id = startedAt ?: return
         val s = active.session.value?.takeIf { it.startedAt == id }
         val finished = active.finished.value?.takeIf { it.startedAt == id }
         val t = now()
+        if (s != null) {
+            lastPlanValue = s.planValue
+            saved[PLAN] = s.planValue
+            val k = "${key(s)}:${if (s.phase == Phase.REST) s.nextSet else s.set}"
+            if (k != targetKey) {
+                targetKey = k
+                target = maxOf(s.reps, s.shownBlock.repsMin)
+            }
+        }
+        val history = _state.value.history
+        val auto = s != null && history != null && autoLearn(s, history)
         _state.update {
             val done = finished != null
             it.copy(
@@ -130,9 +222,89 @@ class PlayerViewModel(
                 summary = finished?.summary,
                 saveFailed = finished?.failed == true,
                 // Discarded elsewhere (Today, or a start of another workout).
-                gone = finished?.nothing == true || (!done && s == null),
+                gone = !done && s == null,
+                nothing = finished?.nothing == true,
+                target = target,
+                learn = auto || (learnOpen && s != null),
+                learnAuto = auto,
+                title = s?.title ?: it.title,
+                planValue = lastPlanValue,
             )
         }
+        val summary = finished?.summary
+        if (summary != null && !resultAsked) {
+            resultAsked = true
+            viewModelScope.launch {
+                val result = readResult(id, Result(summary.minutes, summary.sets, summary.xp, summary.avgHr, summary.completed, summary.welcome))
+                _state.update { it.copy(result = result) }
+            }
+        }
+    }
+
+    /** What the finished screen says, from the database: the saved workout against what came before it. */
+    private suspend fun readResult(started: Long, result: Result): DoneUi {
+        val sessions = db.workouts().sessionsOnce(0, Long.MAX_VALUE)
+        val mine = sessions.firstOrNull { it.startedAt == started }
+        val sets = db.workouts().sets(0, Long.MAX_VALUE).first()
+        val (today, earlier) = sets.partition { it.sessionId == mine?.id }
+        val date = mine?.let { LocalDate.ofEpochDay(it.day) } ?: LocalDate.now()
+        return doneUi(
+            planValue = lastPlanValue,
+            result = result,
+            todaySets = today.map { it.past() },
+            earlier = earlier.map { it.past() },
+            unit = unit.value,
+            today = date,
+            done = sessions.filter { it.completed }.map { LocalDate.ofEpochDay(it.day) }.toSet(),
+            first = sessions.minOfOrNull { it.day }?.let(LocalDate::ofEpochDay),
+            overrides = overrides(),
+        )
+    }
+
+    fun openLearn() {
+        learnOpen = true
+        refresh()
+    }
+
+    /** "Start sets" or "Back": the exercise on screen counts as explained for this workout. */
+    fun closeLearn() {
+        active.session.value?.let {
+            learned += key(it)
+            saved[SEEN] = ArrayList(learned)
+        }
+        learnOpen = false
+        refresh()
+    }
+
+    /**
+     * Stops a running timer while you read (how to do it, what hurts, the menu), and only that: a workout
+     * that you paused yourself stays paused. Every [hold] needs one [release].
+     */
+    fun hold() {
+        if (holds++ > 0) return
+        val s = active.session.value ?: return
+        held = !s.isPaused && s.phaseEndsAt != null
+        if (held) active.togglePause()
+    }
+
+    fun release() {
+        if (holds == 0 || --holds > 0) return
+        if (held && active.session.value?.isPaused == true) active.togglePause()
+        held = false
+    }
+
+    /** The running timer is stopped by an open panel, not by you. */
+    val isHeld: Boolean get() = held
+
+    /** "Pause" or "Resume" in the menu, while the menu itself holds the timer. */
+    fun pauseFromMenu() {
+        if (held) held = false else active.togglePause()
+    }
+
+    fun reportPain(area: String, exerciseId: String) = viewModelScope.launch { pain.report(area, exerciseId) }
+    fun clearPain(area: String) = viewModelScope.launch { pain.clear(area) }
+    fun replaceForPain(exerciseId: String, avoid: Set<String>) = viewModelScope.launch {
+        active.replaceForPain(exerciseId, avoid)
     }
 
     /** Called about four times a second, only while the screen is visible. */
@@ -160,5 +332,7 @@ class PlayerViewModel(
 
     private companion object {
         const val KEY = "startedAt"
+        const val PLAN = "plan"
+        const val SEEN = "learned"
     }
 }

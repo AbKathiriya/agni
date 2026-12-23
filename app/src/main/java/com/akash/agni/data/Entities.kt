@@ -1,5 +1,6 @@
 package com.akash.agni.data
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
@@ -162,4 +163,29 @@ data class ExerciseMedia(
     @PrimaryKey val exerciseId: String,
     val gifUrl: String?,
     val fetchedAt: Long,
+)
+
+/** One gym coach or reminder notification that was sent, and what you did with it. */
+@Entity(tableName = "coach_alerts")
+data class CoachAlert(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    /** Millisecond time it was sent. */
+    @ColumnInfo(defaultValue = "0") val at: Long,
+    /** An AlertKind name, or a [com.akash.agni.coach.ReminderKind] name. */
+    @ColumnInfo(defaultValue = "") val kind: String,
+    /** An AlertResponse name. */
+    @ColumnInfo(defaultValue = "NONE") val response: String = "NONE",
+    /** The gym day (it starts at 4:00) as an epoch day. */
+    @ColumnInfo(defaultValue = "0") val day: Long,
+)
+
+/** Something that hurts. It stays active until you say that it is better ([clearedDay]). */
+@Entity(tableName = "pain_reports")
+data class PainReport(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    @ColumnInfo(defaultValue = "0") val day: Long,
+    /** An area id of the form guide: knee, lower_back, ... */
+    @ColumnInfo(defaultValue = "") val area: String,
+    val exerciseId: String? = null,
+    val clearedDay: Long? = null,
 )

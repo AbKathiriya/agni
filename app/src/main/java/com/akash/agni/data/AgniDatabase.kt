@@ -11,7 +11,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
     entities = [
         Food::class, FoodLog::class, SavedMeal::class, SavedMealItem::class,
         WorkoutSession::class, SetLog::class, Measurement::class, JournalEntry::class,
-        XpEvent::class, Reward::class, ExerciseMedia::class, DayRecord::class,
+        XpEvent::class, Reward::class, ExerciseMedia::class, DayRecord::class, CoachAlert::class, PainReport::class,
         RecipeItem::class,
     ],
     version = 5,
@@ -28,6 +28,7 @@ abstract class AgniDatabase : RoomDatabase() {
     abstract fun xp(): XpDao
     abstract fun rewards(): RewardDao
     abstract fun exerciseMedia(): ExerciseMediaDao
+    abstract fun coach(): CoachDao
     abstract fun foodExtras(): FoodExtrasDao
 
     companion object {
@@ -55,9 +56,19 @@ abstract class AgniDatabase : RoomDatabase() {
             }
         }
 
-        /** TEMP placeholder for schema 4 (branch c2-alerts). Replace with the real migration at the merge. */
+        /** v4: the coach's alert log and the pain log. Keeps all existing data. */
         private val MIGRATION_3_4 = object : Migration(3, 4) {
-            override fun migrate(db: SupportSQLiteDatabase) = Unit
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS coach_alerts (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "at INTEGER NOT NULL DEFAULT 0, kind TEXT NOT NULL DEFAULT '', response TEXT NOT NULL DEFAULT 'NONE', " +
+                        "day INTEGER NOT NULL DEFAULT 0)"
+                )
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS pain_reports (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "day INTEGER NOT NULL DEFAULT 0, area TEXT NOT NULL DEFAULT '', exerciseId TEXT, clearedDay INTEGER)"
+                )
+            }
         }
 
         /** v5: the ingredients of his own recipes. Keeps all existing data. */
