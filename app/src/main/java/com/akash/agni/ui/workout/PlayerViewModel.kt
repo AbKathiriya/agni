@@ -17,7 +17,6 @@ import com.akash.agni.ui.player.needsLearn
 import java.time.LocalDate
 import com.akash.agni.data.Plan
 import com.akash.agni.data.WeightUnit
-import com.akash.agni.domain.prefillFor
 import com.akash.agni.data.AgniDatabase
 import com.akash.agni.data.SetLog
 import com.akash.agni.player.Session
@@ -57,6 +56,8 @@ data class PlayerState(
     val gone: Boolean = false,
     /** It ended with nothing logged, so there is nothing to save. */
     val nothing: Boolean = false,
+    /** Every move of the workout loads an area that hurts, so it is not started. */
+    val unsafe: Boolean = false,
     /** Every set done before this workout; null while it loads. */
     val history: List<Past>? = null,
     /** The reps to aim for in the set that is shown. */
@@ -86,7 +87,7 @@ class PlayerViewModel(
     private val heartRate: suspend () -> Int?,
     private val planValue: String,
     private val now: () -> Long = System::currentTimeMillis,
-    /** The coach's workout for this plan value, with its changes of today. */
+    /** The coach's workout for this plan value, with its changes of today. Null = nothing in it is safe now. */
     private val loadWorkout: suspend (String) -> Workout? = { Plan.fromValue(it) },
     private val pain: PainLog = PainLog(),
     private val overrides: suspend () -> Map<Long, String> = { emptyMap() },
@@ -133,8 +134,8 @@ class PlayerViewModel(
             pain.areas.collect { areas -> _state.update { it.copy(pain = areas) } }
         }
         viewModelScope.launch {
-            combine(state, unit) { s, u -> s.session?.shownBlock to u }.distinctUntilChanged().collect { (block, u) ->
-                val hint = block?.takeIf { it.kind == Kind.REPS }?.let { prefillFor(db, u, it).hint }
+            combine(state, unit) { s, u -> s.session?.shownBlock to u }.distinctUntilChanged().collect { (block, _) ->
+                val hint = block?.takeIf { it.kind == Kind.REPS }?.let { active.hintFor(it) }
                 _state.update { it.copy(hint = hint) }
             }
         }
@@ -148,9 +149,10 @@ class PlayerViewModel(
     }
 
     private suspend fun open() {
-        val asked = loadWorkout(planValue) ?: Plan.fromValue(planValue)
+        val planned = Plan.fromValue(planValue)
+        val asked = loadWorkout(planValue)
         if (asked == null) {
-            _state.update { it.copy(gone = true) }
+            _state.update { if (planned == null) it.copy(gone = true) else it.copy(unsafe = true, title = planned.title, planValue = planValue) }
             return
         }
         workout = asked
@@ -233,7 +235,7 @@ class PlayerViewModel(
         if (summary != null && !resultAsked) {
             resultAsked = true
             viewModelScope.launch {
-                val result = readResult(id, Result(summary.minutes, summary.sets, summary.xp, summary.avgHr, summary.completed))
+                val result = readResult(id, Result(summary.minutes, summary.sets, summary.xp, summary.avgHr, summary.completed, summary.welcome))
                 _state.update { it.copy(result = result) }
             }
         }

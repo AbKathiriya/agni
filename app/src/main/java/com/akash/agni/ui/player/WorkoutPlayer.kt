@@ -133,6 +133,13 @@ fun WorkoutPlayer(planValue: String, nav: AppNav) {
 
     Box(Modifier.fillMaxSize()) {
         when {
+            state.unsafe -> PosterTheme(kind, dark) {
+                MessageContent(
+                    "Not today.",
+                    "Every move in ${state.title} loads the area that hurts. Rest, or tell the coach in Settings when it is better.",
+                    "Back", nav::back,
+                )
+            }
             state.otherWorkout != null -> PosterTheme(kind, dark) {
                 MessageContent(
                     if (state.saveFailed) "Not saved yet." else "One is open.",

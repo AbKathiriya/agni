@@ -1,5 +1,6 @@
 package com.akash.agni
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -18,6 +19,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        // Before the screens: "20 min" on an alert changes today's workout.
+        if (savedInstanceState == null) container.coachAlerts.opened(intent)
         val settingsFlow = container.settings.settings
         setContent {
             val settings by settingsFlow.collectAsStateWithLifecycle(initialValue = Settings())
@@ -30,5 +33,10 @@ class MainActivity : ComponentActivity() {
                 CompositionLocalProvider(LocalDark provides dark) { AgniNav() }
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        container.coachAlerts.opened(intent)
     }
 }

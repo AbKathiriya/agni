@@ -64,9 +64,18 @@ class TodayActions(
     val tab: (PosterTab) -> Unit = {},
 )
 
-/** The Today screen with no data loading. [update] is the app's update card, which shows only when there is one. */
+/**
+ * The Today screen with no data loading. [questions] are the coach's (gym alerts, "Is your knee better?") and
+ * [update] is the app's update card; each shows only when there is something to ask.
+ */
 @Composable
-fun TodayContent(ui: TodayUi, dark: Boolean, actions: TodayActions = TodayActions(), update: @Composable () -> Unit = {}) {
+fun TodayContent(
+    ui: TodayUi,
+    dark: Boolean,
+    actions: TodayActions = TodayActions(),
+    questions: @Composable () -> Unit = {},
+    update: @Composable () -> Unit = {},
+) {
     var confirmDiscard by remember { mutableStateOf(false) }
     PosterTheme(ui.kind, dark) {
         PosterScaffold(
@@ -76,6 +85,7 @@ fun TodayContent(ui: TodayUi, dark: Boolean, actions: TodayActions = TodayAction
             hero = hero(ui, dark),
             actions = { Buttons(ui, actions, onDiscard = { confirmDiscard = true }) },
             sheet = {
+                questions()
                 FoodLeftRow(ui.foodAmount, actions.logFood, caption = ui.foodCaption)
                 WeekStrip(ui.week)
             },

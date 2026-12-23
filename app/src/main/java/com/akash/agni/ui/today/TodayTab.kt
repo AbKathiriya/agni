@@ -15,6 +15,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.akash.agni.coach.GymAlertOffer
+import com.akash.agni.coach.PainCheck
 import com.akash.agni.container
 import com.akash.agni.data.DayKind
 import com.akash.agni.data.Plan
@@ -64,6 +66,10 @@ fun TodayTab(nav: AppNav) {
             tips = nav::tips,
             tab = { if (it != PosterTab.TODAY) nav.tab(it) },
         ),
+        questions = {
+            PainCheck()
+            GymAlertOffer()
+        },
         update = { UpdateCard(manual = false) },
     )
     if (logging) LogActivityDialog(ui.activityName, ui.weightKg, onDismiss = { logging = false })

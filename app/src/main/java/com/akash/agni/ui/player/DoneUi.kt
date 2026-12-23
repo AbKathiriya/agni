@@ -25,7 +25,7 @@ data class DoneUi(
 )
 
 /** The numbers of the saved workout; a null or 0 one is left off the screen. */
-data class Result(val minutes: Int, val sets: Int, val xp: Int, val avgHr: Int?, val completed: Boolean)
+data class Result(val minutes: Int, val sets: Int, val xp: Int, val avgHr: Int?, val completed: Boolean, val welcome: String? = null)
 
 /**
  * The last seven days, ending [today]. A rest day counts as kept, a planned day with no finished workout as
@@ -75,7 +75,7 @@ fun doneUi(
     return DoneUi(
         kind = kind,
         title = if (result.completed) doneTitle(kind) else "Part\ndone.",
-        text = if (result.completed) better
+        text = if (result.completed) result.welcome ?: better
         else "Those sets are saved. Half of the sets counts toward your streak." + better?.let { " $it" }.orEmpty(),
         stats = listOfNotNull(
             result.minutes.toString() to "minutes",

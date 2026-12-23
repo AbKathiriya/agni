@@ -246,3 +246,27 @@ interface ExerciseMediaDao {
     @Upsert
     suspend fun put(media: ExerciseMedia)
 }
+
+@Dao
+interface CoachDao {
+    @Insert
+    suspend fun insertAlert(alert: CoachAlert): Long
+
+    @Query("SELECT * FROM coach_alerts WHERE day >= :from ORDER BY at, id")
+    suspend fun alertsSince(from: Long): List<CoachAlert>
+
+    @Query("UPDATE coach_alerts SET response = :response WHERE id = :id")
+    suspend fun respond(id: Long, response: String)
+
+    @Insert
+    suspend fun insertPain(report: PainReport): Long
+
+    @Query("SELECT * FROM pain_reports WHERE clearedDay IS NULL ORDER BY day, id")
+    fun activePain(): Flow<List<PainReport>>
+
+    @Query("SELECT * FROM pain_reports WHERE clearedDay IS NULL ORDER BY day, id")
+    suspend fun activePainOnce(): List<PainReport>
+
+    @Query("UPDATE pain_reports SET clearedDay = :day WHERE area = :area AND clearedDay IS NULL")
+    suspend fun clearPain(area: String, day: Long)
+}

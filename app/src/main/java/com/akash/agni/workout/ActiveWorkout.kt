@@ -33,7 +33,11 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 /** What the summary screen shows. */
-data class Summary(val minutes: Int, val sets: Int, val xp: Int, val avgHr: Int?, val kcal: Int?, val completed: Boolean)
+data class Summary(
+    val minutes: Int, val sets: Int, val xp: Int, val avgHr: Int?, val kcal: Int?, val completed: Boolean,
+    /** "Good to have you back. +25 XP for showing up." when this workout earned that bonus. */
+    val welcome: String? = null,
+)
 
 /** How the last workout ended. [summary] is null while saving, if the save [failed], or if there was nothing to save. */
 data class Finished(val startedAt: Long, val summary: Summary? = null, val failed: Boolean = false, val nothing: Boolean = false)
@@ -58,6 +62,8 @@ class ActiveWorkout(
     private val scope: CoroutineScope,
     private val afterSave: suspend () -> Unit = {},
     private val now: () -> Long = System::currentTimeMillis,
+    /** A block's start values: unit, block, the workout's plan value, and the plan's exercise if it is a swap. */
+    private val prefill: suspend (WeightUnit, Block, String, String) -> Prefill = { u, b, _, _ -> prefillFor(db, u, b) },
 ) {
     sealed interface Opened {
         data class Running(val startedAt: Long) : Opened
@@ -85,7 +91,7 @@ class ActiveWorkout(
         _session.value = stored
         restored = scope.launch {
             weightUnit = unit.first()
-            if (stored == null) salvage() else loadPrefills(stored.blocks)
+            if (stored == null) salvage() else loadPrefills(stored.blocks, stored.planValue)
         }
         scope.launch { unit.collect { weightUnit = it } }
         checkAge()
@@ -111,7 +117,7 @@ class ActiveWorkout(
             }
         }
         weightUnit = unit.first()
-        loadPrefills(workout.blocks)
+        loadPrefills(workout.blocks, Plan.valueOf(workout))
         val fresh = SessionEngine.start(workout, Plan.valueOf(workout), now(), ::startFor)
         synchronized(this) { apply(fresh, lastReps = false) }
         Opened.Running(fresh.startedAt)
@@ -136,8 +142,9 @@ class ActiveWorkout(
 
     /** Another exercise from the shown block's swaps, with its own weight from your history. */
     suspend fun swap(exerciseId: String) {
-        val block = _session.value?.shownBlock ?: return
-        loadPrefills(listOf(block.copy(exerciseId = exerciseId, swaps = emptyList())))
+        val session = _session.value ?: return
+        val block = session.shownBlock
+        load(block.copy(exerciseId = exerciseId, swaps = emptyList()), session.planValue, block.exerciseId)
         act { SessionEngine.swapExercise(it, exerciseId, ::startFor, now()) }
     }
 
@@ -146,8 +153,9 @@ class ActiveWorkout(
      * The hurting one and the others in [avoid] leave the swap list, so that they are not offered again.
      */
     suspend fun replaceForPain(exerciseId: String, avoid: Set<String>) {
-        val block = _session.value?.shownBlock ?: return
-        loadPrefills(listOf(block.copy(exerciseId = exerciseId, swaps = emptyList())))
+        val session = _session.value ?: return
+        val block = session.shownBlock
+        load(block.copy(exerciseId = exerciseId, swaps = emptyList()), session.planValue, block.exerciseId)
         act { s ->
             val index = s.shownBlockIndex
             val old = s.blocks[index]
@@ -269,13 +277,23 @@ class ActiveWorkout(
     }
 
     /** Also for the swaps, so that the reps are there after a swap without waiting. */
-    private suspend fun loadPrefills(blocks: List<Block>) {
+    private suspend fun loadPrefills(blocks: List<Block>, planValue: String) {
         for (b in blocks) {
             if (b.kind != Kind.REPS) continue
             for (id in listOf(b.exerciseId) + b.swaps) {
-                prefills[id] = prefillFor(db, weightUnit, b.copy(exerciseId = id, swaps = emptyList()))
+                load(b.copy(exerciseId = id, swaps = emptyList()), planValue, b.exerciseId)
             }
         }
+    }
+
+    /** Why this weight is suggested, as the coach sees it this week. */
+    suspend fun hintFor(block: Block): String? {
+        restored.join()
+        return prefills[block.exerciseId]?.hint
+    }
+
+    private suspend fun load(block: Block, planValue: String, planExercise: String) {
+        prefills[block.exerciseId] = prefill(weightUnit, block, planValue, planExercise)
     }
 
     private fun refreshAlerts() {
@@ -314,7 +332,7 @@ class ActiveWorkout(
                     val summary = Summary(
                         minutes = SessionEngine.elapsedSec(s, end) / 60, sets = s.setsDone,
                         xp = if (saved.completed) workout.xp else 0, avgHr = saved.avgHr,
-                        kcal = saved.activeKcal?.toInt(), completed = saved.completed,
+                        kcal = saved.activeKcal?.toInt(), completed = saved.completed, welcome = saved.welcome,
                     )
                     _finished.value = Finished(s.startedAt, summary)
                 }
