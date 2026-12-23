@@ -65,11 +65,15 @@ fun Preflight(request: StartRequest, onDone: () -> Unit) {
     var recheck by remember { mutableIntStateOf(0) }
 
     fun checkOwner() {
+        android.util.Log.i("AGNIDBG", "checkOwner checking=$checking")
         passedPermissions = true
         if (checking) return
         checking = true
         scope.launch {
-            if (WorkoutService.canMeasure(context) && ExerciseTracker.owner(context) == Owner.OTHER) {
+            android.util.Log.i("AGNIDBG", "asking owner, can=${WorkoutService.canMeasure(context)}")
+            val owner = if (WorkoutService.canMeasure(context)) ExerciseTracker.owner(context) else null
+            android.util.Log.i("AGNIDBG", "owner=$owner")
+            if (owner == Owner.OTHER) {
                 otherApp = true
             } else {
                 launchWorkout(context, request, measure = true, takeOver = false)
@@ -79,6 +83,7 @@ fun Preflight(request: StartRequest, onDone: () -> Unit) {
     }
 
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        android.util.Log.i("AGNIDBG", "result $it")
         recheck++
         if (sensors.all { WorkoutService.has(context, it.permission) }) checkOwner()
     }
@@ -88,6 +93,7 @@ fun Preflight(request: StartRequest, onDone: () -> Unit) {
         if (passedPermissions || sensors.all { WorkoutService.has(context, it.permission) }) checkOwner()
     }
     BackHandler(onBack = onDone)
+    android.util.Log.i("AGNIDBG", "preflight passed=$passedPermissions checking=$checking other=$otherApp " + sensors.map { WorkoutService.has(context, it.permission) })
 
     if (otherApp) {
         AskScreen("Samsung Health is recording. Stop it and use Agni?") {

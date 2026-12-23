@@ -60,7 +60,7 @@ fun AgniWearApp(reopened: Int, dimmed: Dimmed?) {
     }
 
     LaunchedEffect(Unit) {
-        repeat(30) {
+        repeat(6) {
             kotlinx.coroutines.delay(2000)
             val s = ui
             android.util.Log.i("AGNIDBG", "route=${nav.currentBackStackEntry?.destination?.route} ui=${s?.session?.phase} dimmed=${dimmed != null} summary=${s?.summary != null}")
