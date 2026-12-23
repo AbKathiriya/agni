@@ -77,6 +77,7 @@ class WearSync(
                 reps = it.reps, weightKg = it.weightKg, seconds = it.seconds, day = day,
             )
         }
-        sessions.save(workout, start, end, sets, s.avgHr, active)
+        val completed = sets.count { it.setIndex > 0 } * 2 >= workout.blocks.sumOf { it.sets }
+        sessions.save(workout, start, end, sets, completed, s.avgHr, active)
     }
 }

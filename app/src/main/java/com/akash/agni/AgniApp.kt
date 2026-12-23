@@ -13,6 +13,11 @@ import com.akash.agni.domain.SessionSaver
 import com.akash.agni.health.HealthConnectManager
 import com.akash.agni.update.Updater
 import com.akash.agni.wear.WearSync
+import com.akash.agni.workout.ActiveWorkout
+import com.akash.agni.workout.AppVisibility
+import com.akash.agni.workout.WorkoutAlerts
+import com.akash.agni.player.SessionStore
+import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -34,6 +39,11 @@ class AppContainer(context: Context) {
     val sessions = SessionSaver(db, health, engine)
     /** Galaxy Watch companion: sends today's plan to the watch and saves workouts done on it. */
     val wear = WearSync(context, db, settings, engine, sessions)
+    /** The running workout; outlives the player screen and the process (see the session file). */
+    val workout = ActiveWorkout(
+        SessionStore(File(context.filesDir, "session.json")), db, settings.settings.map { it.weightUnit },
+        sessions, WorkoutAlerts(context), scope, afterSave = { wear.pushToday() },
+    )
 
     init {
         scope.launch {
@@ -54,6 +64,7 @@ class AgniApp : Application() {
     override fun onCreate() {
         super.onCreate()
         container = AppContainer(this)
+        registerActivityLifecycleCallbacks(AppVisibility(container.workout::setVisible))
     }
 }
 
