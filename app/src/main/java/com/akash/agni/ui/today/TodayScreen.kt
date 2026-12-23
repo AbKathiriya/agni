@@ -106,7 +106,7 @@ fun TodayScreen(nav: NavHostController) {
         onPlan = { nav.goTab("workout") },
         onChange = { changingToday = true },
         onLog = { loggingToday = true },
-        onSeeAllTips = { nav.navigate("coach") },
+        onSeeAllTips = { nav.navigate("tips") },
         banner = {
             ResumeCard(onResume = { nav.startWorkout(it) })
             UpdateCard(manual = false)
