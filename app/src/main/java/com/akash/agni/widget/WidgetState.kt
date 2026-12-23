@@ -12,7 +12,7 @@ import com.akash.agni.ui.today.TodayMode
 import com.akash.agni.ui.today.todayUi
 
 /** What a button on the widget does. */
-enum class WidgetAction { START, RESUME, OPEN }
+enum class WidgetAction { START, RESUME, TODAY, OPEN }
 
 data class WidgetButton(val label: String, val action: WidgetAction)
 
