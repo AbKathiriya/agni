@@ -27,14 +27,13 @@ val TextFamily = FontFamily(anek(450, 100f), anek(500, 100f), anek(550, 100f), a
 
 /** The type of the design. `Text("Set 2 of 3", style = PosterType.body)`. */
 object PosterType {
-    /** Condensed heavy display text: titles, numbers, timers. */
+    /** Condensed heavy display text: titles, numbers, timers. A running clock adds "tnum" (see [BigTimer]). */
     fun poster(size: TextUnit, lineHeight: Float = .86f) = TextStyle(
         fontFamily = PosterFamily,
         fontWeight = FontWeight(800),
         fontSize = size,
         lineHeight = lineHeight.em,
         letterSpacing = (-.015).em,
-        fontFeatureSettings = "tnum",
         lineHeightStyle = Centered,
     )
 

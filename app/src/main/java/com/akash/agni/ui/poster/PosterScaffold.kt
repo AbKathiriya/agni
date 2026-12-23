@@ -28,6 +28,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -45,7 +46,9 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.akash.agni.data.DayKind
 import com.akash.agni.figure.FigureColors
 import com.akash.agni.figure.Motion
@@ -132,6 +135,9 @@ fun PosterScaffold(
                 val floorTop = remember { mutableIntStateOf(0) }
                 val titleBottom = remember { mutableIntStateOf(0) }
                 val textBottom = remember { mutableIntStateOf(0) }
+                // Unknown (a title that is not a PosterTitle) counts as the full width.
+                val titleEnd = remember { mutableFloatStateOf(Float.MAX_VALUE) }
+                val onTitleEnd = remember { { x: Float -> titleEnd.floatValue = x } }
                 val last = if (bottomBar == null) Modifier.navigationBarsPadding() else Modifier
                 Layout(
                     modifier = Modifier
@@ -142,11 +148,18 @@ fun PosterScaffold(
                         },
                     content = {
                         Box(Modifier.layoutId(HERO)) {
-                            if (hero != null) Hero(hero, { floorTop.intValue }, { titleBottom.intValue }, { textBottom.intValue })
+                            if (hero != null) {
+                                Hero(
+                                    hero, { floorTop.intValue }, { titleBottom.intValue }, { textBottom.intValue },
+                                    { titleEnd.floatValue },
+                                )
+                            }
                         }
                         CompositionLocalProvider(LocalContentColor provides c.field.on) {
                             Box(Modifier.layoutId(BAR).statusBarsPadding()) { topBar() }
-                            Box(Modifier.layoutId(TITLE).padding(horizontal = 20.dp)) { title() }
+                            Box(Modifier.layoutId(TITLE).padding(horizontal = 20.dp)) {
+                                CompositionLocalProvider(LocalTitleEnd provides onTitleEnd, content = title)
+                            }
                             Box(Modifier.layoutId(TEXT).padding(start = 20.dp, end = 20.dp, top = 12.dp)) { text() }
                         }
                         CompositionLocalProvider(LocalContentColor provides c.field.onFloor) {
@@ -236,13 +249,24 @@ private const val SHEET = "sheet"
 
 /** The athlete across the whole field; where it stands comes from the layout, read while drawing. */
 @Composable
-private fun Hero(hero: HeroFigure, floorTop: () -> Int, titleBottom: () -> Int, textBottom: () -> Int) {
+private fun Hero(
+    hero: HeroFigure,
+    floorTop: () -> Int,
+    titleBottom: () -> Int,
+    textBottom: () -> Int,
+    titleEnd: () -> Float,
+) {
     val painter = remember(hero.motion) { FigurePainter() }
     val playing = rememberMotionTime(hero.motion, hero.animate && hero.t == null)
     val bounds = remember(hero.motion, hero.pose, hero.still) {
         val motion = hero.motion
         if (motion == null) figureBounds(listOf(hero.pose), hero.still)
         else figureBounds(listOf(motion.pose(0f), motion.pose(.5f), motion.pose(1f)), motion.props)
+    }
+    // Where the head and shoulders begin, to see whether they pass the end of the title.
+    val headLeft = remember(bounds, hero.mirror) {
+        val pose = hero.motion?.pose?.invoke(1f) ?: hero.pose
+        upperEdge(pose, bounds.top + 30f, hero.mirror)
     }
     val density = LocalDensity.current
     val description = hero.contentDescription
@@ -260,11 +284,17 @@ private fun Hero(hero: HeroFigure, floorTop: () -> Int, titleBottom: () -> Int, 
         val feet = floorTop() + with(density) { 8.dp.toPx() }
         val box = if (hero.mirror) ViewBox(-bounds.left - bounds.width, bounds.top, bounds.width, bounds.height) else bounds
         // A wide pose (sitting, lying) goes below all text. A tall one stands beside it, and its head may rise
-        // past the end of a short last line of the title.
+        // past the end of a short last line of the title, never into it.
         val wide = box.width > box.height * 1.1f
-        val roof = if (wide) textBottom().toFloat() else titleBottom() - with(density) { 64.dp.toPx() }
         val screens = (size.width / with(density) { 390.dp.toPx() }).coerceAtMost(1.15f)
         var k = with(density) { hero.dpPerUnit.dp.toPx() } * screens
+        val headAt = size.width * hero.originX + headLeft * k
+        val clear = with(density) { 20.dp.toPx() + 4.dp.toPx() } + titleEnd() < headAt
+        val roof = when {
+            wide -> textBottom().toFloat()
+            clear -> titleBottom() - with(density) { 64.dp.toPx() }
+            else -> titleBottom() + with(density) { 4.dp.toPx() }
+        }
         k = minOf(k, (feet - roof).coerceAtLeast(1f) / -box.top, size.width / box.width)
         val rightmost = size.width - (box.left + box.width) * k
         val origin = maxOf(-box.left * k, minOf(size.width * hero.originX, rightmost))
@@ -312,8 +342,10 @@ fun PosterBody(
     modifier: Modifier = Modifier,
     widthFraction: Float = .5f,
     color: Color = LocalContentColor.current,
+    weight: Int = 550,
+    size: TextUnit = 18.sp,
 ) {
-    Text(text, modifier.fillMaxWidth(widthFraction), color = color, style = PosterType.body)
+    Text(text, modifier.fillMaxWidth(widthFraction), color = color, style = PosterType.text(size, weight, 1.25f))
 }
 
 /**

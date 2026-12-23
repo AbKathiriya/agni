@@ -235,7 +235,12 @@ class PosterScreenshotTest {
             topBar = {
                 PosterTopBar(
                     leading = { RoundIconButton(PosterIcons.Close, "End workout", {}) },
-                    center = { Text("128", style = PosterType.text(17.sp, 600, 1f)) },
+                    center = {
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            androidx.compose.material3.Icon(PosterIcons.Heart, "Heart rate", Modifier.size(22.dp))
+                            Text("128", style = PosterType.text(17.sp, 600, 1f))
+                        }
+                    },
                     trailing = { RoundIconButton(PosterIcons.Voice, "Coach voice is on", {}) },
                 )
             },
@@ -250,7 +255,7 @@ class PosterScreenshotTest {
                 Column {
                     BigNumber("12", Modifier.padding(top = 17.dp).fillMaxWidth(.5f), size = 210.sp, lineHeight = .8f)
                     Text("reps to aim for", Modifier.padding(top = 8.dp), style = PosterType.text(20.sp, 600, 1.15f))
-                    PosterBody("Knees out. Push the floor away.", Modifier.padding(top = 30.dp), .42f)
+                    PosterBody("Knees out. Push the floor away.", Modifier.padding(top = 30.dp), .42f, weight = 700, size = 20.sp)
                 }
             },
             hero = HeroFigure(PosterPoses.squat, "Bottom of the squat", originX = .713f, dpPerUnit = 3.3f),
@@ -292,7 +297,7 @@ class PosterScreenshotTest {
             topBar = { PosterTopBar { RoundIconButton(PosterIcons.Close, "Close", {}) } },
             title = { PosterTitle("Legs,\ndone.", size = 118.sp, lineHeight = .82f) },
             titleTop = (-26).dp,
-            text = { PosterBody("12 reps in every squat set. Aim for 13 next Monday.", Modifier.padding(top = 22.dp), .45f) },
+            text = { PosterBody("12 reps in every squat set. Aim for 13 next Monday.", Modifier.padding(top = 22.dp), .45f, weight = 650, size = 20.sp) },
             hero = HeroFigure(PosterPoses.cheer, "A man with both arms up", originX = .744f, dpPerUnit = 2.55f),
             sheetFills = true,
             fieldHeight = 494.dp,
@@ -315,7 +320,7 @@ class PosterScreenshotTest {
                 Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 22.dp, bottom = 16.dp)) {
                     Column(Modifier.weight(1f)) {
                         PosterTitle("Your week", size = 58.sp, maxLines = 1, lineHeight = .88f)
-                        Text("Times come from your last 8 weeks.", style = PosterType.detail, color = PosterTheme.colors.onSheetVariant)
+                        Text("Times come from your last 8 weeks.", Modifier.padding(top = 6.dp), style = PosterType.detail, color = PosterTheme.colors.onSheetVariant)
                     }
                     PillButton("Edit", {}, style = PillStyle.Mist, height = 44.dp, fontSize = 17.sp)
                 }

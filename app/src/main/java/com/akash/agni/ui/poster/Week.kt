@@ -84,7 +84,7 @@ fun DayTile(
             .then(if (description == null) Modifier else Modifier.clearAndSetSemantics { contentDescription = description }),
         contentAlignment = Alignment.Center,
     ) {
-        if (state != DayState.MISSED) DayGlyph(kind, figure, Modifier.size(minOf(34.dp, height - 12.dp)))
+        if (state != DayState.MISSED) DayGlyph(kind, figure, Modifier.size(if (height >= 60.dp) 46.dp else height * .68f))
     }
 }
 

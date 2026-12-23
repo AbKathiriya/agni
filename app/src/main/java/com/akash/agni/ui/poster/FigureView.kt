@@ -99,6 +99,17 @@ internal fun figureBounds(poses: List<Pose>, still: List<Prop> = emptyList()): V
     return ViewBox(left, top, right - left, bottom - top)
 }
 
+/** The left edge (right when [mirror]ed, as a left edge) of everything of [pose] above [below], y down. */
+internal fun upperEdge(pose: Pose, below: Float, mirror: Boolean): Float {
+    var edge = Float.MAX_VALUE
+    val scene = Scene()
+    Figure.draw(pose, scene)
+    for (shape in scene.shapes) shape.path.forEachPoint { x, y ->
+        if (y < below) edge = minOf(edge, if (mirror) -x else x)
+    }
+    return if (edge == Float.MAX_VALUE) 0f else edge
+}
+
 private fun Modifier.describe(text: String?) =
     if (text == null) this else semantics {
         contentDescription = text

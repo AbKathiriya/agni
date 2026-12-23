@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -29,6 +30,9 @@ private fun TextMeasurer.fits(text: String, style: TextStyle, width: Int, maxLin
         end >= text.length || text[end - 1].isWhitespace() || text[end - 1] == '-' || text[end].isWhitespace()
     }
 }
+
+/** Lets [PosterScaffold] learn where the last line of its title ends, so the athlete can rise beside it. */
+internal val LocalTitleEnd = compositionLocalOf<((Float) -> Unit)?> { null }
 
 /** The height of one line of Anek Latin, in ems. */
 private const val NATURAL_LINE = 1.1f
@@ -68,15 +72,17 @@ private fun FittedText(
     lineHeight: Float,
     color: Color,
     modifier: Modifier,
+    features: String? = null,
+    onLastLine: ((Float) -> Unit)? = null,
 ) {
     val measurer = rememberTextMeasurer()
     BoxWithConstraints(modifier) {
         val density = LocalDensity.current
         val width = constraints.maxWidth
-        val style = remember(sample, size, maxLines, lineHeight, width, density) {
+        val style = remember(sample, size, maxLines, lineHeight, width, density, features) {
             // Display text is already huge, so it follows the font setting only a little.
             val target = size.value * density.density * minOf(density.fontScale, 1.15f)
-            fun at(px: Float) = PosterType.poster(with(density) { px.toSp() }, lineHeight)
+            fun at(px: Float) = PosterType.poster(with(density) { px.toSp() }, lineHeight).copy(fontFeatureSettings = features)
             var low = 20f
             var high = target
             if (measurer.fits(sample, at(high), width, maxLines)) low = high
@@ -86,7 +92,14 @@ private fun FittedText(
             }
             at(low)
         }
-        Text(text, Modifier.tight(lineHeight, style.fontSize), color = color, style = style, maxLines = maxLines)
+        Text(
+            text,
+            Modifier.tight(lineHeight, style.fontSize),
+            color = color,
+            style = style,
+            maxLines = maxLines,
+            onTextLayout = { onLastLine?.invoke(it.getLineRight(it.lineCount - 1)) },
+        )
     }
 }
 
@@ -105,7 +118,10 @@ fun PosterTitle(
     lineHeight: Float = .85f,
     color: Color = LocalContentColor.current,
 ) {
-    FittedText(text, text, size, maxLines, lineHeight, color, modifier.semantics { heading() })
+    FittedText(
+        text, text, size, maxLines, lineHeight, color, modifier.semantics { heading() },
+        onLastLine = LocalTitleEnd.current,
+    )
 }
 
 /**
@@ -120,9 +136,10 @@ fun BigNumber(
     size: TextUnit = 104.sp,
     color: Color = LocalContentColor.current,
     lineHeight: Float = .86f,
+    features: String? = null,
 ) {
     val sample = remember(text) { text.replace(Regex("[0-9]"), "0") }
-    FittedText(text, sample, size, 1, lineHeight, color, modifier)
+    FittedText(text, sample, size, 1, lineHeight, color, modifier, features)
 }
 
 /**
@@ -145,5 +162,6 @@ fun BigTimer(
         modifier.semantics { contentDescription = spoken },
         size,
         color,
+        features = "tnum",
     )
 }
