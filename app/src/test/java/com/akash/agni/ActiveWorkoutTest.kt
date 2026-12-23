@@ -356,7 +356,7 @@ class ActiveWorkoutTest {
             setLog("goblet_squat", last, 14, twenty, setIndex = 1),
             setLog("goblet_squat", last, 13, twenty, setIndex = 2),
             setLog("goblet_squat", last, 12, twenty, setIndex = 3),
-            setLog("leg_press", last, 15, 90.0, setIndex = 1),
+            setLog("leg_press", last, 15, WeightUnit.LB.toKg(180.0), setIndex = 1),
         )
         val a = process()
         a.toSquats()
@@ -371,7 +371,7 @@ class ActiveWorkoutTest {
 
         runBlocking { a.swap("leg_press") }
         assertEquals("leg_press", a.s.shownBlock.exerciseId)
-        assertEquals(90.0, a.s.weightKg, 1e-6)
+        assertEquals(180.0, WeightUnit.LB.fromKg(a.s.weightKg), 1e-6)
     }
 
     // ---------- alarm and notification ----------
