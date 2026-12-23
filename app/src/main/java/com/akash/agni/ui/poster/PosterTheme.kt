@@ -79,6 +79,10 @@ private fun materialScheme(c: PosterScheme) = (if (c.dark) darkColorScheme() els
     surfaceContainerHigh = c.mist,
     surfaceContainerHighest = c.mist,
     surfaceTint = Color.Transparent,
+    // Snackbars are drawn in the inverse colors; without these their action cannot be read.
+    inverseSurface = if (c.dark) PosterColors.White else PosterColors.Ink,
+    inverseOnSurface = if (c.dark) PosterColors.Ink else PosterColors.White,
+    inversePrimary = if (c.dark) PosterColors.Indigo else PosterColors.Genda,
     outline = c.navIdle,
     outlineVariant = c.line,
     error = if (c.dark) Color(0xFFFFB4A6) else Color(0xFF9C2412),

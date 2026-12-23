@@ -101,14 +101,14 @@ class SettingsScreenshotTest {
     }
 
     @Test
-    @Config(qualifiers = "w390dp-h2900dp-xhdpi")
+    @Config(qualifiers = "w390dp-h3300dp-xhdpi")
     fun wholePageLight() {
         show { Page() }
         shoot("settings_full_light")
     }
 
     @Test
-    @Config(qualifiers = "w390dp-h2900dp-xhdpi")
+    @Config(qualifiers = "w390dp-h3300dp-xhdpi")
     fun wholePageDark() {
         show(dark = true) { Page() }
         shoot("settings_full_dark")
@@ -121,7 +121,7 @@ class SettingsScreenshotTest {
     }
 
     @Test
-    @Config(qualifiers = "w360dp-h3900dp-xhdpi")
+    @Config(qualifiers = "w360dp-h4500dp-xhdpi")
     fun wholePageLargeFont() {
         show(fontScale = 1.5f) { Page() }
         shoot("settings_360_font150")

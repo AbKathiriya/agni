@@ -64,7 +64,7 @@ fun SettingsContent(
         modifier = modifier.background(PosterTheme.colors.sheet).statusBarsPadding(),
         header = {
             PosterTopBar(leading = { RoundIconButton(PosterIcons.Back, "Back", onBack) })
-            PosterTitle("Settings.", Modifier.padding(horizontal = 20.dp), size = 72.sp, maxLines = 1)
+            PosterTitle("Settings.", Modifier.padding(start = 20.dp, end = 20.dp, bottom = 12.dp), size = 72.sp, maxLines = 1)
         },
     ) {
         coach()

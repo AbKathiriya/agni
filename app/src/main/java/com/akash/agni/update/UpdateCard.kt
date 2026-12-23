@@ -100,7 +100,7 @@ fun UpdateContent(
                         else -> app.lastCheck?.let { "Last checked ${moment(it)}." } ?: "Not checked yet."
                     },
                 )
-                button("Check for updates", onCheck, PillStyle.Soft, enabled = state != UpdateState.Checking)
+                button("Check for updates", onCheck, PillStyle.Accent, enabled = state != UpdateState.Checking)
             }
             is UpdateState.Failed -> {
                 line(state.error.text(::clock), MaterialTheme.colorScheme.error)
@@ -109,7 +109,7 @@ fun UpdateContent(
                     button("Try again", { onDownload(release) })
                 } else {
                     app.lastCheck?.let { line("Last successful check ${moment(it)}.") }
-                    button("Check for updates", onCheck, PillStyle.Soft)
+                    button("Check for updates", onCheck, PillStyle.Accent)
                 }
             }
             is UpdateState.Available -> {
