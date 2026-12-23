@@ -5,7 +5,6 @@ usage: smoke.py phone|watch <apk>
 R8 can remove code that is found only at run time. The build stays green and the app dies, so this
 runs the screens that read the database, the settings and the bundled files.
 """
-import base64
 import os
 import re
 import subprocess
@@ -204,17 +203,6 @@ def watch():
     check_alive("workout started")
     screenshot("player")
     print(f"player: {on_screen()}")
-    if not on_screen():
-        # Temporary: say why the dump is empty and show the screen.
-        print(adb("shell", "uiautomator", "dump", "/sdcard/ui.xml", check=False))
-        print(adb("shell", "dumpsys window | grep -E 'mCurrentFocus|mAwake' ; dumpsys power | grep mWakefulness=", check=False))
-        png = subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True).stdout
-        print("PNG " + base64.b64encode(png).decode())
-        time.sleep(8)
-        print(adb("shell", "cat", "/sdcard/ui.xml", check=False)[:3000])
-        print(f"later: {on_screen()}")
-        print(adb("logcat", "-d", "-s", "AGNIDBG", check=False)[:6000])
-        print(adb("shell", "logcat -d | grep -iE 'whs|health|Exercise|BODY_SENSORS|GrantPerm' | tail -40", check=False))
     watch_log_a_set()
     screenshot("after-set")
     print(f"after set: {on_screen()}")

@@ -34,8 +34,6 @@ import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.rotary.onRotaryScrollEvent
-import androidx.compose.ui.layout.boundsInWindow
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -80,9 +78,7 @@ fun HeroPage(
     val threshold = with(LocalDensity.current) { RotaryStepDp.toPx() }
     val steps = remember(threshold) { RotarySteps(threshold) }
     val page: @Composable BoxScope.(PaddingValues) -> Unit = { _ ->
-        BoxWithConstraints(modifier.fillMaxSize().onGloballyPositioned {
-            android.util.Log.i("AGNIDBG", "page size=${it.size} at=${it.boundsInWindow()} step=${onStep != null} ind=$indicator")
-        }) {
+        BoxWithConstraints(modifier.fillMaxSize()) {
             val screen = maxHeight
             // In here: the column exists only once this is composed.
             LaunchedEffect(Unit) { focus.requestFocus() }
