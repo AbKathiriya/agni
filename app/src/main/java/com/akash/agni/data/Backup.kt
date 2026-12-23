@@ -120,7 +120,6 @@ class Backup(
             planStart + if (newest == null) restored else restored + (SettingsStore.LAST_EXPORT to newest)
         )
         settings.ensureStartDay()
-        settings.ensurePlanStart()
 
         db.invalidationTracker.refreshVersionsAsync()
         onRestored()

@@ -25,6 +25,8 @@ class RationaleTest {
             .requestedPermissions.orEmpty().filter { it.startsWith("android.permission.health.") }.toSet()
         assertEquals(declared, explained)
         val manager = HealthConnectManager(context)
-        assertEquals(manager.permissions + manager.sleepPermission, explained)
+        // The background read is asked for together with sleep.
+        val background = "android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND"
+        assertEquals(manager.permissions + manager.sleepPermission + background, explained)
     }
 }
