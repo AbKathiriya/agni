@@ -28,6 +28,7 @@ import com.akash.agni.domain.prefillFor
 import com.akash.agni.health.HealthConnectManager
 import com.akash.agni.update.Updater
 import com.akash.agni.wear.WearSync
+import com.akash.agni.widget.followWidgets
 import com.akash.agni.workout.ActiveWorkout
 import com.akash.agni.workout.AppVisibility
 import com.akash.agni.workout.WorkoutAlerts
@@ -98,6 +99,8 @@ class AppContainer(context: Context) {
             val chosen = settings.settings.map { it.planOverrides to it.weightUnit }.distinctUntilChanged()
             combine(advised, chosen, ::Pair).collect { wear.pushToday() }
         }
+        // Redraw the home screen widgets.
+        scope.launch { followWidgets(context.applicationContext, this@AppContainer) }
         // Plan the next alert again after anything that can change it (and once at start).
         scope.launch {
             val running = workout.session.map { it?.startedAt to it?.phase?.equals(Phase.DONE) }.distinctUntilChanged()

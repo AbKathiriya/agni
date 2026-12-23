@@ -91,6 +91,10 @@ dependencies {
     implementation(libs.coil.compose)
     implementation(libs.coil.gif)
     implementation(libs.kotlinx.coroutines.android)
+    // Home screen widgets. Glance runs its updates with WorkManager and asks only for 2.7; the newer one
+    // brings the R8 rules that a minified build needs.
+    implementation(libs.androidx.glance.appwidget)
+    implementation(libs.androidx.work.runtime)
     debugImplementation(libs.androidx.compose.ui.tooling)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
 
