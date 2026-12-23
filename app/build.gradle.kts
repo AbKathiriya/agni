@@ -58,6 +58,8 @@ android {
     testOptions {
         unitTests {
             isIncludeAndroidResources = true
+            // Whole screens at a large font size run out of the default 512 MB.
+            all { it.maxHeapSize = "2g" }
         }
     }
 }
