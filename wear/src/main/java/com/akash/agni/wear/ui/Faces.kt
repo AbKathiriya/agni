@@ -56,8 +56,18 @@ fun todayOf(planned: Workout, actual: Workout): Today {
 data class AmbientFace(val label: String, val big: String, val lines: List<String>)
 
 /** [time] formats an epoch time as the watch clock does. */
-fun ambientFace(s: Session, unit: WeightUnit, now: Long, time: (Long) -> String): AmbientFace {
-    if (s.phase == Phase.DONE) {
+fun ambientFace(
+    s: Session,
+    unit: WeightUnit,
+    now: Long,
+    time: (Long) -> String,
+    /** The workout was thrown away; its session stays in the phase it was left in. */
+    discarded: Boolean = false,
+    /** It was saved (the service has a summary for it). */
+    ended: Boolean = false,
+): AmbientFace {
+    if (discarded) return AmbientFace("Nothing saved", "0", listOf("sets saved"))
+    if (ended || s.phase == Phase.DONE) {
         return AmbientFace("Workout done", "${s.sets.size}", listOf(if (s.sets.size == 1) "set" else "sets"))
     }
     val block = s.shownBlock
@@ -91,14 +101,38 @@ fun ambientFace(s: Session, unit: WeightUnit, now: Long, time: (Long) -> String)
  */
 class RotarySteps(private val pixelsPerStep: Float) {
     private var moved = 0f
+    private var at = 0L
 
-    /** +1, -1 or 0 for this movement. */
-    fun add(pixels: Float): Int {
-        if (pixels * moved < 0) moved = 0f
+    /** +1, -1 or 0 for this movement at [time] (ms). Part of a step is forgotten after a pause. */
+    fun add(pixels: Float, time: Long): Int {
+        if (pixels * moved < 0 || time - at > FORGET_MS) moved = 0f
+        at = time
         moved += pixels
         if (abs(moved) < pixelsPerStep) return 0
         val step = if (moved > 0) 1 else -1
         moved = 0f
         return step
     }
+
+    private companion object {
+        const val FORGET_MS = 500L
+    }
+}
+
+/**
+ * Keeps a double tap from reaching the next screen: the buttons of one lie where others were on the one
+ * before, so a second tap would log a set that was not done.
+ */
+class TapGuard(private val quietMs: Long = 500L) {
+    private var shown: Any? = null
+    private var changedAt: Long? = null
+
+    /** Tell it what is on the screen. The first screen needs no quiet time. */
+    fun shows(screen: Any, now: Long) {
+        if (screen == shown) return
+        if (shown != null) changedAt = now
+        shown = screen
+    }
+
+    fun open(now: Long): Boolean = changedAt.let { it == null || now - it >= quietMs }
 }

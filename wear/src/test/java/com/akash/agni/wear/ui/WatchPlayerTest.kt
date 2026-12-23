@@ -1,6 +1,12 @@
 package com.akash.agni.wear.ui
 
 import android.app.Application
+import com.akash.agni.wear.workout.Summary
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -36,6 +42,8 @@ class WatchPlayerTest {
         override fun done() { calls += "done" }
         override fun reps(by: Int) { calls += "reps $by" }
         override fun weight(steps: Int) { calls += "weight $steps" }
+        override fun discard() { calls += "discard" }
+        override fun skipRest() { calls += "skip" }
     }
 
     private fun showSet() {
@@ -69,5 +77,47 @@ class WatchPlayerTest {
         compose.onNodeWithText("reps · 10 kg").performClick()
         compose.onNodeWithContentDescription("More weight").performClick()
         assertEquals(listOf("weight 1"), calls)
+    }
+
+    private fun tap(text: String) = compose.onNodeWithText(text).performSemanticsAction(SemanticsActions.OnClick)
+
+    private fun lowerCore() = SessionEngine.skipExercise(
+        SessionEngine.start(Plan.lowerCore, "lower_core", 0L) { SetStart(weightKg = 10.0, warmupWeightKg = 10.0) }, 1_000,
+    )
+
+    @Test
+    fun discardNeedsASecondTap() {
+        compose.setContent { PlayerContent(WorkoutUi(lowerCore(), WeightUnit.KG, emptyMap()), 2_000, actions, Overlay.END) }
+        tap("Discard")
+        assertEquals(emptyList<String>(), calls)
+        tap("Tap again to discard")
+        assertEquals(listOf("discard"), calls)
+    }
+
+    @Test
+    fun aDiscardedWorkoutLeavesTheConfirmScreen() {
+        // As the service leaves it: a summary, and the phase still in a set.
+        val summary = Summary(1, 0, null, null, null, completed = false, discarded = true, kept = false)
+        val ui = WorkoutUi(lowerCore(), WeightUnit.KG, emptyMap(), summary = summary)
+        compose.setContent { PlayerContent(ui, 2_000, actions, Overlay.END) }
+        compose.onNodeWithText("Nothing saved").assertExists()
+        compose.onNodeWithText("End workout?").assertDoesNotExist()
+    }
+
+    @Test
+    fun aSecondTapOnTheNextScreenIsIgnored() {
+        var time = 1_000L
+        val set = lowerCore()
+        var ui by mutableStateOf(WorkoutUi(set, WeightUnit.KG, emptyMap()))
+        compose.setContent { PlayerContent(ui, 3_000, actions, uptime = { time }) }
+        // The first set was done; the rest screen takes its place.
+        ui = ui.copy(session = SessionEngine.completeSet(set, 2_000))
+        compose.waitForIdle()
+        time += 200
+        tap("Skip")
+        assertEquals(emptyList<String>(), calls)
+        time += 400
+        tap("Skip")
+        assertEquals(listOf("skip"), calls)
     }
 }
