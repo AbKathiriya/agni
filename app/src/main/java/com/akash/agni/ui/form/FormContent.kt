@@ -81,7 +81,7 @@ fun SetupContent(move: Move, onBack: () -> Unit, onOpen: () -> Unit) {
         topBar = { PosterTopBar(leading = { RoundIconButton(PosterIcons.Back, "Back", onBack) }) },
         title = { PosterTitle("Set up\nyour phone.", size = 58.sp, maxLines = 2, lineHeight = .9f) },
         text = { Text(move.label + ", one light set. This check is a test.", style = PosterType.strong) },
-        floorGap = 8.dp,
+        floorGap = 24.dp,
         sheetFills = true,
         sheetPadding = PaddingValues(20.dp, 20.dp, 20.dp, 16.dp),
         sheet = {
