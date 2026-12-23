@@ -4,10 +4,12 @@ import android.app.Application
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Snackbar
+import androidx.compose.material3.SnackbarDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
@@ -175,7 +177,14 @@ class SettingsScreenshotTest {
             val app = InstalledApp("0.1.30", 30, null, false)
             val release = Release(31, "", 17_200_000, null, null)
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Snackbar(action = { TextButton(onClick = {}) { Text("Undo") } }) { Text("Rotli added") }
+                // Coloured as SnackbarHost does it for an action label.
+                Snackbar(
+                    action = {
+                        TextButton(onClick = {}, colors = ButtonDefaults.textButtonColors(contentColor = SnackbarDefaults.actionColor)) {
+                            Text("Undo")
+                        }
+                    },
+                ) { Text("Rotli added") }
                 UpdateContent(UpdateState.Downloading(release, .4f), app, false, {}, {}, {})
                 UpdateContent(UpdateState.Ready(release, java.io.File("x"), false), app, false, {}, {}, {})
                 UpdateContent(UpdateState.Idle, app, true, {}, {}, {})
