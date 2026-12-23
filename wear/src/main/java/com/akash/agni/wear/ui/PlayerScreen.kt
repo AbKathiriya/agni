@@ -184,7 +184,8 @@ private fun RepsScreen(ui: WorkoutUi, act: PlayerActions, open: (Overlay) -> Uni
             Modifier.fillMaxSize().padding(top = screen * .045f, bottom = if (tight) 54.dp else 58.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            HeartLine(ui, hue, setLabel(s.set, b).replace(" of ", "/"))
+            val set = setLabel(s.set, b).replace(" of ", "/")
+            HeartLine(ui, hue, if (tight) set.removePrefix("Set ") else set)
             FitText(
                 b.exercise.name,
                 WatchType.text(17.sp, 700),
