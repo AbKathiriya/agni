@@ -54,6 +54,12 @@ Every push to `main` builds an APK and a Play bundle (.aab) on GitHub Actions an
 
 Today shows the top suggestions; tap **See all** for the full list. Suggestions are fixed rules over the last 7 finished days: calories vs target (with your biggest calorie sources), protein gap with vegetarian/egg ideas, carb- and fat-heavy days (framed as swaps), farsan/treats, sweet chai, heavy dinners, weekend spikes, strength sessions, steps, weight-loss pace (too fast / plateau) and sleep from the journal. Rules live in `domain/Coach.kt`.
 
+## Tests and release gate
+
+`./gradlew testDebugUnitTest` runs the unit tests of every module, screenshot tests included. GitHub Actions runs them on every branch ("Check branch") and again on `main` before a release ("Build APK"). If a test fails, nothing is released. A release also stops if the `AGNI_KEYSTORE_PASSWORD` secret is empty.
+
+Branch builds do not get the signing secret. Their APKs are signed with a temporary debug key, so they can't be installed over the app from a release. Do not uninstall Agni to try one: that deletes your data.
+
 ## Units
 
 Settings › Units switches body and lifting weight between kg and lb, and height and measurements between inches and cm. The check-in dialog has its own unit chips, converts anything already typed and remembers your choice. Everything is stored as kg / inches / cm underneath, so switching never changes your history.
@@ -108,4 +114,4 @@ Space Grotesk and Inter are bundled under `res/font` (static weights cut from th
 
 ## Screenshots
 
-`./gradlew recordRoborazziDebug` renders key screens to `app/build/outputs/roborazzi/` (Roborazzi + Robolectric, no device needed). The Screenshots workflow publishes them as a `screens-N` pre-release on every push.
+`./gradlew recordRoborazziDebug` renders key screens (Roborazzi + Robolectric, no device needed). Baselines live in the repo under `app/src/test/screenshots/`; images that a test writes to `app/build/outputs/roborazzi/` stay local. To record baselines without a local Android SDK, push a branch commit with `[record]` in its message: the "Record generated files" workflow renders them (and the Room schemas in `app/schemas/`) and commits them to the branch.

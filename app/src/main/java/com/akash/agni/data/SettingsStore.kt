@@ -1,15 +1,21 @@
 package com.akash.agni.data
 
 import android.content.Context
+import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.byteArrayPreferencesKey
 import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import java.time.LocalDate
 
@@ -41,7 +47,10 @@ data class Settings(
 
 private val Context.dataStore by preferencesDataStore("settings")
 
-class SettingsStore(private val context: Context) {
+class SettingsStore(private val store: DataStore<Preferences>) {
+    /** The app's settings file. Tests pass their own store instead. */
+    constructor(context: Context) : this(context.dataStore)
+
     private object K {
         val theme = stringPreferencesKey("theme")
         val palette = stringPreferencesKey("palette")
@@ -62,7 +71,7 @@ class SettingsStore(private val context: Context) {
         val overrides = stringPreferencesKey("plan_overrides")
     }
 
-    val settings: Flow<Settings> = context.dataStore.data.map(::read)
+    val settings: Flow<Settings> = store.data.map(::read)
 
     private fun read(p: Preferences): Settings {
         val d = Settings()
@@ -115,10 +124,44 @@ class SettingsStore(private val context: Context) {
 
     /** Pins the start day on first launch so streaks and the calorie bank have a fixed origin. */
     suspend fun ensureStartDay() {
-        context.dataStore.edit { p -> if (p[K.startDay] == null) p[K.startDay] = LocalDate.now().toEpochDay() }
+        store.edit { p -> if (p[K.startDay] == null) p[K.startDay] = LocalDate.now().toEpochDay() }
     }
 
     suspend fun update(transform: (Settings) -> Settings) {
-        context.dataStore.edit { p -> write(p, transform(read(p))) }
+        store.edit { p -> write(p, transform(read(p))) }
+    }
+
+    /** The day of the last export the user made, or null. */
+    val lastExportDay: Flow<Long?> = store.data.map { it[longPreferencesKey(LAST_EXPORT)] }
+
+    suspend fun setLastExportDay(day: Long) {
+        store.edit { it[longPreferencesKey(LAST_EXPORT)] = day }
+    }
+
+    /** Every stored key with its typed value, for [Backup]; new keys are included by themselves. */
+    suspend fun exportRaw(): Map<String, Any> =
+        store.data.first().asMap().entries.associate { (key, value) -> key.name to value }
+
+    /** Replaces every stored key with [values]. */
+    suspend fun importRaw(values: Map<String, Any>) {
+        store.edit { p ->
+            p.clear()
+            values.forEach { (name, value) ->
+                when (value) {
+                    is Int -> p[intPreferencesKey(name)] = value
+                    is Long -> p[longPreferencesKey(name)] = value
+                    is Double -> p[doublePreferencesKey(name)] = value
+                    is Float -> p[floatPreferencesKey(name)] = value
+                    is Boolean -> p[booleanPreferencesKey(name)] = value
+                    is String -> p[stringPreferencesKey(name)] = value
+                    is ByteArray -> p[byteArrayPreferencesKey(name)] = value
+                    is Set<*> -> p[stringSetPreferencesKey(name)] = value.map { it.toString() }.toSet()
+                }
+            }
+        }
+    }
+
+    companion object {
+        const val LAST_EXPORT = "last_export_day"
     }
 }
