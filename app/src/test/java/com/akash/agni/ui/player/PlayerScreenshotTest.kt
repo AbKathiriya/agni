@@ -2,7 +2,9 @@ package com.akash.agni.ui.player
 
 import android.app.Application
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
@@ -97,7 +99,7 @@ class PlayerScreenshotTest {
         guideUi(id, guide, past, WeightUnit.LB, setOf("cable_pull_through")),
         onBack = {}, onVideo = {}, onUse = {}, onOffer = {},
         topTrailing = { VoiceButton(true) {} },
-        action = { PillButton("Start sets", {}, androidx.compose.ui.Modifier, icon = PosterIcons.Play) },
+        action = { PillButton("Start sets", {}, Modifier.fillMaxWidth(), icon = PosterIcons.Play) },
         startTab = tab, startT = t,
     )
 
@@ -187,7 +189,7 @@ class PlayerScreenshotTest {
 
     private fun finished(completed: Boolean, better: Boolean = true) = doneUi(
         "lower_core", Result(44, if (completed) 19 else 4, if (completed) 60 else 0, 128, completed),
-        if (better) listOf(Past("goblet_squat", 8, 1, 13, kg20, 0)) else emptyList(), history, WeightUnit.LB, monday,
+        if (better) listOf(Past("goblet_squat", 8, 1, 13, kg20, 0), Past("goblet_squat", 8, 2, 13, kg20, 0)) else emptyList(), history, WeightUnit.LB, monday,
         (1L..6L).map { monday.minusDays(it) }.toSet() - monday.minusDays(3), monday.minusDays(6), emptyMap(),
     )
 

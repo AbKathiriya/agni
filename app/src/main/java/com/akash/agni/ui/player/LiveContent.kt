@@ -74,8 +74,13 @@ fun LiveContent(ui: LiveUi, voiceOn: Boolean, actions: LiveActions) {
         title = {
             Column {
                 ProgressSegments(ui.move, ui.moves, Modifier.padding(top = 4.dp, bottom = 12.dp))
-                PosterTitle(ui.name, size = 40.sp, maxLines = 2, lineHeight = .95f)
-                Text(ui.subtitle, style = PosterType.body)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        PosterTitle(ui.name, size = 40.sp, maxLines = 2, lineHeight = .95f)
+                        Text(ui.subtitle, style = PosterType.body)
+                    }
+                    PillButton("How?", actions.how, style = PillStyle.Soft, height = 56.dp, fontSize = 17.sp, padding = 16.dp)
+                }
             }
         },
         text = {
@@ -87,7 +92,7 @@ fun LiveContent(ui: LiveUi, voiceOn: Boolean, actions: LiveActions) {
                                 contentDescription = "Aim for ${ui.target} reps" + if (ui.perSide) " on each side" else ""
                             },
                         ) {
-                            BigNumber("${ui.target}", Modifier.fillMaxWidth(.5f), size = 190.sp, lineHeight = .8f)
+                            BigNumber("${ui.target}", Modifier.fillMaxWidth(.5f), size = 170.sp, lineHeight = .8f)
                             Text(
                                 if (ui.perSide) "reps each side" else "reps to aim for",
                                 Modifier.padding(top = 8.dp), style = PosterType.text(20.sp, 600, 1.15f),
@@ -128,8 +133,8 @@ fun LiveContent(ui: LiveUi, voiceOn: Boolean, actions: LiveActions) {
         actions = {
             if (ui.mode == LiveMode.REPS) {
                 ui.coach?.let {
-                    SheetCard(Modifier.fillMaxWidth(), color = c.sheet, contentColor = c.onSheet) {
-                        Text(it, style = PosterType.detail)
+                    SheetCard(Modifier.fillMaxWidth(), color = c.sheet, contentColor = c.onSheet, radius = 16.dp) {
+                        Text(it, style = PosterType.label)
                     }
                 }
                 Stepper(
@@ -162,12 +167,11 @@ fun LiveContent(ui: LiveUi, voiceOn: Boolean, actions: LiveActions) {
                 horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                FloorTextButton("How?", actions.how, Modifier.heightIn(min = 56.dp))
                 if (ui.canSwap) FloorTextButton("Machine is busy", actions.busy, Modifier.heightIn(min = 56.dp))
                 FloorTextButton("Something hurts", actions.hurt, Modifier.heightIn(min = 56.dp))
             }
         },
-        floorGap = 20.dp,
+        floorGap = 14.dp,
         actionsBottom = 4.dp,
     )
 }

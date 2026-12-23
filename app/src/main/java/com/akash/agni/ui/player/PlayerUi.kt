@@ -117,7 +117,10 @@ fun liveUi(m: Moment, guide: Guide): LiveUi {
         subtitle = subtitle,
         target = m.target,
         perSide = b.perSide,
-        cue = cues.takeIf { it.isNotEmpty() }?.let { it[(set.coerceAtLeast(1) - 1) % it.size] },
+        // The two interval cues belong to the hard and the easy part.
+        cue = cues.takeIf { it.isNotEmpty() }?.let {
+            it[(if (mode == LiveMode.INTERVALS) (if (m.hard) 0 else 1) else set.coerceAtLeast(1) - 1) % it.size]
+        },
         reps = s.reps,
         weight = if (weighted) weightText(m.unit, s.weightKg) else null,
         weightLabel = if (perHand(b.exerciseId)) "$unitWord each hand" else unitWord,

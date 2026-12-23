@@ -125,6 +125,14 @@ class PlayerRulesTest {
     }
 
     @Test
+    fun theIntervalCueMatchesThePart() {
+        var s = SessionEngine.start(Plan.upperConditioning, "upper_cond", 0) { SetStart() }
+        while (s.block.exerciseId != "bike_intervals") s = SessionEngine.skipExercise(s, 0)
+        assertEquals("Push now", liveUi(moment(s).copy(hard = true), guide).cue)
+        assertEquals("Easy, recover", liveUi(moment(s).copy(hard = false), guide).cue)
+    }
+
+    @Test
     fun aHurtKneeGetsASafeExerciseThatFitsTheBlock() {
         val knee = guide.pain.first { it.area == "knee" }
         val squat = Plan.lowerCore.blocks.first { it.exerciseId == "goblet_squat" }
