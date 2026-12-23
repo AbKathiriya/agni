@@ -103,6 +103,8 @@ class HeroFigure(
  * - [sheetFills] false: the sheet is as tall as its content and the field takes the rest (Today).
  *   True: the sheet takes the rest of the screen (Adjust, Learn, Done); push buttons down with
  *   `Spacer(Modifier.weight(1f))`. Only give weight to spacers there.
+ * - [below] comes after the sheet, on the same color, and starts under the first screen: the field keeps the size
+ *   it would have without it, so you only see it when you scroll.
  * - [fieldHeight] fixes the field's height (from the top of the screen) when the sheet fills.
  * - [overlay] draws above everything (confetti).
  */
@@ -124,6 +126,7 @@ fun PosterScaffold(
     fieldHeight: Dp? = null,
     bottomBar: (@Composable () -> Unit)? = null,
     overlay: @Composable BoxScope.() -> Unit = {},
+    below: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
     val c = PosterTheme.colors
     val hasFloor = hero != null || actions != null
@@ -188,6 +191,11 @@ fun PosterScaffold(
                                 )
                             }
                         }
+                        if (below != null) {
+                            CompositionLocalProvider(LocalContentColor provides c.onSheet) {
+                                Column(Modifier.layoutId(BELOW).fillMaxWidth().background(c.sheet), content = below)
+                            }
+                        }
                     },
                 ) { measurables, constraints ->
                     val width = constraints.maxWidth
@@ -220,17 +228,20 @@ fun PosterScaffold(
                         val rest = (viewport - field).coerceAtLeast(0)
                         one(SHEET).measure(Constraints(minWidth = width, maxWidth = width, minHeight = rest))
                     }
+                    val after = if (below == null) null else one(BELOW).measure(loose)
                     floorTop.intValue = field - band
                     titleBottom.intValue = headBottom
                     textBottom.intValue = headBottom + body.height
                     val figure = one(HERO).measure(Constraints.fixed(width, field))
-                    layout(width, maxOf(field + (sheetPlaced?.height ?: 0), viewport)) {
+                    val first = field + (sheetPlaced?.height ?: 0)
+                    layout(width, maxOf(first + (after?.height ?: 0), viewport)) {
                         figure.place(0, 0)
                         bar.place(0, 0)
                         head.place(0, headY)
                         body.place(0, headBottom)
                         act.place(0, field - act.height)
                         sheetPlaced?.place(0, field)
+                        after?.place(0, first)
                     }
                 }
             }
@@ -246,6 +257,7 @@ private const val TITLE = "title"
 private const val TEXT = "text"
 private const val ACTIONS = "actions"
 private const val SHEET = "sheet"
+private const val BELOW = "below"
 
 /** The athlete across the whole field; where it stands comes from the layout, read while drawing. */
 @Composable

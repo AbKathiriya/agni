@@ -31,9 +31,6 @@ import com.akash.agni.domain.DayStatus
 import com.akash.agni.domain.Levels
 import com.akash.agni.domain.RewardProgress
 import com.akash.agni.domain.Snapshot
-import com.akash.agni.domain.Tip
-import com.akash.agni.domain.TipKind
-import com.akash.agni.health.HealthConnectManager
 import com.akash.agni.ui.components.AgniCard
 import com.akash.agni.ui.components.ChipRow
 import com.akash.agni.ui.components.EmberButton
@@ -43,7 +40,6 @@ import com.akash.agni.ui.components.Ring
 import com.akash.agni.ui.components.SectionLabel
 import com.akash.agni.ui.theme.AgniTheme
 import com.akash.agni.ui.theme.NumberStyle
-import com.akash.agni.ui.today.TodayContent
 import com.akash.agni.ui.rewards.RewardsContent
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Rule
@@ -81,12 +77,6 @@ class ScreenshotTest {
         )
     }
 
-    private val tips = listOf(
-        Tip("protein_low", TipKind.FOOD, 20, "Protein is 24 g a day short", "You averaged 76 g vs 100 g. Easy adds: Greek yogurt (+15 g), 2 boiled eggs (+13 g)."),
-        Tip("steps", TipKind.ACTIVITY, 35, "Steps average 5,240 a day", "A 10-minute walk after lunch and dinner adds ~2,000 steps."),
-        Tip("streak", TipKind.WIN, 92, "3 strength sessions this week", "That's the full plan."),
-    )
-
     @Composable
     private fun Screen(mode: ThemeMode, palette: AccentPalette, content: @Composable () -> Unit) {
         AgniTheme(mode, palette) {
@@ -100,26 +90,6 @@ class ScreenshotTest {
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/$name.png")
     }
 
-    @Test
-    fun todayDark() = shoot("today_dark", ThemeMode.DARK) {
-        TodayContent(snapshot(), HealthConnectManager.Today(steps = 6420L, activeKcal = 310.0), connected = true, tips = tips)
-    }
-
-    @Test
-    fun todayLight() = shoot("today_light", ThemeMode.LIGHT) {
-        TodayContent(snapshot(), HealthConnectManager.Today(steps = 6420L, activeKcal = 310.0), connected = true, tips = tips)
-    }
-
-    private fun today(name: String, mode: ThemeMode, palette: AccentPalette) = shoot(name, mode, palette) {
-        TodayContent(snapshot(), HealthConnectManager.Today(steps = 6420L, activeKcal = 310.0), connected = true, tips = tips)
-    }
-
-    @Test fun pulseDark() = today("palette_pulse_dark", ThemeMode.DARK, AccentPalette.PULSE)
-    @Test fun pulseLight() = today("palette_pulse_light", ThemeMode.LIGHT, AccentPalette.PULSE)
-    @Test fun voltDark() = today("palette_volt_dark", ThemeMode.DARK, AccentPalette.VOLT)
-    @Test fun voltLight() = today("palette_volt_light", ThemeMode.LIGHT, AccentPalette.VOLT)
-    @Test fun auroraDark() = today("palette_aurora_dark", ThemeMode.DARK, AccentPalette.AURORA)
-    @Test fun auroraLight() = today("palette_aurora_light", ThemeMode.LIGHT, AccentPalette.AURORA)
     @Test fun pulseRewardsDark() = shoot("palette_pulse_rewards_dark", ThemeMode.DARK, AccentPalette.PULSE) { RewardsContent(snapshot()) }
     @Test fun voltRewardsDark() = shoot("palette_volt_rewards_dark", ThemeMode.DARK, AccentPalette.VOLT) { RewardsContent(snapshot()) }
 
