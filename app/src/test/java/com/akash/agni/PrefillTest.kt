@@ -10,7 +10,6 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
-import org.junit.Ignore
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -45,15 +44,32 @@ class PrefillTest {
         did("lat_pulldown", 3, 40.0, 12, 12, 11)
         val p = prefill()
         assertEquals(40.0, p.weightKg, 1e-9)
-        // The sets come back newest first; their order isn't the point here.
-        assertTrue(p.hint!!.startsWith("Last time: 40 kg × "))
-        assertEquals(listOf("11", "12", "12"), p.hint!!.substringAfter("× ").split("/").sorted())
+        assertTrue(p.hint!!.startsWith("You did 12, 12, 11."))
+    }
+
+    @Test
+    fun theRepsOfLastTimeAreFilledInSetBySet() {
+        did("lat_pulldown", 3, 40.0, 12, 11, 10)
+        val p = prefill()
+        assertEquals(listOf(12, 11, 10), (1..3).map(p::repsFor))
+        assertEquals(10, p.repsFor(4))
+    }
+
+    @Test
+    fun warmUpSetsDoNotCount() {
+        t.add(setLog("lat_pulldown", t.daysAgo(1), 8, 20.0, setIndex = 0))
+        assertTrue(prefill().hint!!.startsWith("First time"))
+        did("lat_pulldown", 3, 40.0, 12, 12, 12)
+        assertEquals(42.5, prefill().weightKg, 1e-9)
     }
 
     @Test
     fun theTopOfTheRangeOnEverySetAddsOneStep() {
         did("lat_pulldown", 3, 40.0, 12, 12, 12)
-        assertEquals(42.5, prefill().weightKg, 1e-9)
+        val p = prefill()
+        assertEquals(42.5, p.weightKg, 1e-9)
+        // A new weight starts at the bottom of the range.
+        assertEquals(10, p.repsFor(1))
     }
 
     @Test
@@ -85,14 +101,12 @@ class PrefillTest {
         assertNull(p.hint)
     }
 
-    @Ignore("Plan item 2.1")
     @Test
     fun bodyweightMovesStayAtZero() {
         did("dead_bug", 3, 0.0, 8, 8)
         assertEquals(0.0, prefill(Block("dead_bug", sets = 2, repsMin = 8, perSide = true)).weightKg, 0.0)
     }
 
-    @Ignore("Plan item 2.10")
     @Test
     fun aLightDumbbellGoesToTwentyRepsBeforeItGoesUp() {
         val twenty = WeightUnit.LB.toKg(20.0)

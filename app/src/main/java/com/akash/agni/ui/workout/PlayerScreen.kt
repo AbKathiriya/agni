@@ -1,6 +1,21 @@
 package com.akash.agni.ui.workout
 
-import androidx.activity.compose.BackHandler
+import android.Manifest
+import android.content.Context
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.createSavedStateHandle
+import androidx.lifecycle.repeatOnLifecycle
+import com.akash.agni.data.Exercises
+import com.akash.agni.player.Phase
+import com.akash.agni.player.Session
+import com.akash.agni.workout.DiscardDialog
+import com.akash.agni.workout.Summary
+import kotlinx.coroutines.flow.map
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -89,10 +104,15 @@ fun PlayerScreen(workoutId: String, onExit: () -> Unit) {
     val context = LocalContext.current
     val c = context.container
     val vm: PlayerViewModel = viewModel(key = "player_$workoutId") {
-        PlayerViewModel(c, context.applicationContext, workoutId)
+        PlayerViewModel(
+            c.workout, c.db, createSavedStateHandle(), c.settings.settings.map { it.weightUnit },
+            { c.health.latestHeartRate(withinMinutes = 5) }, workoutId,
+        )
     }
-    val s by vm.state.collectAsStateWithLifecycle()
+    val state by vm.state.collectAsStateWithLifecycle()
     var confirmExit by remember { mutableStateOf(false) }
+    var confirmDiscard by remember { mutableStateOf(false) }
+    var choosingSwap by remember { mutableStateOf(false) }
     var videoUrl by remember { mutableStateOf<String?>(null) }
 
     // Keep the screen on while training.
@@ -101,55 +121,102 @@ fun PlayerScreen(workoutId: String, onExit: () -> Unit) {
         view.keepScreenOn = true
         onDispose { view.keepScreenOn = false }
     }
-    BackHandler(enabled = s.phase != Phase.DONE) { confirmExit = true }
-
-    if (confirmExit) {
-        if (s.setsDone == 0) {
-            // Started by mistake: nothing to save, just leave.
-            AlertDialog(
-                onDismissRequest = { confirmExit = false },
-                title = { Text("Leave workout?") },
-                text = { Text("Nothing has been logged yet, so nothing will be saved.") },
-                confirmButton = { TextButton(onClick = { confirmExit = false; vm.discard(); onExit() }) { Text("Leave") } },
-                dismissButton = { TextButton(onClick = { confirmExit = false }) { Text("Keep going") } },
-            )
-        } else {
-            AlertDialog(
-                onDismissRequest = { confirmExit = false },
-                title = { Text("End workout?") },
-                text = {
-                    Text(
-                        "Save keeps the ${s.setsDone} " + (if (s.setsDone == 1) "set" else "sets") +
-                            " you've done (it counts as complete at half or more). Discard deletes this session."
-                    )
-                },
-                confirmButton = { TextButton(onClick = { confirmExit = false; vm.finish() }) { Text("Save and finish") } },
-                dismissButton = {
-                    Row {
-                        TextButton(onClick = { confirmExit = false; vm.discard(); onExit() }) {
-                            Text("Discard", color = MaterialTheme.colorScheme.error)
-                        }
-                        TextButton(onClick = { confirmExit = false }) { Text("Keep going") }
-                    }
-                },
-            )
+    // Timers store their end time; this only redraws and gives cues, and stops when the screen is hidden.
+    val owner = LocalLifecycleOwner.current
+    LaunchedEffect(owner) {
+        owner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                vm.tick()
+                delay(250)
+            }
         }
     }
+    LaunchedEffect(state.gone) { if (state.gone) onExit() }
+    if (state.gone) return
 
-    videoUrl?.let { VideoDialog(it, onClose = { videoUrl = null }) }
+    state.otherWorkout?.let { title ->
+        AlertDialog(
+            onDismissRequest = onExit,
+            title = { Text(if (state.saveFailed) "$title is not saved yet" else "$title is still going") },
+            text = { Text("Save what you did there, then start ${vm.workout.title}?") },
+            confirmButton = { TextButton(onClick = { vm.saveOtherAndStart() }) { Text("Save and start") } },
+            dismissButton = { TextButton(onClick = onExit) { Text("Not now") } },
+        )
+        return
+    }
 
-    val summary = s.summary
-    if (s.phase == Phase.DONE) {
-        if (summary == null) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-        } else {
-            SummaryView(vm.workout.title, summary, onExit)
+    if (state.done) {
+        val summary = state.summary
+        when {
+            summary != null -> SummaryView(vm.workout.title, summary, onExit)
+            state.saveFailed -> Column(
+                Modifier.fillMaxSize().padding(24.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text("Not saved yet", style = MaterialTheme.typography.headlineSmall)
+                Muted("Your sets are safe on this phone.")
+                EmberButton("Try again", vm::retrySave)
+                TextButton(onClick = onExit) { Text("Back to today") }
+            }
+            else -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         }
         return
     }
 
-    val block = vm.block
-    val shownBlock = if (s.phase == Phase.REST) vm.blockAt(s.nextBlockIndex) ?: block else block
+    val s = state.session
+    if (s == null) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+        return
+    }
+
+    NotificationAsk()
+
+    val block = s.block
+    val shownBlock = s.shownBlock
+    val setNo = if (s.phase == Phase.REST) s.nextSet else s.set
+
+    if (confirmExit) {
+        AlertDialog(
+            onDismissRequest = { confirmExit = false },
+            title = { Text("End workout?") },
+            text = {
+                Text(
+                    if (s.setsDone == 0) "Nothing has been logged yet."
+                    else "Finish early keeps the ${s.setsDone} " + (if (s.setsDone == 1) "set" else "sets") +
+                        " you've done. It counts as complete at half or more."
+                )
+            },
+            confirmButton = { TextButton(onClick = { confirmExit = false; vm.finish() }) { Text("Finish early") } },
+            dismissButton = {
+                Row {
+                    TextButton(onClick = { confirmExit = false; confirmDiscard = true }) {
+                        Text("Discard", color = MaterialTheme.colorScheme.error)
+                    }
+                    TextButton(onClick = { confirmExit = false }) { Text("Keep going") }
+                }
+            },
+        )
+    }
+    if (confirmDiscard) DiscardDialog(s.setsDone, onDiscard = vm::discard, onDismiss = { confirmDiscard = false })
+    if (choosingSwap) {
+        AlertDialog(
+            onDismissRequest = { choosingSwap = false },
+            title = { Text("Do this instead") },
+            text = {
+                Column {
+                    shownBlock.swaps.forEach { id ->
+                        TextButton(onClick = { choosingSwap = false; vm.swap(id) }, modifier = Modifier.fillMaxWidth()) {
+                            Text(Exercises.byId.getValue(id).name)
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { choosingSwap = false }) { Text("Cancel") } },
+        )
+    }
+
+    videoUrl?.let { VideoDialog(it, onClose = { videoUrl = null }) }
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 12.dp),
@@ -159,13 +226,13 @@ fun PlayerScreen(workoutId: String, onExit: () -> Unit) {
             FilledTonalIconButton(onClick = { confirmExit = true }) { Icon(Icons.Rounded.Close, contentDescription = "End workout") }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(vm.workout.title, style = MaterialTheme.typography.titleMedium)
-                Muted("Exercise ${s.blockIndex + 1} of ${vm.blockCount} · ${clock(s.elapsedSec)} elapsed", style = MaterialTheme.typography.bodySmall)
+                Text(s.title, style = MaterialTheme.typography.titleMedium)
+                Muted("Exercise ${s.blockIndex + 1} of ${s.blocks.size} · ${clock(state.elapsedSec)} elapsed", style = MaterialTheme.typography.bodySmall)
             }
-            HeartChip(s.heartRate)
+            HeartChip(state.heartRate)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            repeat(vm.blockCount) { i ->
+            repeat(s.blocks.size) { i ->
                 val seg = Modifier.weight(1f).height(5.dp).clip(CircleShape)
                 when {
                     i < s.blockIndex -> Box(seg.background(Agni.colors.ember))
@@ -180,9 +247,8 @@ fun PlayerScreen(workoutId: String, onExit: () -> Unit) {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             if (s.phase == Phase.REST) SectionLabel("Up next", color = MaterialTheme.colorScheme.primary)
             Text(shownBlock.exercise.name, style = MaterialTheme.typography.headlineMedium)
-            val setNo = if (s.phase == Phase.REST) s.nextSet else s.set
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                PlayerTag("Set $setNo of ${shownBlock.sets}", highlight = true)
+                PlayerTag(if (setNo == 0) "Warm-up set" else "Set $setNo of ${shownBlock.sets}", highlight = true)
                 PlayerTag(shownBlock.prescription)
             }
             Muted(shownBlock.exercise.muscles, style = MaterialTheme.typography.bodySmall)
@@ -194,21 +260,29 @@ fun PlayerScreen(workoutId: String, onExit: () -> Unit) {
                     }
                 }
             }
-            if (s.phase == Phase.WORK && s.hint != null) {
+            val hint = if (setNo == 0) "One light set first. It does not count." else state.hint
+            if (hint != null) {
                 Row(
                     Modifier.padding(top = 4.dp).clip(RoundedCornerShape(14.dp)).background(Agni.colors.gold.copy(alpha = 0.12f)).padding(horizontal = 12.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(Icons.Rounded.Lightbulb, null, tint = Agni.colors.gold, modifier = Modifier.size(18.dp))
-                    Text(s.hint!!, Modifier.padding(start = 8.dp), style = MaterialTheme.typography.bodySmall)
+                    Text(hint, Modifier.padding(start = 8.dp), style = MaterialTheme.typography.bodySmall)
                 }
             }
         }
 
+        if (shownBlock.swaps.isNotEmpty()) {
+            OutlinedButton(onClick = { choosingSwap = true }, shape = CircleShape) { Text("Machine is busy") }
+        }
+
         when {
-            s.phase == Phase.REST -> RestPanel(s, vm)
+            s.phase == Phase.REST -> RestPanel(state, s, vm)
             block.kind == Kind.REPS -> RepsPanel(s, vm)
-            else -> TimedPanel(s, vm, block)
+            else -> TimedPanel(state, s, vm, block)
+        }
+        if (s.sets.isNotEmpty()) {
+            TextButton(onClick = vm::undoLastSet, modifier = Modifier.align(Alignment.CenterHorizontally)) { Text("Undo last set") }
         }
 
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
@@ -217,12 +291,12 @@ fun PlayerScreen(workoutId: String, onExit: () -> Unit) {
             }
             Box(
                 Modifier.size(72.dp).clip(CircleShape).background(Agni.colors.ember)
-                    .clickable(role = Role.Button, onClickLabel = if (s.running) "Pause" else "Resume", onClick = vm::toggleRunning),
+                    .clickable(role = Role.Button, onClickLabel = if (s.isPaused) "Resume" else "Pause", onClick = vm::togglePause),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    if (s.running) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                    contentDescription = if (s.running) "Pause" else "Resume",
+                    if (s.isPaused) Icons.Rounded.PlayArrow else Icons.Rounded.Pause,
+                    contentDescription = if (s.isPaused) "Resume" else "Pause",
                     tint = Agni.colors.onEmber, modifier = Modifier.size(32.dp),
                 )
             }
@@ -291,7 +365,7 @@ private fun DemoMedia(block: Block, onVideo: () -> Unit) {
 }
 
 @Composable
-private fun RepsPanel(s: PlayerState, vm: PlayerViewModel) {
+private fun RepsPanel(s: Session, vm: PlayerViewModel) {
     AgniCard(padding = 14.dp) {
         Stepper("Reps", s.reps.toString(), onMinus = { vm.setReps(-1) }, onPlus = { vm.setReps(1) })
         val u by vm.unit.collectAsStateWithLifecycle()
@@ -301,18 +375,24 @@ private fun RepsPanel(s: PlayerState, vm: PlayerViewModel) {
 }
 
 @Composable
-private fun TimedPanel(s: PlayerState, vm: PlayerViewModel, block: Block) {
+private fun TimedPanel(state: PlayerState, s: Session, vm: PlayerViewModel, block: Block) {
+    val intervals = block.intervals != null
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-        Ring(fraction = if (s.phaseTotal > 0) s.secondsLeft.toFloat() / s.phaseTotal else 0f, size = 212.dp, stroke = 14.dp) {
+        Ring(fraction = if (s.phaseTotalSec > 0) state.secondsLeft.toFloat() / s.phaseTotalSec else 0f, size = 212.dp, stroke = 14.dp) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 SectionLabel(
                     when {
+                        intervals -> if (state.hard) "Hard" else "Easy"
                         block.kind == Kind.CARDIO -> "Keep moving"
-                        s.switchSides -> "Switch sides"
+                        block.perSide && state.secondsLeft <= block.seconds -> "Switch sides"
                         else -> "Hold"
                     }
                 )
-                Text(clock(s.secondsLeft), style = NumberStyle.copy(fontSize = 52.sp, lineHeight = 56.sp))
+                Text(
+                    clock(if (intervals) state.partSecondsLeft else state.secondsLeft),
+                    style = NumberStyle.copy(fontSize = 52.sp, lineHeight = 56.sp),
+                )
+                if (intervals) Muted("${clock(state.secondsLeft)} in all", style = MaterialTheme.typography.bodySmall)
             }
         }
     }
@@ -322,15 +402,28 @@ private fun TimedPanel(s: PlayerState, vm: PlayerViewModel, block: Block) {
 }
 
 @Composable
-private fun RestPanel(s: PlayerState, vm: PlayerViewModel) {
+private fun RestPanel(state: PlayerState, s: Session, vm: PlayerViewModel) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
         Ring(
-            fraction = if (s.phaseTotal > 0) s.secondsLeft.toFloat() / s.phaseTotal else 0f, size = 212.dp, stroke = 14.dp,
+            fraction = if (s.phaseTotalSec > 0) state.secondsLeft.toFloat() / s.phaseTotalSec else 0f, size = 212.dp, stroke = 14.dp,
             color = Agni.colors.protein,
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 SectionLabel("Rest")
-                Text(clock(s.secondsLeft), style = NumberStyle.copy(fontSize = 52.sp, lineHeight = 56.sp))
+                Text(clock(state.secondsLeft), style = NumberStyle.copy(fontSize = 52.sp, lineHeight = 56.sp))
+            }
+        }
+    }
+    val last = s.sets.lastOrNull()
+    if (last != null && last.setIndex > 0 && last.reps > 0) {
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+            Muted("How many more could you do?")
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                (0..4).forEach { n ->
+                    val label = if (n == 4) "4+" else "$n"
+                    if (last.rir == n) FilledTonalButton(onClick = { vm.rateLast(n) }) { Text(label) }
+                    else OutlinedButton(onClick = { vm.rateLast(n) }) { Text(label) }
+                }
             }
         }
     }
@@ -338,6 +431,35 @@ private fun RestPanel(s: PlayerState, vm: PlayerViewModel) {
         OutlinedButton(onClick = { vm.addRest(15) }, modifier = Modifier.weight(1f).height(56.dp), shape = CircleShape) { Text("+15 s") }
         EmberButton("Skip rest", vm::skipRest, Modifier.weight(1f))
     }
+}
+
+/** Asked once, at your first workout. The player works without the permission. */
+@Composable
+private fun NotificationAsk() {
+    if (Build.VERSION.SDK_INT < 33) return
+    val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences("workout", Context.MODE_PRIVATE) }
+    var ask by remember {
+        mutableStateOf(
+            !prefs.getBoolean("askedNotifications", false) &&
+                context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        )
+    }
+    val request = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
+    if (!ask) return
+    fun answered() {
+        prefs.edit().putBoolean("askedNotifications", true).apply()
+        ask = false
+    }
+    AlertDialog(
+        onDismissRequest = ::answered,
+        title = { Text("Rest alerts") },
+        text = { Text("Agni can tell you when a rest ends, even with the phone locked.") },
+        confirmButton = {
+            TextButton(onClick = { answered(); request.launch(Manifest.permission.POST_NOTIFICATIONS) }) { Text("Allow") }
+        },
+        dismissButton = { TextButton(onClick = ::answered) { Text("Not now") } },
+    )
 }
 
 @Composable

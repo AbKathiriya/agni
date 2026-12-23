@@ -3,6 +3,10 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- Workout notification and the alert at the end of a rest (see workout/WorkoutAlerts) -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
     <!-- In-app updates: installs newer builds downloaded from the GitHub releases page -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
@@ -78,6 +82,11 @@
                 <data android:scheme="wear" android:host="*" android:path="/agni/refresh" />
             </intent-filter>
         </service>
+
+        <!-- Timer alarm and notification buttons of a running workout -->
+        <receiver
+            android:name=".workout.WorkoutReceiver"
+            android:exported="false" />
 
         <provider
             android:name="androidx.core.content.FileProvider"

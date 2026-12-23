@@ -77,6 +77,7 @@ import com.akash.agni.ui.theme.NumberStyle
 import com.akash.agni.ui.workout.ChangeDaySheet
 import com.akash.agni.ui.workout.LogActivityDialog
 import com.akash.agni.update.UpdateCard
+import com.akash.agni.workout.ResumeCard
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import kotlin.math.abs
@@ -106,7 +107,10 @@ fun TodayScreen(nav: NavHostController) {
         onChange = { changingToday = true },
         onLog = { loggingToday = true },
         onSeeAllTips = { nav.navigate("coach") },
-        banner = { UpdateCard(manual = false) },
+        banner = {
+            ResumeCard(onResume = { nav.startWorkout(it) })
+            UpdateCard(manual = false)
+        },
     )
     if (changingToday) ChangeDaySheet(s.today, s.settings.planOverrides, onDismiss = { changingToday = false })
     if (loggingToday) {
