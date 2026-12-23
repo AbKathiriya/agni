@@ -114,8 +114,10 @@ class Backup(
         // The weekly backup's folder is a permission of this install, so it is not taken from the file.
         fun ofBackup(key: String) = key.startsWith(SettingsStore.BACKUP_PREFIX)
         val restored = dump.settings.filterKeys { !ofBackup(it) } + rawNow.filterKeys(::ofBackup)
+        // A file from before the plan had a start day must not send you back to week 1.
+        val planStart = rawNow.filterKeys { it == SettingsStore.PLAN_START && it !in dump.settings }
         settings.importRaw(
-            if (newest == null) restored else restored + (SettingsStore.LAST_EXPORT to newest)
+            planStart + if (newest == null) restored else restored + (SettingsStore.LAST_EXPORT to newest)
         )
         settings.ensureStartDay()
 

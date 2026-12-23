@@ -16,6 +16,8 @@ class AgniWearService : WearableListenerService() {
     override fun onDataChanged(events: DataEventBuffer) {
         // Read everything out now: the buffer is released when this method returns.
         val waiting = mutableListOf<WaitingSession>()
+        // The watch started or ended a workout: the gym alerts have to know.
+        val running = events.any { it.dataItem.uri.path == WearPaths.RUNNING }
         for (e in events) {
             if (e.type != DataEvent.TYPE_CHANGED) continue
             val item = e.dataItem
@@ -23,6 +25,7 @@ class AgniWearService : WearableListenerService() {
             val json = DataMapItem.fromDataItem(item).dataMap.getString(WearPaths.KEY_JSON) ?: continue
             waiting += WaitingSession(item.uri, json)
         }
+        if (running) runBlocking { withTimeoutOrNull(20_000) { applicationContext.container.coachAlerts.replan() } }
         if (waiting.isEmpty()) return
         val wear = applicationContext.container.wear
         // Listener callbacks run on a background thread, so blocking here is fine.

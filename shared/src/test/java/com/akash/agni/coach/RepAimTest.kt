@@ -35,6 +35,12 @@ class RepAimTest {
     }
 
     @Test
+    fun anEasyDayAsksForNoMoreThanLastTime() {
+        assertEquals(11, RepAim.aim(did(11), kg, bottom = 10, goal = 20, easy = true))
+        assertEquals(10, RepAim.aim(did(11), WeightUnit.LB.toKg(15.0), bottom = 10, goal = 20, easy = true))
+    }
+
+    @Test
     fun theLineNamesTheSameNumberAsTheAim() {
         val coaching = RepAim.Coaching("unused", 15, WeightUnit.LB.toKg(25.0), building = true)
         assertEquals(

@@ -45,7 +45,7 @@ private fun before(history: List<Past>, exerciseId: String, set: Int): RepAim.Be
 private fun aimFor(m: Moment, b: Block, set: Int, weightKg: Double): Int {
     if (set <= 0) return b.repsMin
     val goal = m.coaching?.goal?.takeIf { it > 0 } ?: maxOf(b.repsMax, b.repsMin)
-    return RepAim.aim(before(m.history, b.exerciseId, set), weightKg, b.repsMin, goal)
+    return RepAim.aim(before(m.history, b.exerciseId, set), weightKg, b.repsMin, goal, m.coaching?.easy == true)
 }
 
 fun dayKindOf(planValue: String): DayKind = Plan.fromValue(planValue)?.dayKind ?: DayKind.WALK

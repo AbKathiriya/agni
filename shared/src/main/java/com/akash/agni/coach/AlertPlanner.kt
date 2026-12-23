@@ -1,5 +1,6 @@
 package com.akash.agni.coach
 
+import com.akash.agni.data.Plan
 import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
@@ -58,6 +59,8 @@ object AlertPlanner {
     const val LAST_CALL_MINUTES = 60L
     /** A last call that the phone delivers more than this late is dropped (judgement). */
     const val LATE_MINUTES = 60L
+    /** A first alert that the phone delivers late still goes out this long after your usual time (judgement). */
+    const val FIRST_LATE_MINUTES = 15L
     const val QUIETER_AFTER = 3
     const val STOP_AFTER = 8
     const val TOMORROW_PER_WEEK = 2
@@ -92,8 +95,8 @@ object AlertPlanner {
         val now = LocalDateTime.ofInstant(c.now, c.zone)
         fun sentKind(vararg k: AlertKind) = sentToday.any { it.kind in k }
 
-        /** [target] moved to now or out of the quiet hours, if that is still before [latest]. */
-        fun slot(target: LocalDateTime, latest: LocalDateTime): Instant? {
+        /** [target] moved to now or out of the quiet hours [s], if that is still before [latest]. */
+        fun slot(target: LocalDateTime, latest: LocalDateTime, s: AlertSettings = c.settings): Instant? {
             var t = if (now > target) now else target
             if (isQuiet(t.toLocalTime(), s)) {
                 var end = t.toLocalDate().atTime(s.quietTo)
@@ -106,21 +109,33 @@ object AlertPlanner {
         }
 
         val first = !sentKind(AlertKind.GYM_SOON, AlertKind.WELCOME_BACK, AlertKind.ASK_TIME)
-        val firstSlot = if (first) slot(usual.minusMinutes(BEFORE_MINUTES), usual) else null
+        val before = usual.minusMinutes(BEFORE_MINUTES)
+        // If you train early, the morning quiet hours end in time for the one alert before it.
+        val early = before.toLocalTime().let { it.hour in DAY_STARTS_HOUR..11 && isQuiet(it, s) }
+        val firstSlot = if (!first) null else slot(
+            before, usual.plusMinutes(FIRST_LATE_MINUTES), if (early) s.copy(quietTo = before.toLocalTime()) else s,
+        )
+        val call = usual.plusMinutes(LAST_CALL_MINUTES)
+        // The last call is never pushed to the next morning.
+        fun callSlot(): Instant? = if (isQuiet(call.toLocalTime(), s)) null else slot(call, call.plusMinutes(LATE_MINUTES))
 
         if (ignored >= STOP_AFTER) {
             val since = lastReset(c, today)
             val asked = c.log.any { it.kind == AlertKind.ASK_TIME && (since == null || gymDay(it.at, c.zone) > since) }
-            if (asked || firstSlot == null) return null
+            if (asked) return null
+            // If today's first moment has passed, the question takes the place of the last call.
+            val at = firstSlot ?: callSlot() ?: return null
             return PlannedAlert(
-                firstSlot, AlertKind.ASK_TIME, "Is there a better time?",
+                at, AlertKind.ASK_TIME, "Is there a better time?",
                 "Gym alerts pause now. Pick a time that suits you, and they start again.",
                 listOf(AlertAction.PICK_TIME),
             )
         }
 
+        // Your own sport has no 20 minute version.
+        val activity = workout.id == Plan.activity.id
         val actions = listOfNotNull(
-            AlertAction.START, AlertAction.SHORT,
+            AlertAction.START, AlertAction.SHORT.takeUnless { activity },
             AlertAction.TOMORROW.takeIf { tomorrowUsed(c, today) < TOMORROW_PER_WEEK },
         )
         if (firstSlot != null) {
@@ -129,7 +144,10 @@ object AlertPlanner {
             val kind = if (welcome) AlertKind.WELCOME_BACK else AlertKind.GYM_SOON
             val name = workout.dayKind.label
             val time = c.usual.time.label()
+            val late = LocalDateTime.ofInstant(firstSlot, c.zone) > usual
             val title = if (welcome) pick(today, "Good to see you", "Fresh start today", "Ready when you are")
+            // After your time has passed, naming it would be wrong.
+            else if (late) pick(today, "$name today", "Still on: $name", "$name is waiting")
             else pick(today, "$name at $time", "$time: $name", "$name today, $time")
             val tail = if (welcome) pick(today, "Pick it up today.", "One workout is enough.", "Start small if you like.")
             else pick(today, "Get your shoes.", "Fill your bottle.", "See you there.")
@@ -137,12 +155,11 @@ object AlertPlanner {
         }
 
         if (sentKind(AlertKind.LAST_CALL, AlertKind.ASK_TIME)) return null
-        val call = usual.plusMinutes(LAST_CALL_MINUTES)
-        // The last call is never pushed to the next morning.
-        if (isQuiet(call.toLocalTime(), s)) return null
-        val at = slot(call, call.plusMinutes(LATE_MINUTES)) ?: return null
-        val title = pick(today, "20 minutes is enough", "Got 20 minutes?", "A 20-minute version?")
-        val tail = if (workout.isStrength) pick(today, "Three moves, then done.", "Short still counts.", "In and out.")
+        val at = callSlot() ?: return null
+        val title = if (activity) pick(today, "Still on today?", "Still time today", "Going out today?")
+        else pick(today, "20 minutes is enough", "Got 20 minutes?", "A 20-minute version?")
+        val tail = if (activity) pick(today, "Enjoy it.", "Have fun.", "Go and play.")
+        else if (workout.isStrength) pick(today, "Three moves, then done.", "Short still counts.", "In and out.")
         else pick(today, "A short walk counts.", "Just step outside.", "Easy pace is fine.")
         // The 20 minute button comes first here.
         val short = actions.sortedBy { if (it == AlertAction.SHORT) 0 else 1 }

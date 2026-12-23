@@ -269,4 +269,7 @@ interface CoachDao {
 
     @Query("UPDATE pain_reports SET clearedDay = :day WHERE area = :area AND clearedDay IS NULL")
     suspend fun clearPain(area: String, day: Long)
+
+    @Query("DELETE FROM pain_reports WHERE id = :id")
+    suspend fun deletePain(id: Long)
 }

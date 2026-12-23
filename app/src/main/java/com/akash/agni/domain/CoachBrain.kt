@@ -124,6 +124,11 @@ class CoachBrain(
         )
     }
 
+    /** The history covers eight weeks; after a longer break the comeback rule still has to know. */
+    private suspend fun lastStrengthBefore(date: LocalDate): LocalDate? =
+        pastSessions(db.workouts().sessionsOnce(0, date.toEpochDay() - 1), emptyList())
+            .filter { it.kind == SessionKind.STRENGTH }.maxOfOrNull { it.day }
+
     private fun history(date: LocalDate): Flow<List<PastSession>> {
         val from = date.toEpochDay() - UsualTime.WEEKS * 7
         val to = date.toEpochDay()
@@ -158,6 +163,7 @@ class CoachBrain(
                 minutesAvailable = wish?.minutes,
                 planWeek = week,
                 planFor = { Plan.forDate(it, overrides) },
+                lastStrength = lastStrengthBefore(date),
             )
         )
         return TodayPlan(date, planned, advice, usual, doneToday = sessions.any { it.day == date && it.completed }, week = week)
@@ -187,6 +193,7 @@ fun pastSessions(sessions: List<WorkoutSession>, sets: List<SetLog>): List<PastS
             endedAt = Instant.ofEpochMilli(s.endedAt),
             sets = bySession[s.id].orEmpty().map { SetDone(it.exerciseId, it.setIndex, it.reps, it.weightKg, it.seconds, it.rir) },
             completed = s.completed,
+            imported = s.imported,
         )
     }
 }

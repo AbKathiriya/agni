@@ -117,6 +117,16 @@ class WearSync(
         }
     }
 
+    /** When the workout that the watch is recording now started, or null. */
+    suspend fun runningSince(): Long? = runCatching {
+        val items = Wearable.getDataClient(context).getDataItems(Uri.parse("wear://*" + WearPaths.RUNNING)).await()
+        try {
+            items.map { DataMapItem.fromDataItem(it).dataMap.getLong(WearPaths.KEY_STARTED) }.maxOrNull()
+        } finally {
+            items.release()
+        }
+    }.getOrNull()
+
     /**
      * Sends today's workout as the coach advises it, weight unit and starting weights to the watch. This runs at
      * each app start, so waiting watch workouts are saved here too.
@@ -139,7 +149,7 @@ class WearSync(
         val workout = brain.workoutFor(planValue)
         val hints = mutableMapOf<String, ExerciseHint>()
         suspend fun hint(b: Block, of: Workout?, planExercise: String) {
-            val p = prefillFor(db, s.weightUnit, b, now.week, of, guide()?.exercises?.get(b.exerciseId)?.startLb, planExercise)
+            val p = prefillFor(db, s.weightUnit, b, now.week, of, guide()?.exercises?.get(b.exerciseId)?.startLb, planExercise, now.advice.ease)
             hints[b.exerciseId] = ExerciseHint(p.weightKg, p.hint)
         }
         suspend fun hintAll(w: Workout, blocks: List<Block>) {

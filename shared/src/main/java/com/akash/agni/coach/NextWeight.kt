@@ -11,6 +11,9 @@ import java.time.LocalDate
 import kotlin.math.floor
 import kotlin.math.roundToInt
 
+/** How the day changes the weight: no step up on a lighter day, one real step down after a long break. */
+enum class Ease { NORMAL, HOLD, STEP_DOWN }
+
 /**
  * What to lift next: reps first, weight only when the next step is small enough, never more than one step.
  * For dumbbells the rep goal depends on the weight, because 5 lb on top of 20 lb is a 25% jump.
@@ -38,6 +41,8 @@ object NextWeight {
         /** True while you only have to collect reps; [upKg] then is the weight after the goal, 0 for none. */
         val building: Boolean = false,
         val upKg: Double = 0.0,
+        /** An easier day or week: no more reps than last time. */
+        val easy: Boolean = false,
     ) {
         /** [setNumber] starts at 1. */
         fun repsFor(setNumber: Int): Int = reps.getOrElse(setNumber - 1) { reps.last() }
@@ -70,9 +75,20 @@ object NextWeight {
 
     /**
      * For the next session. [block] is today's block; [repShift] comes from [Progression.repShift];
-     * [hold] keeps the weight (easier week).
+     * [hold] keeps the weight (easier week), and [ease] follows the coach's advice for the day.
      */
-    fun next(history: List<Day>, block: Block, unit: WeightUnit, repShift: Int = 0, hold: Boolean = false): Next {
+    fun next(
+        history: List<Day>, block: Block, unit: WeightUnit, repShift: Int = 0, hold: Boolean = false, ease: Ease = Ease.NORMAL,
+    ): Next {
+        val next = rule(history, block, unit, repShift, hold, ease)
+        if (!hold && ease == Ease.NORMAL || next.step == Step.FIRST) return next
+        // Exercises without a weight have no rule of their own for an easier day.
+        return if (next.building || next.swapTo != null || next.weightKg <= 0.0)
+            next.copy(reason = "Lighter day. The same reps as last time.", swapTo = null, building = false, easy = true)
+        else next.copy(easy = true)
+    }
+
+    private fun rule(history: List<Day>, block: Block, unit: WeightUnit, repShift: Int, hold: Boolean, ease: Ease): Next {
         val load = block.exercise.load
         if (block.kind != Kind.REPS) return Next(0.0, listOf(0), 0, Step.SAME, "Same as last time.")
         val days = history.sortedBy { it.date }.map { d -> d.sets.filter { it.isReal && it.reps > 0 } }.filter { it.isNotEmpty() }
@@ -109,6 +125,10 @@ object NextWeight {
         val twice = before != null && before.last().weightKg == last.last().weightKg &&
             sets.any { it.reps < block.repsMin } && before.any { it.reps < block.repsMin }
         val lower = now - step
+        if (ease == Ease.STEP_DOWN) return if (lower >= step - 0.01) Next(
+            kg(lower), listOf(block.repsMin), goal, Step.DOWN,
+            "Easing back in. Use ${show(minOf(lower, max))}, one step lighter than last time.",
+        ) else Next(kg(now), listOf(block.repsMin), goal, Step.SAME, "Easing back in. Stay at ${show(minOf(now, max))}.")
         if ((emptyTank || twice) && lower >= step - 0.01) return Next(
             kg(lower), listOf(block.repsMin), goal, Step.DOWN,
             "You did $did. Go down to ${show(minOf(lower, max))} and get at least ${block.repsMin}.",
@@ -118,6 +138,7 @@ object NextWeight {
         val up = now + step
         return when {
             hold -> Next(kg(now), lastReps, goal, Step.SAME, "Easier week. Stay at ${show(minOf(now, max))}.")
+            ease == Ease.HOLD -> Next(kg(now), lastReps, goal, Step.SAME, "Lighter day. Stay at ${show(minOf(now, max))}.")
             reached && up > max + 0.01 -> heaviest(block, max, lastReps, goal, unit)
             reached -> Next(
                 kg(up), listOf(block.repsMin), goal, Step.UP,

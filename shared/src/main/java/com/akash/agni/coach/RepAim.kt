@@ -16,14 +16,18 @@ object RepAim {
      * What [NextWeight] concluded. [building] is true while you collect reps towards [goal]; [upKg] is the weight
      * that follows the goal, 0 when there is none.
      */
-    data class Coaching(val text: String?, val goal: Int, val upKg: Double = 0.0, val building: Boolean = false)
+    data class Coaching(
+        val text: String?, val goal: Int, val upKg: Double = 0.0, val building: Boolean = false, val easy: Boolean = false,
+    )
 
     /**
      * One more than [last], two more when you then had 3 or more left, never above [goal] or below [bottom].
-     * The first time, and with a heavier weight than [last] had, it is [bottom].
+     * The first time, and with a heavier weight than [last] had, it is [bottom]. On an [easy] day it is what you
+     * did last time, or [bottom] with a lighter weight.
      */
-    fun aim(last: Before?, weightKg: Double, bottom: Int, goal: Int): Int {
+    fun aim(last: Before?, weightKg: Double, bottom: Int, goal: Int, easy: Boolean = false): Int {
         if (last == null || last.reps <= 0 || weightKg > last.weightKg + .01) return bottom
+        if (easy) return if (weightKg < last.weightKg - .01) bottom else last.reps.coerceIn(bottom, maxOf(bottom, goal))
         val more = if ((last.rir ?: 0) >= 3) 2 else 1
         return (last.reps + more).coerceIn(bottom, maxOf(bottom, goal))
     }

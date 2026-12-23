@@ -42,6 +42,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowAlarmManager
 
 /** The gym alerts on the phone, with a clock of the test's own. SDK 33: notifications need the permission. */
 @RunWith(RobolectricTestRunner::class)
@@ -56,6 +57,7 @@ class CoachAlertsTest {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var zone: ZoneId = ZoneId.of("America/Los_Angeles")
     private var running = false
+    private var watchStarted: Long? = null
     /** Monday, a leg day. */
     private val monday = LocalDate.of(2027, 1, 4)
     private var now: Instant = at(monday, 9)
@@ -74,7 +76,7 @@ class CoachAlertsTest {
         )
     }
     private val alerts by lazy {
-        CoachAlerts(app, t.db, t.settings, brain, Schedule(t.settings), today, scope, { running }, { now }, { zone })
+        CoachAlerts(app, t.db, t.settings, brain, Schedule(t.settings), today, scope, { running }, { now }, { zone }, { watchStarted })
     }
 
     private val notifications get() = shadowOf(app.getSystemService(NotificationManager::class.java))
@@ -318,5 +320,65 @@ class CoachAlertsTest {
             alerts.timeChosen()
         }
         assertEquals(at(monday, 11, 15), alarm())
+    }
+
+    private fun nextAlarm() = shadowOf(app.getSystemService(AlarmManager::class.java)).scheduledAlarms.single()
+    private val extras = "android-support-nav:controller:deepLinkExtras"
+
+    @Test
+    fun theAlarmIsExactWhenAndroidAllowsIt() {
+        ShadowAlarmManager.setCanScheduleExactAlarms(true)
+        replan()
+        assertEquals(0L, nextAlarm().windowLengthMs)
+        assertTrue(nextAlarm().isAllowWhileIdle)
+        ShadowAlarmManager.setCanScheduleExactAlarms(false)
+        replan()
+        assertTrue(nextAlarm().windowLengthMs != 0L)
+    }
+
+    @Test
+    fun aLateAlarmStillSendsTheFirstAlert() {
+        ring(monday, 18, 40)
+        assertEquals("GYM_SOON", log().single().kind)
+    }
+
+    @Test
+    fun startOpensTodayWhenTheAdviceHasChanged() {
+        ring(monday, 17, 45)
+        val start = press(gym, "Start")
+        runBlocking { Schedule(t.settings).set(monday, Plan.upperConditioning) }
+        runBlocking { alerts.opened(start)!!.join() }
+        assertNull(start.getBundleExtra(extras))
+        assertNull(start.getIntArrayExtra("android-support-nav:controller:deepLinkIds"))
+        assertEquals("START", log().single().response)
+    }
+
+    @Test
+    fun startStillOpensThePlayerWhenNothingChanged() {
+        ring(monday, 17, 45)
+        val start = press(gym, "Start")
+        runBlocking { alerts.opened(start)!!.join() }
+        assertEquals("lower_core", start.getBundleExtra(extras)!!.getString("plan"))
+    }
+
+    @Test
+    fun openingFromRecentsDoesNotPressTheButtonAgain() {
+        ring(monday, 17, 45)
+        val start = press(gym, "Start").addFlags(Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY)
+        assertNull(alerts.opened(start))
+        assertNull(start.getBundleExtra(extras))
+        assertNull(start.getIntArrayExtra("android-support-nav:controller:deepLinkIds"))
+    }
+
+    @Test
+    fun aWorkoutOnTheWatchStopsTheAlertsForThreeHoursAtMost() {
+        watchStarted = at(monday, 17, 30).toEpochMilli()
+        ring(monday, 17, 45)
+        assertNull(gym)
+        assertEquals("A workout is running.", runBlocking { alerts.whyNoAlert() })
+        assertEquals(at(monday, 20, 30), alarm())
+        watchStarted = at(monday, 12).toEpochMilli()
+        ring(monday, 17, 45)
+        assertNotNull(gym)
     }
 }

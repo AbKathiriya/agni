@@ -5,8 +5,10 @@ import android.content.Intent
 import android.net.Uri
 import androidx.activity.result.contract.ActivityResultContract
 import androidx.health.connect.client.HealthConnectClient
+import androidx.health.connect.client.HealthConnectFeatures
 import androidx.health.connect.client.PermissionController
 import androidx.health.connect.client.aggregate.AggregateMetric
+import androidx.health.connect.client.feature.ExperimentalFeatureAvailabilityApi
 import androidx.health.connect.client.permission.HealthPermission
 import androidx.health.connect.client.records.ActiveCaloriesBurnedRecord
 import androidx.health.connect.client.records.DistanceRecord
@@ -74,6 +76,14 @@ class HealthConnectManager(private val context: Context) {
 
     /** Optional, and asked for only by the coach settings, so it is not part of [permissions]. */
     val sleepPermission: String = HealthPermission.getReadPermission(SleepSessionRecord::class)
+
+    /** Sleep, and reading it in the background where Health Connect can give that, for alerts. */
+    @OptIn(ExperimentalFeatureAvailabilityApi::class)
+    fun sleepRequest(): Set<String> {
+        val background = client?.features?.getFeatureStatus(HealthConnectFeatures.FEATURE_READ_HEALTH_DATA_IN_BACKGROUND) ==
+            HealthConnectFeatures.FEATURE_STATUS_AVAILABLE
+        return setOfNotNull(sleepPermission, HealthPermission.PERMISSION_READ_HEALTH_DATA_IN_BACKGROUND.takeIf { background })
+    }
 
     suspend fun hasSleepPermission(): Boolean = has(sleepPermission)
 

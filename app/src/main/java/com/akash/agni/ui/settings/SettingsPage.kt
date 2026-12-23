@@ -1,13 +1,9 @@
 package com.akash.agni.ui.settings
 
-import android.content.Context
 import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.health.connect.client.HealthConnectClient
 import androidx.lifecycle.Lifecycle
@@ -20,6 +16,7 @@ import com.akash.agni.ui.AppNav
 import com.akash.agni.ui.LocalDark
 import com.akash.agni.ui.poster.PosterTheme
 import com.akash.agni.update.UpdateCard
+import kotlinx.coroutines.launch
 
 @Composable
 fun SettingsPage(nav: AppNav) {
@@ -30,8 +27,9 @@ fun SettingsPage(nav: AppNav) {
     val manager = context.container.health
     val permissions = rememberLauncherForActivityResult(manager.permissionContract()) { vm.refreshHealth() }
     // The workout screen's own speaker button stores the same value.
-    val coachPrefs = remember { context.getSharedPreferences("coach", Context.MODE_PRIVATE) }
-    var voiceOn by remember { mutableStateOf(coachPrefs.getBoolean("voice", true)) }
+    val store = context.container.settings
+    val voiceOn by store.coachVoice.collectAsStateWithLifecycle(initialValue = true)
+    val scope = context.container.scope
     // Also after coming back from Health Connect or the Play Store.
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { vm.refreshHealth() }
 
@@ -51,10 +49,7 @@ fun SettingsPage(nav: AppNav) {
                 }
             },
             voiceOn = voiceOn,
-            onVoice = { on ->
-                voiceOn = on
-                coachPrefs.edit().putBoolean("voice", on).apply()
-            },
+            onVoice = { on -> scope.launch { store.setCoachVoice(on) } },
             coach = { CoachSettingsCard() },
             data = { BackupCard() },
             updates = { UpdateCard(manual = true) },

@@ -31,6 +31,16 @@ class NextWeightTest {
         assertEquals(listOf(10), up.reps)
     }
 
+    @Test fun anEasyDayNeverAsksForMore() {
+        val bodyweight = NextWeight.next(listOf(day(0, 0.0, 9, 8, id = "dead_bug")), bug, WeightUnit.LB, ease = Ease.HOLD)
+        assertEquals("Lighter day. The same reps as last time.", bodyweight.reason)
+        assertTrue(bodyweight.easy && !bodyweight.building)
+        val held = NextWeight.next(listOf(day(0, 20.0, 20, 20, 20)), goblet, WeightUnit.LB, ease = Ease.HOLD)
+        assertEquals(20.0, pounds(held), 0.0)
+        assertTrue(held.easy)
+        assertTrue(!next(day(0, 20.0, 14, 13, 12)).easy)
+    }
+
     @Test fun theGoalDependsOnTheWeight() {
         assertEquals(listOf(20, 15, 15, 12, 12), listOf(20.0, 25.0, 30.0, 35.0, 50.0).map { NextWeight.dumbbellGoal(lb(it)) })
         assertEquals(20, NextWeight.dumbbellGoal(9.0))

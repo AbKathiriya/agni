@@ -4,6 +4,7 @@ import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
 import androidx.core.app.NotificationChannelCompat
 import androidx.core.app.NotificationCompat
@@ -21,6 +22,7 @@ import com.akash.agni.domain.CoachBrain
 import com.akash.agni.domain.Schedule
 import com.akash.agni.domain.Today
 import com.akash.agni.domain.TodayPlan
+import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -32,17 +34,18 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * The Android side of the gym alerts and the other reminders. What to send is decided by [AlertPlanner] and
  * [Reminders]; this arms one alarm for the next moment, and when it rings it reads everything again and sends
  * only if that is still right.
  *
- * The alarm is inexact (`setAndAllowWhileIdle`): a gym reminder that is some minutes late does no harm, so it
- * needs no exact alarm permission. A plain ten-minute window (`setWindow`) would wait out Doze, which can be
- * hours for a phone that lies still on a desk; this one is delivered during Doze too.
+ * The alarm is exact when Android allows it: an inexact one can come an hour late, after the moment for the
+ * alert has passed. Without the permission it is inexact but still delivered during Doze.
  *
  * The same alarm also rings at 4:05 each day, after the coach's day has started, to plan that day.
  */
@@ -57,6 +60,8 @@ class CoachAlerts(
     private val workoutRunning: () -> Boolean,
     private val now: () -> Instant = Instant::now,
     private val zone: () -> ZoneId = ZoneId::systemDefault,
+    /** When the workout that the watch records now started, or null. */
+    private val watchStartedAt: suspend () -> Long? = { null },
 ) {
     private val notifications = NotificationManagerCompat.from(context)
     private val alarms = context.getSystemService(AlarmManager::class.java)
@@ -83,6 +88,8 @@ class CoachAlerts(
         /** The planner's next gym alert, whether or not notifications are allowed. */
         val gym: PlannedAlert?,
         val reminders: List<Reminder>,
+        /** When a running watch workout stops counting as running. */
+        val watchUntil: Instant? = null,
     )
 
     private suspend fun read(): State {
@@ -98,13 +105,15 @@ class CoachAlerts(
             // A walk that the watch noticed by itself is not your training; a strength workout is.
             .filter { it.completed && (!it.imported || it.exerciseType in ActivityImporter.strengthTypes) }
             .mapTo(mutableSetOf()) { LocalDate.ofEpochDay(it.day) }
+        // A watch that never said that it ended must not silence the coach for good.
+        val watchUntil = watchStartedAt()?.let { Instant.ofEpochMilli(it).plus(WATCH_LIMIT) }?.takeIf { it > now }
         val context = AlertContext(
             now = now, zone = zone, advice = plan.advice, usual = plan.usual, log = sent, workoutDays = workoutDays,
-            workoutRunning = workoutRunning(),
+            workoutRunning = workoutRunning() || watchUntil != null,
             settings = AlertSettings(coach.gymAlerts, coach.quietFrom, coach.quietTo),
         )
         // Between midnight and 4:00 the advice is already tomorrow's: nothing is planned then.
-        if (day != date) return State(now, coach, plan, context, null, emptyList())
+        if (day != date) return State(now, coach, plan, context, null, emptyList(), watchUntil)
 
         val gym = AlertPlanner.next(context)
         val sentToday = log.filter { it.day == day.toEpochDay() }
@@ -119,7 +128,7 @@ class CoachAlerts(
             weighDays = db.measurements().all().first().filter { it.weightKg != null }.map { LocalDate.ofEpochDay(it.day) },
             sent = sentToday.mapNotNull { a -> ReminderKind.entries.firstOrNull { it.name == a.kind } }.toSet(),
         )
-        return State(now, coach, plan, context, gym, reminders)
+        return State(now, coach, plan, context, gym, reminders, watchUntil)
     }
 
     /** Arms the alarm for the next thing. Call after anything changes; it never sends by itself. */
@@ -139,9 +148,14 @@ class CoachAlerts(
 
     private fun arm(s: State) {
         if (s.context.workoutRunning || gymDay(s.now, s.context.zone) in s.context.workoutDays) notifications.cancel(ID_GYM)
-        val wanted = if (permitted()) listOfNotNull(s.gym?.at, s.reminders.firstOrNull()?.at) else emptyList()
+        val wanted = if (permitted()) listOfNotNull(s.gym?.at, s.reminders.firstOrNull()?.at, s.watchUntil) else emptyList()
         val at = maxOf((wanted + nextDayStart(s.now, s.context.zone)).min(), s.now.plusSeconds(1))
-        alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at.toEpochMilli(), broadcast(ALARM, 0))
+        val ring = broadcast(ALARM, 0)
+        if (Build.VERSION.SDK_INT < 31 || alarms.canScheduleExactAlarms()) {
+            alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at.toEpochMilli(), ring)
+        } else {
+            alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at.toEpochMilli(), ring)
+        }
     }
 
     private fun nextDayStart(now: Instant, zone: ZoneId): Instant {
@@ -233,16 +247,37 @@ class CoachAlerts(
     /** The app was opened; if an alert did that, note your answer. Call it before the screens are built. */
     fun opened(intent: Intent?): Job? {
         val response = intent?.getStringExtra(EXTRA_RESPONSE) ?: return null
-        if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return null
+        // Opened again from Recents: the alert's buttons were used already, and must not act twice.
+        if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) {
+            intent.removeExtra(EXTRA_RESPONSE)
+            intent.dropScreen()
+            return null
+        }
         intent.removeExtra(EXTRA_RESPONSE)
         val id = intent.getLongExtra(EXTRA_ALERT, 0)
         if (response == AlertResponse.SHORT.name) brain.adjust(SHORT_MINUTES, null)
+        if (response == AlertResponse.START.name || response == AlertResponse.SHORT.name) stayOnTodayIfChanged(intent)
         // A button does not close its notification by itself.
         if (response != AlertResponse.TAPPED.name) notifications.cancel(ID_GYM)
         return scope.launch {
             db.coach().respond(id, response)
             replan()
         }
+    }
+
+    /**
+     * The alert can be hours old. If the coach now advises something else, open Today, which says why, and not
+     * the old workout. This waits for the advice, because the screens read the intent as soon as they are built.
+     */
+    private fun stayOnTodayIfChanged(intent: Intent) {
+        val wanted = intent.getBundleExtra(NAV_EXTRAS)?.getString("plan") ?: return
+        val advice = runBlocking {
+            withTimeoutOrNull(ADVICE_WAIT_MS) {
+                brain.refresh()
+                brain.plan.first { it.date == today.now() }.advice
+            }
+        } ?: return
+        if (advice.workout == null || advice.planValue != wanted) intent.dropScreen()
     }
 
     /** Everything that reaches [CoachReceiver]. */
@@ -351,6 +386,8 @@ class CoachAlerts(
         /** Enough for the ignored count and the two moves a week. */
         private const val LOG_DAYS = 60L
         private const val TIMEOUT_MS = 6 * 60 * 60_000L
+        private const val ADVICE_WAIT_MS = 2_000L
+        private val WATCH_LIMIT: Duration = Duration.ofHours(3)
         private val PLAN_AT: LocalTime = LocalTime.of(DAY_STARTS_HOUR, 5)
         private const val FLAGS = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
 
@@ -365,6 +402,14 @@ class CoachAlerts(
     }
 }
 
+private const val NAV_IDS = "android-support-nav:controller:deepLinkIds"
+private const val NAV_EXTRAS = "android-support-nav:controller:deepLinkExtras"
+
+private fun Intent.dropScreen() {
+    removeExtra(NAV_IDS)
+    removeExtra(NAV_EXTRAS)
+}
+
 /**
  * Makes [intent][this] open the navigation route [route] of AgniNav (for the player with its [plan]). The
  * navigation reads this from the activity's intent when it builds its graph, so no route needs a link of its
@@ -374,8 +419,8 @@ class CoachAlerts(
 fun Intent.showScreen(route: String, plan: String? = null): Intent {
     fun id(route: String) = "android-app://androidx.navigation/$route".hashCode()
     // The graph itself (it has no route, so its id is 0), then the screen.
-    putExtra("android-support-nav:controller:deepLinkIds", intArrayOf(0, id(route)))
-    if (plan != null) putExtra("android-support-nav:controller:deepLinkExtras", Bundle().apply { putString("plan", plan) })
+    putExtra(NAV_IDS, intArrayOf(0, id(route)))
+    if (plan != null) putExtra(NAV_EXTRAS, Bundle().apply { putString("plan", plan) })
     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
     return this
 }

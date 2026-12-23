@@ -53,6 +53,8 @@ data class PastSession(
     val endedAt: Instant,
     val sets: List<SetDone> = emptyList(),
     val completed: Boolean = true,
+    /** Recorded by another app. A walk that a watch noticed by itself is such a session. */
+    val imported: Boolean = false,
 )
 
 /** A night owl's 00:30 workout still belongs to the evening before (judgement). */

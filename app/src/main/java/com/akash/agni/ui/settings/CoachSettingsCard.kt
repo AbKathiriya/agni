@@ -1,7 +1,13 @@
 package com.akash.agni.ui.settings
 
 import android.Manifest
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
+import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Build
+import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -39,8 +45,10 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import com.akash.agni.coach.CoachAlerts
 import com.akash.agni.coach.UsualTime
 import com.akash.agni.coach.clock
 import com.akash.agni.container
@@ -93,6 +101,34 @@ class CoachCardActions(
     val why: () -> Unit = {},
 )
 
+/** A time you set for yourself is used from then on, also when the app has learned another. */
+fun CoachSettings.withTime(which: CoachTime, time: LocalTime): CoachSettings = when (which) {
+    CoachTime.MINE -> copy(myTime = time, useMyTime = true)
+    CoachTime.QUIET_FROM -> copy(quietFrom = time)
+    CoachTime.QUIET_TO -> copy(quietTo = time)
+}
+
+/** Where "Allow notifications" has to go. */
+enum class NotificationFix { ASK, APP_SETTINGS, CHANNEL_SETTINGS }
+
+/** A permission question only helps from Android 13 on, while the permission is missing. */
+fun notificationFix(sdk: Int, granted: Boolean, channelOff: Boolean): NotificationFix = when {
+    sdk >= 33 && !granted -> NotificationFix.ASK
+    channelOff -> NotificationFix.CHANNEL_SETTINGS
+    else -> NotificationFix.APP_SETTINGS
+}
+
+private tailrec fun Context.activity(): Activity? =
+    this as? Activity ?: (this as? ContextWrapper)?.baseContext?.activity()
+
+private fun openNotificationSettings(context: Context, channel: Boolean) {
+    val intent = Intent(
+        if (channel) Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS else Settings.ACTION_APP_NOTIFICATION_SETTINGS
+    ).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    if (channel) intent.putExtra(Settings.EXTRA_CHANNEL_ID, CoachAlerts.CHANNEL)
+    runCatching { context.startActivity(intent) }
+}
+
 /** What the app has learned, weekday by weekday, without saying the same sentence twice. */
 fun usualSentences(byDay: List<UsualTime>, coach: CoachSettings): List<String> {
     val learned = byDay.filter { it.source != UsualTime.Source.CHOSEN }.map { it.sentence }.distinct()
@@ -107,6 +143,7 @@ fun usualSentences(byDay: List<UsualTime>, coach: CoachSettings): List<String> {
 /** The gym coach and reminder settings. Place it in the settings page. */
 @Composable
 fun CoachSettingsCard(modifier: Modifier = Modifier) {
+    val activity = LocalContext.current.activity()
     val context = LocalContext.current.applicationContext
     val c = context.container
     val scope = rememberCoroutineScope()
@@ -138,7 +175,11 @@ fun CoachSettingsCard(modifier: Modifier = Modifier) {
         why = null
     }
 
-    val notify = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+    val notify = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        // Refused for good: Android shows no question any more, so only its settings can help.
+        if (!granted && activity?.shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS) == false) {
+            openNotificationSettings(context, channel = false)
+        }
         resumes++
         c.scope.launch { c.coachAlerts.replan() }
     }
@@ -147,7 +188,14 @@ fun CoachSettingsCard(modifier: Modifier = Modifier) {
         c.brain.refresh()
     }
     fun allow() {
-        if (Build.VERSION.SDK_INT >= 33) notify.launch(Manifest.permission.POST_NOTIFICATIONS)
+        val granted = Build.VERSION.SDK_INT < 33 ||
+            context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+        val channelOff = NotificationManagerCompat.from(context).getNotificationChannelCompat(CoachAlerts.CHANNEL)
+            ?.importance == NotificationManagerCompat.IMPORTANCE_NONE
+        when (val fix = notificationFix(Build.VERSION.SDK_INT, granted, channelOff)) {
+            NotificationFix.ASK -> notify.launch(Manifest.permission.POST_NOTIFICATIONS)
+            else -> openNotificationSettings(context, fix == NotificationFix.CHANNEL_SETTINGS)
+        }
     }
     fun save(change: (CoachSettings) -> CoachSettings) {
         scope.launch { c.settings.updateCoach(change) }
@@ -168,13 +216,7 @@ fun CoachSettingsCard(modifier: Modifier = Modifier) {
             },
             setTime = { which, time ->
                 c.scope.launch {
-                    c.settings.updateCoach {
-                        when (which) {
-                            CoachTime.MINE -> it.copy(myTime = time)
-                            CoachTime.QUIET_FROM -> it.copy(quietFrom = time)
-                            CoachTime.QUIET_TO -> it.copy(quietTo = time)
-                        }
-                    }
+                    c.settings.updateCoach { it.withTime(which, time) }
                     if (which == CoachTime.MINE) c.coachAlerts.timeChosen()
                 }
             },
@@ -187,7 +229,7 @@ fun CoachSettingsCard(modifier: Modifier = Modifier) {
                 if (on && !permitted) allow()
             },
             allowNotifications = ::allow,
-            allowSleep = { health.launch(setOf(c.health.sleepPermission)) },
+            allowSleep = { health.launch(c.health.sleepRequest()) },
             better = { area -> scope.launch { c.pain.clear(area) } },
             why = { scope.launch { why = c.coachAlerts.whyNoAlert() } },
         ),

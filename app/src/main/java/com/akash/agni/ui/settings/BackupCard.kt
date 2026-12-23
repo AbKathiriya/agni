@@ -80,7 +80,11 @@ class BackupActions(
 fun BackupCard() {
     val context = LocalContext.current.applicationContext
     val c = context.container
-    val backup = remember { Backup(context, c.db, c.settings) { c.wear.pushToday() } }
+    val backup = remember { Backup(context, c.db, c.settings) {
+            // Neither the phone nor the file may have had a plan start: pin it now, not at the next launch.
+            c.settings.ensurePlanStart()
+            c.wear.pushToday()
+        } }
     val auto = remember { AutoBackup(context, c.settings, backup) }
     val state by BackupTask.state.collectAsStateWithLifecycle()
     val lastExport by c.settings.lastExportDay.collectAsStateWithLifecycle(initialValue = null)
