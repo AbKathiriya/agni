@@ -198,13 +198,19 @@ def phone():
     screenshot("learn")
     print(f"learn: {on_screen()}")
     play_to_first_set()
+    # The first one can be a warm-up set, which is not saved. Log one more.
+    tap(r"Start (set \d+|warm-up|now)", scrolls=0)
+    play_to_first_set()
     screenshot("rest")
     print(f"rest: {on_screen()}")
     tap("End workout", scrolls=0)
     tap("Finish early", scrolls=0)
     time.sleep(5)
     screenshot("done")
-    print(f"done: {on_screen()}")
+    done = on_screen()
+    print(f"done: {done}")
+    if "Nothing logged." in done:
+        fail("The workout was not saved.")
     tap("Close", scrolls=0)
     # A second start reads back everything written above.
     adb("shell", "am", "force-stop", PKG)
