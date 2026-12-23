@@ -28,7 +28,7 @@ import com.akash.agni.domain.food.Draft
 import com.akash.agni.domain.food.DraftLine
 import com.akash.agni.domain.food.plainNumber
 import com.akash.agni.domain.food.stepServings
-import com.akash.agni.ui.components.kcal
+import com.akash.agni.ui.poster.kcal
 import com.akash.agni.ui.poster.PillButton
 import com.akash.agni.ui.poster.PillStyle
 import com.akash.agni.ui.poster.PosterIcons

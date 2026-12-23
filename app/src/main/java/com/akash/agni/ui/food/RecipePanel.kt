@@ -25,7 +25,7 @@ import com.akash.agni.domain.food.RawFood
 import com.akash.agni.domain.food.RawFoods
 import com.akash.agni.domain.food.Recipes
 import com.akash.agni.domain.food.plainNumber
-import com.akash.agni.ui.components.kcal
+import com.akash.agni.ui.poster.kcal
 import com.akash.agni.ui.poster.PillButton
 import com.akash.agni.ui.poster.PillStyle
 import com.akash.agni.ui.poster.PosterIcons

@@ -110,7 +110,7 @@ Progress photos, barcode scanning, reminders/notifications, data export, watch t
 
 ## Fonts
 
-Space Grotesk and Inter are bundled under `res/font` (static weights cut from the Google Fonts variable files). Both are licensed under the SIL Open Font License 1.1.
+Anek Latin (a variable font) is bundled under `res/font`. It is licensed under the SIL Open Font License 1.1.
 
 ## Screenshots
 

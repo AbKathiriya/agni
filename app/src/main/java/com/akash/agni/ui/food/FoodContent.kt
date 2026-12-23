@@ -41,7 +41,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.akash.agni.domain.food.overLine
-import com.akash.agni.ui.components.commas
+import com.akash.agni.ui.poster.commas
 import com.akash.agni.ui.poster.MeterBar
 import com.akash.agni.ui.poster.PillButton
 import com.akash.agni.ui.poster.PillStyle

@@ -17,11 +17,12 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.toArgb
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.akash.agni.data.DayKind
 import com.akash.agni.data.ThemeMode
 import com.akash.agni.ui.AgniNav
 import com.akash.agni.ui.LocalDark
 import com.akash.agni.ui.poster.PosterColors
-import com.akash.agni.ui.theme.AgniTheme
+import com.akash.agni.ui.poster.PosterTheme
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -47,7 +48,8 @@ class MainActivity : ComponentActivity() {
                 window.setBackgroundDrawable(ColorDrawable(if (dark) PosterColors.Ink.toArgb() else Color.WHITE))
                 onDispose {}
             }
-            AgniTheme(settings.themeMode) {
+            // Each screen sets the color of its day; this one is for dialogs that stand outside a screen.
+            PosterTheme(DayKind.REST, dark) {
                 CompositionLocalProvider(LocalDark provides dark) { AgniNav() }
             }
         }

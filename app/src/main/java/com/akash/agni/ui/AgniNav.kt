@@ -68,7 +68,3 @@ fun AgniNav() {
         }
     }
 }
-
-/** Old names, used only by the screens that the new design replaces. Delete them with the last old screen. */
-fun NavHostController.goTab(route: String) = navigate(if (route == "workout") "week" else if (route == "rewards" || route == "progress") "you" else route) { launchSingleTop = true }
-fun NavHostController.startWorkout(workoutId: String) = navigate("player/$workoutId") { launchSingleTop = true }
