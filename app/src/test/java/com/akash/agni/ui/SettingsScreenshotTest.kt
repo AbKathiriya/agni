@@ -18,6 +18,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -131,7 +132,8 @@ class SettingsScreenshotTest {
         show { Page() }
         compose.onNode(hasSetTextAction() and hasText("Protein a day")).performScrollTo().performClick()
         compose.waitForIdle()
-        shoot("settings_focused")
+        // The cursor handle is a window of its own; the page is the first one.
+        compose.onAllNodes(isRoot())[0].captureRoboImage("src/test/screenshots/settings_focused.png")
     }
 
     @Test
