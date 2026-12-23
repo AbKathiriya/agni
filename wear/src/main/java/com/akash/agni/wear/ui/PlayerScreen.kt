@@ -1,5 +1,6 @@
 package com.akash.agni.wear.ui
 
+import android.os.SystemClock
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -66,6 +67,7 @@ interface PlayerActions {
     fun togglePause() {}
     fun skipExercise() {}
     fun previousExercise() {}
+    fun undoLastSet() {}
     fun swap(exerciseId: String) {}
     fun rate(repsLeft: Int) {}
     fun finish() {}
@@ -84,6 +86,7 @@ private class ServiceActions(private val ui: WorkoutUi, private val onClose: () 
     override fun togglePause() = WorkoutService.act(SessionEngine::togglePause)
     override fun skipExercise() = WorkoutService.act(SessionEngine::skipExercise)
     override fun previousExercise() = WorkoutService.act(SessionEngine::previousExercise)
+    override fun undoLastSet() = WorkoutService.act(SessionEngine::undoLastSet)
     override fun swap(exerciseId: String) = WorkoutService.swap(exerciseId)
     override fun rate(repsLeft: Int) = WorkoutService.act { x, _ -> SessionEngine.rateLast(x, repsLeft) }
     override fun finish() = WorkoutService.act(SessionEngine::finish)
@@ -112,8 +115,29 @@ fun PlayerScreen(ui: WorkoutUi, onClose: () -> Unit) {
 }
 
 @Composable
-fun PlayerContent(ui: WorkoutUi, now: Long, act: PlayerActions, initial: Overlay = Overlay.NONE) {
+fun PlayerContent(
+    ui: WorkoutUi,
+    now: Long,
+    actions: PlayerActions,
+    initial: Overlay = Overlay.NONE,
+    uptime: () -> Long = SystemClock::uptimeMillis,
+) {
     val s = ui.session
+    val guard = remember { TapGuard() }
+    guard.shows(Triple(s.phase, s.blockIndex, s.set), uptime())
+    val act = object : PlayerActions by actions {
+        override fun done() {
+            if (guard.open(uptime())) actions.done()
+        }
+
+        override fun skipRest() {
+            if (guard.open(uptime())) actions.skipRest()
+        }
+
+        override fun addRest() {
+            if (guard.open(uptime())) actions.addRest()
+        }
+    }
     // An overlay belongs to the set it was opened in.
     var overlay by remember(s.phase, s.blockIndex, s.set) { mutableStateOf(initial) }
     val close = { overlay = Overlay.NONE }
@@ -122,7 +146,8 @@ fun PlayerContent(ui: WorkoutUi, now: Long, act: PlayerActions, initial: Overlay
         Box(Modifier.fillMaxSize().background(WatchColors.Night)) {
             if (overlay != Overlay.NONE) BackHandler(onBack = close)
             when {
-                s.phase == Phase.DONE -> SummaryScreen(ui.summary, act)
+                // A discarded workout keeps the phase it was left in, so the summary decides first.
+                ui.summary != null || s.phase == Phase.DONE -> SummaryScreen(ui.summary, act)
                 notice != null -> AskScreen(notice) { Choice("OK", primary = true) { act.dismissNotice() } }
                 overlay == Overlay.END -> EndConfirm(act, close)
                 overlay == Overlay.BUSY -> SwapScreen(s.shownBlock, act, close)
@@ -173,6 +198,7 @@ private fun RepsScreen(ui: WorkoutUi, act: PlayerActions, open: (Overlay) -> Uni
             Text(targetLabel(s.set, b), style = WatchType.text(14.sp, 500), color = WatchColors.Lilac)
             PillButton("Change reps or weight", { open(Overlay.ADJUST) }, Modifier.fillMaxWidth())
             if (b.swaps.isNotEmpty()) PillButton("Busy?", { open(Overlay.BUSY) }, Modifier.fillMaxWidth())
+            if (s.sets.isNotEmpty()) PillButton("Undo last set", { act.undoLastSet() }, Modifier.fillMaxWidth())
             PillButton("Skip exercise", { act.skipExercise() }, Modifier.fillMaxWidth())
             if (s.blockIndex > 0) PillButton("Previous exercise", { act.previousExercise() }, Modifier.fillMaxWidth())
             PillButton("End workout", { open(Overlay.END) }, Modifier.fillMaxWidth())
@@ -473,10 +499,14 @@ private fun RepsLeftScreen(act: PlayerActions, onDone: () -> Unit) {
 
 @Composable
 private fun EndConfirm(act: PlayerActions, onCancel: () -> Unit) {
+    var confirmDiscard by remember { mutableStateOf(false) }
     AskScreen("End workout?") {
         Choice("Save and end", primary = true) { act.finish() }
         Choice("Keep going") { onCancel() }
-        Choice("Discard", secondary = "Nothing is saved") { act.discard() }
+        Choice(if (confirmDiscard) "Tap again to discard" else "Discard", secondary = "Nothing is saved") {
+            if (confirmDiscard) act.discard()
+            confirmDiscard = !confirmDiscard
+        }
     }
 }
 

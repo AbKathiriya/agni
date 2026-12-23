@@ -180,6 +180,8 @@ def phone():
 def watch_log_a_set():
     """Goes past timed blocks and rests until a set can be logged."""
     for _ in range(8):
+        # The emulator has no heart rate sensor to start, and the app says so.
+        tap("OK", required=False, scrolls=0)
         if tap("Set done", required=False, scrolls=0):
             return
         if not (tap("Done", required=False, scrolls=0) or tap("Skip( exercise)?", required=False, scrolls=2)):

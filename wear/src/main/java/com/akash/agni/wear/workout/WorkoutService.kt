@@ -247,7 +247,9 @@ class WorkoutService : LifecycleService() {
         )
         tracker = t
         lifecycleScope.launch {
-            val ok = when (recordingAction(ExerciseTracker.owner(this@WorkoutService), resumed, takeOver)) {
+            // No answer counts as nobody: measuring starts, and says so itself if it fails.
+            val owner = ownerWithin { ExerciseTracker.owner(this@WorkoutService) } ?: Owner.NONE
+            val ok = when (recordingAction(owner, resumed, takeOver)) {
                 Recording.ATTACH -> t.attach()
                 Recording.SKIP -> false.also { heartLost(LOST) }
                 Recording.START -> {
