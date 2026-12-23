@@ -24,6 +24,9 @@ jobs:
           java-version: 17
 
       - uses: gradle/actions/setup-gradle@v4
+        with:
+          # Branches keep their own cache. Without it each push downloads everything, and Maven Central answers 429.
+          cache-read-only: false
 
       # compareRoborazziDebug makes the screenshot tests draw the screens (testDebugUnitTest alone skips the
       # capture) and writes a diff image where a screen differs from its baseline. A diff does not fail the run.
