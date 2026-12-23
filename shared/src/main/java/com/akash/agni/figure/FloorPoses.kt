@@ -124,7 +124,6 @@ internal object FloorPoses {
     private fun sidePlank(t: Float): Pose {
         val an = v(-44, ankleHeight(162f))
         val el = v(30, 3.4)
-        val low = v(12, 8.5)
         // At the top the body is one line; on the way down the hips drop toward the mat.
         val topSh = el + v(0, Bones.UPPER_ARM)
         val hipLow = 8.5f
@@ -134,7 +133,7 @@ internal object FloorPoses {
         val legs = (Bones.THIGH + Bones.SHIN) * .999f
         var tilt = 0f
         var sh = topSh
-        var hip = low
+        var hip = an
         repeat(6) {
             sh = pol(el, tilt, Bones.UPPER_ARM)
             hip = Vec(an.x + sqrt(legs * legs - (hipY - an.y) * (hipY - an.y)), hipY)
