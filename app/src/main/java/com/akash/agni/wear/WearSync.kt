@@ -3,13 +3,17 @@ package com.akash.agni.wear
 import android.content.Context
 import android.net.Uri
 import com.akash.agni.data.AgniDatabase
+import com.akash.agni.data.Block
+import com.akash.agni.data.Guide
 import com.akash.agni.data.Kind
 import com.akash.agni.data.Plan
 import com.akash.agni.data.SetLog
 import com.akash.agni.data.SettingsStore
 import com.akash.agni.data.Workout
+import com.akash.agni.domain.CoachBrain
 import com.akash.agni.domain.Engine
 import com.akash.agni.domain.SessionSaver
+import com.akash.agni.domain.Today
 import com.akash.agni.domain.prefillFor
 import com.akash.agni.domain.sameAgniWorkout
 import com.akash.agni.player.timerSec
@@ -29,7 +33,6 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.tasks.await
 import java.io.File
 import java.time.Instant
-import java.time.LocalDate
 import java.time.ZoneId
 
 /** A session data item that the watch is waiting to have saved. */
@@ -52,6 +55,8 @@ class WearSync(
     private val settings: SettingsStore,
     private val engine: Engine,
     private val sessions: SessionSaver,
+    private val brain: CoachBrain = CoachBrain(db, settings, Today()),
+    private val guide: () -> Guide? = { null },
 ) {
     private val importLock = Mutex()
 
@@ -111,32 +116,47 @@ class WearSync(
     }
 
     /**
-     * Sends today's plan, weight unit and starting weights to the watch. This runs at each app start, so
-     * waiting watch workouts are saved here too.
+     * Sends today's workout as the coach advises it, weight unit and starting weights to the watch. This runs at
+     * each app start, so waiting watch workouts are saved here too.
      */
     suspend fun pushToday() {
         importPending()
         runCatching {
-            val s = settings.settings.first()
-            val today = LocalDate.now()
-            val workout = Plan.forDate(today, s.planOverrides)
-            val hints = mutableMapOf<String, ExerciseHint>()
-            Plan.all.flatMap { it.blocks }.filter { it.kind == Kind.REPS }.distinctBy { it.exerciseId }.forEach { b ->
-                val p = prefillFor(db, s.weightUnit, b)
-                hints[b.exerciseId] = ExerciseHint(p.weightKg, p.hint)
-            }
-            val plan = WatchPlan(
-                day = today.toEpochDay(),
-                planValue = Plan.valueOf(workout),
-                unit = s.weightUnit.name,
-                doneToday = db.workouts().completedOn(today.toEpochDay()) > 0,
-                hints = hints,
-                sentAt = System.currentTimeMillis(),
-            )
             val req = PutDataMapRequest.create(WearPaths.TODAY)
-            req.dataMap.putString(WearPaths.KEY_JSON, WearCodec.encode(plan))
+            req.dataMap.putString(WearPaths.KEY_JSON, WearCodec.encode(todayPlan()))
             Wearable.getDataClient(context).putDataItem(req.asPutDataRequest().setUrgent()).await()
         }
+    }
+
+    /** What the watch gets: the same workout that the phone shows, with hints for every move and its swaps. */
+    suspend fun todayPlan(): WatchPlan {
+        val s = settings.settings.first()
+        val now = brain.plan.first()
+        val planValue = now.advice.planValue
+        val planned = Plan.fromValue(planValue)
+        val workout = brain.workoutFor(planValue)
+        val hints = mutableMapOf<String, ExerciseHint>()
+        suspend fun hint(b: Block, of: Workout?, planExercise: String) {
+            val p = prefillFor(db, s.weightUnit, b, now.week, of, guide()?.exercises?.get(b.exerciseId)?.startLb, planExercise)
+            hints[b.exerciseId] = ExerciseHint(p.weightKg, p.hint)
+        }
+        suspend fun hintAll(w: Workout, blocks: List<Block>) {
+            for (b in blocks.filter { it.kind == Kind.REPS }) {
+                for (id in listOf(b.exerciseId) + b.swaps) hint(b.copy(exerciseId = id, swaps = emptyList()), w, b.exerciseId)
+            }
+        }
+        // Every workout can be started on the watch; today's advised blocks come last and win.
+        Plan.all.forEach { hintAll(it, it.blocks) }
+        if (workout != null) hintAll(planned ?: workout, workout.blocks)
+        return WatchPlan(
+            day = now.date.toEpochDay(),
+            planValue = planValue,
+            unit = s.weightUnit.name,
+            doneToday = db.workouts().completedOn(now.date.toEpochDay()) > 0,
+            hints = hints,
+            sentAt = System.currentTimeMillis(),
+            blocks = workout?.blocks?.takeIf { it != planned?.blocks },
+        )
     }
 
     /**

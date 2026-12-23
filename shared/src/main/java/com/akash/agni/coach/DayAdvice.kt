@@ -24,6 +24,8 @@ data class AdviceInput(
     val sleepHours: Double? = null,
     val energy: Energy? = null,
     val painAreas: Set<String> = emptySet(),
+    /** What the form guide allows with these areas. Null = not known, and then pain means rest. */
+    val painLimits: PainLimits? = null,
     val sick: Boolean = false,
     val minutesAvailable: Int? = null,
     val planWeek: Int = 3,
@@ -74,6 +76,40 @@ object DayAdvice {
     }
 
     fun advise(input: AdviceInput): Advice {
+        val limits = input.painLimits
+        if (input.painAreas.isEmpty() || limits == null) return choose(input)
+        return aroundPain(input, choose(input.copy(painAreas = emptySet(), painLimits = null)), limits)
+    }
+
+    /** The day's advice without the moves that load what hurts; else a walk that is allowed; else rest. */
+    private fun aroundPain(input: AdviceInput, advice: Advice, limits: PainLimits): Advice {
+        val workout = advice.workout ?: return advice
+        val doctor = if (limits.old.isEmpty()) null else PainRules.doctor(limits.old)
+        val fitted = PainRules.fit(workout, limits)
+        if (fitted == workout) return if (doctor == null) advice else advice.copy(reason = "$doctor ${advice.reason}")
+        fun reason(then: String) = doctor ?: "${PainRules.hurts(input.painAreas)} $then"
+        if (fitted != null) {
+            val names = fitted.blocks.mapTo(mutableSetOf()) { it.exerciseId }
+            val gone = workout.blocks.filter { it.exerciseId !in names }.map { it.exercise.name.lowercase() }
+            return advice.copy(
+                workout = fitted, kind = AdviceKind.PAIN, headline = "Go gently.",
+                reason = reason("Moves that load it are left out."),
+                changes = if (gone.isEmpty()) advice.changes else listOf("Not today: ${gone.joinToString(", ")}."),
+            )
+        }
+        val walk = listOf(walk(EASY_WALK_MINUTES, "Easy walk"), Plan.longWalk)
+            .firstNotNullOfOrNull { PainRules.fit(it, limits) }
+            ?: return advice.copy(
+                workout = null, planValue = Plan.REST, kind = AdviceKind.PAIN, headline = "Rest well.",
+                reason = reason("Rest it today."), changes = emptyList(),
+            )
+        return advice.copy(
+            workout = walk, planValue = Plan.valueOf(walk), kind = AdviceKind.PAIN, headline = "Just walk.",
+            reason = reason("Walk at an easy pace."), changes = listOf("A walk instead of ${workout.title}."),
+        )
+    }
+
+    private fun choose(input: AdviceInput): Advice {
         val date = input.date
         val planned = input.planned
         val before = input.sessions.filter { it.day < date }

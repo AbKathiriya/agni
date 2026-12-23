@@ -14,6 +14,7 @@ import androidx.health.connect.client.records.ExerciseSessionRecord
 import androidx.health.connect.client.records.HeartRateRecord
 import androidx.health.connect.client.records.MealType
 import androidx.health.connect.client.records.NutritionRecord
+import androidx.health.connect.client.records.SleepSessionRecord
 import androidx.health.connect.client.records.StepsRecord
 import androidx.health.connect.client.records.TotalCaloriesBurnedRecord
 import androidx.health.connect.client.records.WeightRecord
@@ -24,6 +25,7 @@ import androidx.health.connect.client.request.ReadRecordsRequest
 import androidx.health.connect.client.time.TimeRangeFilter
 import androidx.health.connect.client.units.Energy
 import androidx.health.connect.client.units.Mass
+import com.akash.agni.coach.SleepHours
 import com.akash.agni.data.FoodLog
 import com.akash.agni.data.Meal
 import com.akash.agni.domain.MealTime
@@ -69,6 +71,24 @@ class HealthConnectManager(private val context: Context) {
         HealthPermission.getReadPermission(DistanceRecord::class),
         HealthPermission.getWritePermission(NutritionRecord::class),
     )
+
+    /** Optional, and asked for only by the coach settings, so it is not part of [permissions]. */
+    val sleepPermission: String = HealthPermission.getReadPermission(SleepSessionRecord::class)
+
+    suspend fun hasSleepPermission(): Boolean = has(sleepPermission)
+
+    /** Hours slept in the night that ended on [day]. Null when unknown: no permission, no record or an error. */
+    suspend fun lastNightSleepHours(day: LocalDate): Double? {
+        val c = client ?: return null
+        if (!has(sleepPermission)) return null
+        return runCatching {
+            val zone = ZoneId.systemDefault()
+            val from = day.minusDays(1).atTime(18, 0).atZone(zone).toInstant()
+            val to = day.atTime(14, 0).atZone(zone).toInstant()
+            val records = c.readRecords(ReadRecordsRequest(SleepSessionRecord::class, TimeRangeFilter.between(from, to))).records
+            SleepHours.of(records.map { it.startTime to it.endTime })
+        }.getOrNull()
+    }
 
     fun status(): Status = when (HealthConnectClient.getSdkStatus(context)) {
         HealthConnectClient.SDK_AVAILABLE -> Status.AVAILABLE

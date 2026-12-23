@@ -11,9 +11,9 @@ import androidx.sqlite.db.SupportSQLiteDatabase
     entities = [
         Food::class, FoodLog::class, SavedMeal::class, SavedMealItem::class,
         WorkoutSession::class, SetLog::class, Measurement::class, JournalEntry::class,
-        XpEvent::class, Reward::class, ExerciseMedia::class, DayRecord::class,
+        XpEvent::class, Reward::class, ExerciseMedia::class, DayRecord::class, CoachAlert::class, PainReport::class,
     ],
-    version = 3,
+    version = 4,
     exportSchema = true,
 )
 abstract class AgniDatabase : RoomDatabase() {
@@ -27,6 +27,7 @@ abstract class AgniDatabase : RoomDatabase() {
     abstract fun xp(): XpDao
     abstract fun rewards(): RewardDao
     abstract fun exerciseMedia(): ExerciseMediaDao
+    abstract fun coach(): CoachDao
 
     companion object {
         /** v2: imported workouts from Samsung Health / Health Connect. Keeps all existing data. */
@@ -53,9 +54,24 @@ abstract class AgniDatabase : RoomDatabase() {
             }
         }
 
+        /** v4: the coach's alert log and the pain log. Keeps all existing data. */
+        private val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS coach_alerts (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "at INTEGER NOT NULL DEFAULT 0, kind TEXT NOT NULL DEFAULT '', response TEXT NOT NULL DEFAULT 'NONE', " +
+                        "day INTEGER NOT NULL DEFAULT 0)"
+                )
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS pain_reports (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "day INTEGER NOT NULL DEFAULT 0, area TEXT NOT NULL DEFAULT '', exerciseId TEXT, clearedDay INTEGER)"
+                )
+            }
+        }
+
         fun build(context: Context): AgniDatabase =
             Room.databaseBuilder(context, AgniDatabase::class.java, "agni.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                 .build()
     }
 }
