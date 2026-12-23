@@ -92,12 +92,8 @@ class AdjustActions(
     val logActivity: () -> Unit = {},
 )
 
-/** How many moves are listed before "and N more", so that the Start button stays in sight. */
-private const val SHOWN_MOVES = 5
-
 @Composable
 fun AdjustContent(ui: AdjustUi, dark: Boolean, actions: AdjustActions = AdjustActions()) {
-    var all by rememberSaveable { mutableStateOf(false) }
     PosterTheme(ui.kind, dark) {
         val c = PosterTheme.colors
         PosterScaffold(
@@ -124,16 +120,7 @@ fun AdjustContent(ui: AdjustUi, dark: Boolean, actions: AdjustActions = AdjustAc
                     ui.note?.let {
                         Text(it, Modifier.padding(vertical = 4.dp), color = c.onSheetVariant, style = PosterType.detail)
                     }
-                    val short = !all && ui.moves.size > SHOWN_MOVES
-                    ui.moves.take(if (short) SHOWN_MOVES - 1 else ui.moves.size).forEach { ListRow(it.name, it.amount) }
-                    if (short) {
-                        ListRow("and ${ui.moves.size - SHOWN_MOVES + 1} more moves", null, onClick = { all = true })
-                    }
-                }
-                Spacer(Modifier.weight(1f))
-                if (ui.action != AdjustAction.NONE) {
-                    if (ui.action == AdjustAction.START) StartButton(ui.button, actions.go, Modifier.fillMaxWidth())
-                    else PillButton(ui.button, actions.go, Modifier.fillMaxWidth())
+                    ui.moves.forEach { ListRow(it.name, it.amount) }
                 }
             },
             below = {
@@ -141,6 +128,18 @@ fun AdjustContent(ui: AdjustUi, dark: Boolean, actions: AdjustActions = AdjustAc
                     SheetHeading("Do something else today")
                     ListRow("Swap days, play a sport or rest", null, onClick = actions.changeDay)
                     ListRow("Log an activity you did", null, onClick = actions.logActivity)
+                }
+            },
+            // Pinned, so that the list can be as long as it is and Start stays in sight.
+            bottomBar = if (ui.action == AdjustAction.NONE) null else {
+                {
+                    Column(
+                        Modifier.fillMaxWidth().background(c.sheet).navigationBarsPadding()
+                            .padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 12.dp),
+                    ) {
+                        if (ui.action == AdjustAction.START) StartButton(ui.button, actions.go, Modifier.fillMaxWidth())
+                        else PillButton(ui.button, actions.go, Modifier.fillMaxWidth())
+                    }
                 }
             },
         )

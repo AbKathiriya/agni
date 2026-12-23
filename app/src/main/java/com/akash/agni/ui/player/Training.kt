@@ -9,7 +9,7 @@ import com.akash.agni.data.Load
 import com.akash.agni.data.WeightUnit
 import com.akash.agni.data.oneDp
 import com.akash.agni.data.Block
-import kotlin.math.floor
+import com.akash.agni.domain.startRange
 import kotlin.math.roundToInt
 
 /** One set done before this workout, as far as the player needs it. */
@@ -20,6 +20,8 @@ data class Past(
     val reps: Int,
     val weightKg: Double,
     val seconds: Int,
+    /** "How many more could you do?" when you answered it. */
+    val rir: Int? = null,
 )
 
 /** How often you did an exercise, before the player stops showing how to do it first. */
@@ -54,20 +56,10 @@ fun lastTimeLine(history: List<Past>, exerciseId: String, set: Int, kind: Kind):
     }
 }
 
-/**
- * A careful first weight in your unit: the guide's pounds, rounded down to a weight that exists, so that a
- * guess is never heavier than what the guide says.
- */
+/** A careful first weight in your unit, rounded as [startRange] does it everywhere. */
 fun firstDayWeight(guide: ExerciseGuide?, unit: WeightUnit): String? {
     val w = guide?.startLb ?: return null
-    fun snap(lb: Int): Double {
-        val value = unit.fromKg(WeightUnit.LB.toKg(lb.toDouble()))
-        return floor(value / unit.step + 1e-6).coerceAtLeast(1.0) * unit.step
-    }
-    val low = snap(w.minLb)
-    val high = snap(w.maxLb)
-    val range = if (high > low) "${low.oneDp()} to ${high.oneDp()}" else low.oneDp()
-    return "First day: try $range ${unit.label}" + if (w.each) " in each hand." else "."
+    return "First day: try ${startRange(w, unit)}" + if (w.each) " in each hand." else "."
 }
 
 /** Whether [exerciseId] is lifted with a dumbbell in each hand. */

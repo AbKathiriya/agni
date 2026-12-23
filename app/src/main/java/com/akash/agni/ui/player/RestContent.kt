@@ -88,15 +88,16 @@ fun RestContent(ui: RestUi, canSwap: Boolean, voiceOn: Boolean, actions: RestAct
                             }
                             ui.painNote?.let { Text(it, Modifier.padding(top = 8.dp), style = PosterType.strong) }
                         }
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            PillButton("How?", actions.how, Modifier.weight(1f), PillStyle.Mist, height = 56.dp, fontSize = 16.sp, padding = 8.dp)
-                            if (canSwap) {
-                                PillButton("Busy", actions.busy, Modifier.weight(1f), PillStyle.Mist, height = 56.dp, fontSize = 16.sp, padding = 8.dp)
-                            }
-                            PillButton("It hurts", actions.hurt, Modifier.weight(1f), PillStyle.Mist, height = 56.dp, fontSize = 16.sp, padding = 8.dp)
-                        }
                     }
                 }
+            }
+            // Pinned, so that they are never below the fold.
+            Row(Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                PillButton("How?", actions.how, Modifier.weight(1f), PillStyle.Mist, height = 56.dp, fontSize = 16.sp, padding = 8.dp)
+                if (canSwap) {
+                    PillButton("Busy", actions.busy, Modifier.weight(1f), PillStyle.Mist, height = 56.dp, fontSize = 16.sp, padding = 8.dp)
+                }
+                PillButton("It hurts", actions.hurt, Modifier.weight(1f), PillStyle.Mist, height = 56.dp, fontSize = 16.sp, padding = 8.dp)
             }
             Row(
                 Modifier.navigationBarsPadding().padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 16.dp),

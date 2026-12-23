@@ -17,6 +17,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
@@ -58,14 +59,14 @@ fun CheckInDialog(
     onConfirm: (Double?, Double?, Double?, Double?, WeightUnit, LengthUnit) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    var wu by remember { mutableStateOf(initialWeightUnit) }
-    var lu by remember { mutableStateOf(initialLengthUnit) }
-    var weight by remember { mutableStateOf("") }
-    var waist by remember { mutableStateOf("") }
-    var hips by remember { mutableStateOf("") }
-    var thigh by remember { mutableStateOf("") }
+    var wu by rememberSaveable { mutableStateOf(initialWeightUnit) }
+    var lu by rememberSaveable { mutableStateOf(initialLengthUnit) }
+    var weight by rememberSaveable { mutableStateOf("") }
+    var waist by rememberSaveable { mutableStateOf("") }
+    var hips by rememberSaveable { mutableStateOf("") }
+    var thigh by rememberSaveable { mutableStateOf("") }
     // The values you were asked to check; "Save anyway" holds only while they stay the same.
-    var checked by remember { mutableStateOf<List<Double?>?>(null) }
+    var checked by rememberSaveable { mutableStateOf<List<Double?>?>(null) }
 
     // Switching units converts whatever is already typed, so nothing has to be re-entered.
     fun switchWeight(to: WeightUnit) {
@@ -118,7 +119,8 @@ fun CheckInDialog(
             TextButton(
                 enabled = CheckInInput.canSave(listOf(weight, waist, hips, thigh)),
                 onClick = {
-                    if (unusual.isNotEmpty() && !asking) checked = values
+                    // An ArrayList can be saved over a restart.
+                    if (unusual.isNotEmpty() && !asking) checked = ArrayList(values)
                     else onConfirm(values[0], values[1], values[2], values[3], wu, lu)
                 },
             ) { Text(if (asking) "Save anyway" else "Save") }

@@ -25,7 +25,7 @@ data class DoneUi(
 )
 
 /** The numbers of the saved workout; a null or 0 one is left off the screen. */
-data class Result(val minutes: Int, val sets: Int, val xp: Int, val avgHr: Int?, val completed: Boolean, val welcome: String? = null)
+data class Result(val minutes: Int, val sets: Int, val xp: Int, val avgHr: Int?, val completed: Boolean, val welcome: String? = null, val kcal: Int? = null)
 
 /**
  * The last seven days, ending [today]. A rest day counts as kept, a planned day with no finished workout as
@@ -81,6 +81,7 @@ fun doneUi(
             result.minutes.toString() to "minutes",
             result.sets.takeIf { it > 0 && kind != DayKind.WALK }?.let { it.toString() to if (it == 1) "set" else "sets" },
             result.avgHr?.let { it.toString() to "average pulse" },
+            result.kcal?.takeIf { it > 0 }?.let { it.toString() to "active kcal" },
             result.xp.takeIf { it > 0 }?.let { "+$it" to "XP" },
         ),
         week = weekMarks(today, if (result.completed) done + today else done, first, overrides),

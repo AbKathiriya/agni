@@ -39,9 +39,11 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
@@ -77,7 +79,8 @@ fun Stepper(
     ) {
         StepButton(PosterIcons.Minus, minusLabel, onMinus, minusEnabled)
         Column(
-            Modifier.weight(1f).semantics(mergeDescendants = true) {},
+            // Read out after a change, so that you hear what a press did.
+            Modifier.weight(1f).semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             PosterNumber(value, 36.sp, color = c.onSheet)

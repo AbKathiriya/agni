@@ -15,10 +15,12 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -53,10 +55,11 @@ fun LogActivityDialog(initialName: String, weightKg: Double, onDismiss: () -> Un
     val c = LocalContext.current.container
     val scope = rememberCoroutineScope()
     val today = c.today.now()
-    var back by remember { mutableLongStateOf(0L) }
-    var name by remember { mutableStateOf(initialName) }
-    var minutes by remember { mutableStateOf("60") }
-    var intensity by remember { mutableStateOf(intensities[1]) }
+    var back by rememberSaveable { mutableLongStateOf(0L) }
+    var name by rememberSaveable { mutableStateOf(initialName) }
+    var minutes by rememberSaveable { mutableStateOf("60") }
+    var level by rememberSaveable { mutableIntStateOf(1) }
+    val intensity = intensities[level]
     var saving by remember { mutableStateOf(false) }
     val date: LocalDate = today.minusDays(back)
     val mins = minutes.toIntOrNull() ?: 0
@@ -82,7 +85,7 @@ fun LogActivityDialog(initialName: String, weightKg: Double, onDismiss: () -> Un
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 )
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    intensities.forEach { PickChip(it.label, it == intensity, { intensity = it }) }
+                    intensities.forEachIndexed { i, it -> PickChip(it.label, i == level, { level = i }) }
                 }
                 Text("For example ${intensity.examples}.", color = PosterTheme.colors.onSheetVariant, style = PosterType.detail)
                 Text("About $kcal kcal", style = PosterType.strong)

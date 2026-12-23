@@ -2,6 +2,7 @@ package com.akash.agni.domain
 
 import com.akash.agni.coach.NextWeight
 import com.akash.agni.coach.Progression
+import com.akash.agni.coach.RepAim
 import com.akash.agni.coach.SetDone
 import com.akash.agni.data.AgniDatabase
 import com.akash.agni.data.Block
@@ -11,16 +12,20 @@ import com.akash.agni.data.SettingsStore
 import com.akash.agni.data.StartWeight
 import com.akash.agni.data.WeightUnit
 import com.akash.agni.data.Workout
-import com.akash.agni.data.oneDp
 import java.time.LocalDate
-import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.first
 
 /**
  * What a rep exercise starts with: the weight, the reason shown above it, and the reps to fill in set by set.
  * Used by the phone player and sent to the watch.
  */
-data class Prefill(val weightKg: Double, val hint: String?, val reps: List<Int> = emptyList()) {
+data class Prefill(
+    val weightKg: Double,
+    val hint: String?,
+    val reps: List<Int> = emptyList(),
+    /** What the phone player needs to say how many reps to aim for. */
+    val coaching: RepAim.Coaching? = null,
+) {
     /** [setNumber] starts at 1; 0 means no reps to suggest. */
     fun repsFor(setNumber: Int): Int = reps.getOrNull(setNumber - 1) ?: reps.lastOrNull() ?: 0
 }
@@ -63,14 +68,11 @@ suspend fun prefillFor(
     )
     val weighted = b.exercise.load.let { it == Load.DUMBBELL || it == Load.MACHINE || it == Load.CABLE }
     val hint = if (next.step == NextWeight.Step.FIRST && weighted && start != null) startHint(start, unit) else next.reason
-    return Prefill(next.weightKg, hint, next.reps)
+    return Prefill(next.weightKg, hint, next.reps, RepAim.Coaching(hint, next.goalReps, next.upKg, next.building))
 }
 
 /** "First time. Try 10 to 15 lb in each hand." */
 fun startHint(start: StartWeight, unit: WeightUnit): String {
-    fun show(lb: Int): String =
-        if (unit == WeightUnit.LB) "$lb" else ((WeightUnit.LB.toKg(lb.toDouble()) * 2).roundToInt() / 2.0).oneDp()
-    val range = if (start.minLb == start.maxLb) show(start.minLb) else "${show(start.minLb)} to ${show(start.maxLb)}"
     val each = if (start.each) " in each hand" else ""
-    return "First time. Try $range ${unit.label}$each. Go heavier if it is easy."
+    return "First time. Try ${startRange(start, unit)}$each. Go heavier if it is easy."
 }

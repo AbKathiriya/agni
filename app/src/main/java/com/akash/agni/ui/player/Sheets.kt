@@ -110,12 +110,23 @@ class MenuActions(
 )
 
 @Composable
-fun MenuSheet(paused: Boolean, canUndo: Boolean, canGoBack: Boolean, actions: MenuActions, onClose: () -> Unit) {
+fun MenuSheet(
+    paused: Boolean,
+    canUndo: Boolean,
+    canGoBack: Boolean,
+    actions: MenuActions,
+    elapsedSec: Int = 0,
+    onClose: () -> Unit,
+) {
     fun then(action: () -> Unit) = {
         onClose()
         action()
     }
     PlayerSheet("Workout", onClose) {
+        Text(
+            "%d:%02d so far".format(elapsedSec / 60, elapsedSec % 60),
+            color = PosterTheme.colors.onSheetVariant, style = PosterType.label,
+        )
         SheetButton(if (paused) "Resume" else "Pause", then(actions.pause))
         if (canUndo) SheetButton("Undo last set", then(actions.undo))
         if (canGoBack) SheetButton("Previous exercise", then(actions.previous))

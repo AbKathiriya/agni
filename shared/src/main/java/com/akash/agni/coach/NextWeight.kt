@@ -35,6 +35,9 @@ object NextWeight {
         val reason: String,
         /** A harder exercise to move to, when this one has no heavier or longer version left. */
         val swapTo: String? = null,
+        /** True while you only have to collect reps; [upKg] then is the weight after the goal, 0 for none. */
+        val building: Boolean = false,
+        val upKg: Double = 0.0,
     ) {
         /** [setNumber] starts at 1. */
         fun repsFor(setNumber: Int): Int = reps.getOrElse(setNumber - 1) { reps.last() }
@@ -120,13 +123,13 @@ object NextWeight {
                 kg(up), listOf(block.repsMin), goal, Step.UP,
                 "You did $did. Go up to ${show(up)} and start at ${block.repsMin}.",
             )
-            up > max + 0.01 -> Next(kg(now), lastReps, goal, Step.SAME, "You did $did. Aim for $goal on every set.")
+            up > max + 0.01 -> Next(kg(now), lastReps, goal, Step.SAME, "You did $did. Aim for $goal on every set.", building = true)
             sets.all { it.reps >= goal } && sets.size >= block.sets -> Next(
                 kg(now), lastReps, goal, Step.SAME, "You did $did. Go up when you have 1 rep left in the tank.",
             )
             else -> Next(
                 kg(now), lastReps, goal, Step.SAME,
-                "You did $did. Aim for $goal before you go up to ${show(up)}.",
+                "You did $did. Aim for $goal before you go up to ${show(up)}.", building = true, upKg = kg(up),
             )
         }
     }
@@ -167,7 +170,7 @@ object NextWeight {
                 "You did $did. Try the harder one: ${Exercises.byId.getValue(next).name.lowercase()}.", next,
             )
             reached -> Next(0.0, reps, top, Step.SAME, "You did $did. Go slower to make it harder.")
-            else -> Next(0.0, reps, top, Step.SAME, "You did $did. Aim for $top on every set.")
+            else -> Next(0.0, reps, top, Step.SAME, "You did $did. Aim for $top on every set.", building = true)
         }
     }
 

@@ -66,13 +66,13 @@ class PlayerFlowTest {
     @After
     fun tearDown() = scope.cancel()
 
-    private fun viewModel(): PlayerViewModel {
+    private fun viewModel(saved: SavedStateHandle = SavedStateHandle()): PlayerViewModel {
         val vm = ViewModelProvider(
             ViewModelStore(),
             viewModelFactory {
                 initializer {
                     PlayerViewModel(
-                        active, t.db, SavedStateHandle(), flowOf(WeightUnit.LB), { null }, "lower_core",
+                        active, t.db, saved, flowOf(WeightUnit.LB), { null }, "lower_core",
                         now = { clock }, pain = pain,
                     )
                 }
@@ -140,6 +140,16 @@ class PlayerFlowTest {
         vm.pauseFromMenu()
         vm.release()
         assertTrue(session.isPaused)
+    }
+
+    @Test
+    fun aPauseTheAppMadeDoesNotOutliveTheProcess() {
+        val saved = SavedStateHandle()
+        viewModel(saved).hold()
+        assertTrue(session.isPaused)
+        // The process dies with the panel open: a new player starts from what was saved.
+        viewModel(saved)
+        assertFalse(session.isPaused)
     }
 
     @Test

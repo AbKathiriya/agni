@@ -1,6 +1,7 @@
 package com.akash.agni.ui.you
 
 import android.content.Context
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -21,12 +23,15 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -67,13 +72,25 @@ import com.akash.agni.ui.poster.RoundIconButton
 import com.akash.agni.ui.poster.SegmentedTabs
 import com.akash.agni.ui.poster.SheetCard
 import com.akash.agni.ui.poster.SheetHeading
-import com.akash.agni.ui.poster.StatTile
 import java.text.NumberFormat
 import java.time.LocalDate
 import java.time.YearMonth
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
+
+/** Keeps the reward that is being edited over a rotation or a restart of the app. */
+internal val RewardSaver: Saver<Reward?, Any> = listSaver(
+    save = { r ->
+        if (r == null) emptyList() else listOf(r.id, r.title, r.goalType.name, r.target, r.createdDay, r.unlockedDay ?: -1L)
+    },
+    restore = {
+        Reward(
+            it[0] as Long, it[1] as String, GoalType.valueOf(it[2] as String), it[3] as Double, it[4] as Long,
+            (it[5] as Long).takeIf { day -> day >= 0 },
+        )
+    },
+)
 
 /** What the You screen can ask for. */
 data class YouCallbacks(
@@ -101,7 +118,7 @@ fun YouTab(nav: AppNav) {
 
     var reviewing by rememberSaveable { mutableStateOf(false) }
     var checking by rememberSaveable { mutableStateOf(false) }
-    var editing by remember { mutableStateOf<Reward?>(null) }
+    var editing by rememberSaveable(stateSaver = RewardSaver) { mutableStateOf<Reward?>(null) }
     var deleting by remember { mutableStateOf<Measurement?>(null) }
     val s = state
 
@@ -182,10 +199,10 @@ fun YouContent(state: YouState?, callbacks: YouCallbacks) {
     val month = state?.let { YearMonth.from(it.today).minusMonths(monthsBack.toLong()) }
     PosterPage(
         header = {
-            Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 10.dp, top = 22.dp, bottom = 16.dp)) {
+            Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 10.dp, top = 12.dp, bottom = 10.dp)) {
                 Box(Modifier.weight(1f)) {
                     if (state != null && month != null) {
-                        PosterTitle(monthTitle(state.workoutsIn(month), month, state.today), size = 58.sp, lineHeight = .9f)
+                        PosterTitle(monthTitle(state.workoutsIn(month), month, state.today), size = 48.sp, lineHeight = .9f)
                     }
                 }
                 RoundIconButton(PosterIcons.Gear, "Settings", callbacks.onSettings)
@@ -193,13 +210,12 @@ fun YouContent(state: YouState?, callbacks: YouCallbacks) {
         },
         bottomBar = { PosterNavBar(PosterTab.YOU, callbacks.onTab) },
         contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 24.dp),
-        contentArrangement = Arrangement.spacedBy(18.dp),
+        contentArrangement = Arrangement.spacedBy(12.dp),
     ) {
         if (state == null || month == null) return@PosterPage
         Month(state, month, onMonth = { monthsBack = (monthsBack + it).coerceAtLeast(0) })
         if (state.lifts.isNotEmpty()) Strength(state.lifts)
         Body(state, callbacks)
-        NextReward(state, callbacks)
         Column {
             ListRow("Your last week", null, onClick = callbacks.onReview)
             ListRow("Coach tips", null, onClick = callbacks.onTips)
@@ -226,7 +242,7 @@ private fun Month(state: YouState, month: YearMonth, onMonth: (Int) -> Unit) {
         monthGrid(month, state.today, state.startDay, state.info)
     }
     val earliest = YearMonth.from(minOf(state.startDay, state.workoutDays.minOrNull()?.let(LocalDate::ofEpochDay) ?: state.startDay))
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             listOf("M", "T", "W", "T", "F", "S", "S").forEach {
                 Text(it, Modifier.weight(1f), style = PosterType.caption, color = c.onSheetVariant, textAlign = TextAlign.Center)
@@ -237,9 +253,9 @@ private fun Month(state: YouState, month: YearMonth, onMonth: (Int) -> Unit) {
                 week.forEach { t ->
                     val cell = Modifier.weight(1f)
                     if (t == null) {
-                        Box(cell.height(44.dp))
+                        Box(cell.height(32.dp))
                     } else if (t.state == TileState.BEFORE) {
-                        Box(cell.height(44.dp).semantics { contentDescription = t.spoken }, contentAlignment = Alignment.Center) {
+                        Box(cell.height(32.dp).semantics { contentDescription = t.spoken }, contentAlignment = Alignment.Center) {
                             Text("${t.date.dayOfMonth}", style = PosterType.caption, color = c.onSheetVariant)
                         }
                     } else {
@@ -249,7 +265,7 @@ private fun Month(state: YouState, month: YearMonth, onMonth: (Int) -> Unit) {
                             TileState.OPEN -> DayState.MISSED
                             else -> DayState.UPCOMING
                         }
-                        DayTile(t.kind, look, cell, 44.dp, description = t.spoken)
+                        DayTile(t.kind, look, cell, 32.dp, description = t.spoken)
                     }
                 }
             }
@@ -273,7 +289,7 @@ private fun Month(state: YouState, month: YearMonth, onMonth: (Int) -> Unit) {
 @Composable
 private fun Strength(lifts: List<Lift>) {
     val c = PosterTheme.colors
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SheetHeading("Getting stronger")
         lifts.forEach { lift ->
             Column(Modifier.semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -283,8 +299,8 @@ private fun Strength(lifts: List<Lift>) {
                 }
                 // The first part is your first time, the yellow part what you added since. The numbers say it too.
                 Box(Modifier.clearAndSetSemantics {}) {
-                    MeterBar(lift.now, "", height = 14.dp, fill = PosterColors.Genda)
-                    MeterBar(minOf(lift.then, lift.now), "", height = 14.dp, track = androidx.compose.ui.graphics.Color.Transparent, fill = if (c.dark) PosterColors.Lilac else c.selected)
+                    MeterBar(lift.now, "", height = 10.dp, fill = PosterColors.Genda)
+                    MeterBar(minOf(lift.then, lift.now), "", height = 10.dp, track = androidx.compose.ui.graphics.Color.Transparent, fill = if (c.dark) PosterColors.Lilac else c.selected)
                 }
             }
         }
@@ -301,13 +317,13 @@ private fun Body(state: YouState, callbacks: YouCallbacks) {
         measure("Hips", values { it.hipsIn }, s::length),
         measure("Thigh", values { it.thighIn }, s::length),
     )
+    // Three in a row, then the reward, so that both are on the first screen. Large text gets two.
+    val rows = tiles.chunked(if (LocalDensity.current.fontScale > 1.15f) 2 else 3)
+    val columns = if (LocalDensity.current.fontScale > 1.15f) 2 else 3
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        tiles.chunked(2).forEach { pair ->
-            Row(Modifier.height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                pair.forEach { StatTile(it.value, it.detail, Modifier.weight(1f).fillMaxHeight()) }
-                if (pair.size == 1) Box(Modifier.weight(1f))
-            }
-        }
+        rows.firstOrNull()?.let { MeasureRow(it, columns) }
+        NextReward(state, callbacks)
+        rows.drop(1).forEach { MeasureRow(it, columns) }
         if (tiles.isEmpty()) {
             Text(
                 "Check in once a week, at the same time of day. The trend says more than any single day.",
@@ -315,6 +331,24 @@ private fun Body(state: YouState, callbacks: YouCallbacks) {
             )
         }
         PillButton("Check in", callbacks.onCheckIn, Modifier.fillMaxWidth())
+    }
+}
+
+@Composable
+private fun MeasureRow(tiles: List<Measure>, columns: Int) {
+    Row(Modifier.height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        tiles.forEach { tile ->
+            Column(
+                Modifier.weight(1f).fillMaxHeight()
+                    .background(PosterTheme.colors.mist, RoundedCornerShape(20.dp))
+                    .padding(10.dp)
+                    .semantics(mergeDescendants = true) {},
+            ) {
+                PosterNumber(tile.value, 28.sp)
+                Text(tile.detail, color = PosterTheme.colors.onSheetVariant, style = PosterType.text(13.sp, 500, 1.2f))
+            }
+        }
+        repeat(columns - tiles.size) { Box(Modifier.weight(1f)) }
     }
 }
 
