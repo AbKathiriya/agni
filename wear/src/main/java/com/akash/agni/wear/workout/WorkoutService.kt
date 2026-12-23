@@ -291,7 +291,8 @@ class WorkoutService : LifecycleService() {
         workout.apply(new, now)
         _ui.value = _ui.value?.copy(session = new)
         keepTime(new, now)
-        if (new.phase == Phase.DONE) conclude(workout, discarded = false)
+        // Ended before the first set: there is nothing to keep, as on the phone.
+        if (new.phase == Phase.DONE) if (new.sets.isEmpty()) discardWorkout() else conclude(workout, discarded = false)
     }
 
     private fun discardWorkout() {

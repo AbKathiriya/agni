@@ -24,6 +24,7 @@ class RationaleTest {
             .getPackageInfo(context.packageName, PackageManager.GET_PERMISSIONS)
             .requestedPermissions.orEmpty().filter { it.startsWith("android.permission.health.") }.toSet()
         assertEquals(declared, explained)
-        assertEquals(HealthConnectManager(context).permissions, explained)
+        val manager = HealthConnectManager(context)
+        assertEquals(manager.permissions + manager.sleepPermission, explained)
     }
 }

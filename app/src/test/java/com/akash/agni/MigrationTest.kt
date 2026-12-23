@@ -3,9 +3,11 @@ package com.akash.agni
 import android.app.Application
 import android.database.sqlite.SQLiteDatabase
 import com.akash.agni.data.AgniDatabase
+import com.akash.agni.data.CoachAlert
 import com.akash.agni.data.DayRecord
 import com.akash.agni.data.GoalType
 import com.akash.agni.data.Meal
+import com.akash.agni.data.PainReport
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
@@ -156,5 +158,40 @@ class MigrationTest {
         val record = DayRecord(20000, 1540, "lower_core", stepsMet = true)
         opened.dayRecords().put(record)
         assertEquals(record, opened.dayRecords().byDay(20000))
+    }
+
+    /** Version 3 as Room recorded it, opened by today's builder: the new tables arrive, the old rows stay. */
+    @Test
+    fun fromVersion3KeepsAllData() = runBlocking {
+        val schema = JSONObject(File("schemas/com.akash.agni.data.AgniDatabase/3.json").readText()).getJSONObject("database")
+        val entities = schema.getJSONArray("entities")
+        val file = context.getDatabasePath("agni.db")
+        file.parentFile!!.mkdirs()
+        SQLiteDatabase.openOrCreateDatabase(file, null).use { old ->
+            for (i in 0 until entities.length()) {
+                val entity = entities.getJSONObject(i)
+                val table = entity.getString("tableName")
+                fun String.named() = replace("\${TABLE_NAME}", table)
+                old.execSQL(entity.getString("createSql").named())
+                val indices = entity.optJSONArray("indices")
+                for (n in 0 until (indices?.length() ?: 0)) old.execSQL(indices!!.getJSONObject(n).getString("createSql").named())
+            }
+            rows.filterNot { it.startsWith("INSERT INTO workout_sessions") || it.startsWith("INSERT INTO set_logs") }.forEach(old::execSQL)
+            old.execSQL("INSERT INTO set_logs (id, sessionId, exerciseId, setIndex, reps, weightKg, seconds, day, rir) VALUES (1, 5, 'goblet_squat', 1, 12, 11.34, 0, 20000, 2)")
+            old.execSQL("INSERT INTO day_records (day, target, planValue) VALUES (20000, 1540, 'lower_core')")
+            old.version = 3
+        }
+
+        val opened = AgniDatabase.build(context).also { db = it }
+
+        assertEquals(2, opened.workouts().recentSets("goblet_squat").single().rir)
+        assertEquals(1540, opened.dayRecords().byDay(20000)!!.target)
+        assertEquals(300.0, opened.foodLogs().forRangeOnce(20000, 20000).single().kcal, 1e-9)
+        assertEquals(60, opened.xp().total().first())
+        assertEquals(0, opened.coach().alertsSince(0).size)
+        opened.coach().insertAlert(CoachAlert(at = 1, kind = "GYM_SOON", day = 20000))
+        opened.coach().insertPain(PainReport(day = 20000, area = "knee"))
+        assertEquals("NONE", opened.coach().alertsSince(0).single().response)
+        assertNull(opened.coach().activePainOnce().single().clearedDay)
     }
 }

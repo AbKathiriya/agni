@@ -1,5 +1,6 @@
 package com.akash.agni
 
+import android.content.Intent
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
@@ -26,6 +27,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        // Before the screens: "20 min" on an alert changes today's workout.
+        if (savedInstanceState == null) container.coachAlerts.opened(intent)
         val settingsFlow = container.settings.settings
         var loaded = false
         setContent {
@@ -61,5 +64,10 @@ class MainActivity : ComponentActivity() {
                 return true
             }
         })
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        container.coachAlerts.opened(intent)
     }
 }

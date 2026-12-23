@@ -11,6 +11,7 @@ import com.akash.agni.sync.WearCodec
 import com.akash.agni.wear.WaitingSession
 import com.akash.agni.wear.WatchItems
 import com.akash.agni.wear.WearSync
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -86,11 +87,27 @@ class WatchImportTest {
 
     @Test
     fun aWatchCopyOfAPhoneWorkoutOnlyAddsWhatIsMissing() = runBlocking {
-        t.add(session(day, "lower_core", millisAt(day, 10), millisAt(day, 10, 45), kcal = 250.0))
-        import(watchSession("lower_core", millisAt(day, 10, 2), millisAt(day, 10, 44)))
+        val id = t.add(session(day, "lower_core", millisAt(day, 10), millisAt(day, 10, 45), kcal = 250.0))
+        val watch = watchSession("lower_core", millisAt(day, 10, 2), millisAt(day, 10, 44))
+        t.add(*watch.sets.map { setLog("goblet_squat", day, 12, 20.0, it.setIndex, id) }.toTypedArray())
+        import(watch)
         val only = saved().single()
         assertEquals(120, only.avgHr)
         assertEquals(250.0, only.kcal!!, 0.0)
+        assertEquals(20.0, t.db.workouts().recentSets("goblet_squat").first().weightKg, 0.0)
+    }
+
+    @Test
+    fun oneSetOnThePhoneDoesNotHideTheWorkoutOnTheWatch() = runBlocking {
+        val id = t.add(session(day, "lower_core", millisAt(day, 10), millisAt(day, 10, 3), completed = false))
+        t.add(setLog("goblet_squat", day, 8, 5.0, 1, id))
+        val watch = watchSession("lower_core", millisAt(day, 10, 1), millisAt(day, 10, 44))
+        import(watch)
+        val only = saved().single()
+        assertTrue(only.completed)
+        assertEquals(millisAt(day, 10, 44), only.endedAt)
+        assertEquals(watch.sets.size, t.db.workouts().realSetCount(only.id))
+        assertEquals(60, t.db.xp().total().first())
     }
 
     @Test

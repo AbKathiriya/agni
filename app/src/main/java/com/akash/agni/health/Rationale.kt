@@ -25,6 +25,7 @@ val HEALTH_DATA_USES = listOf(
         "Weight", "Read and written, so that a weigh-in is entered only once.",
         listOf(read("WEIGHT"), write("WEIGHT")),
     ),
+    HealthDataUse("Sleep", "Read only if you allow it, so the coach knows about a short night.", listOf(read("SLEEP"))),
     HealthDataUse("Meals", "Written, so other apps see what you logged.", listOf(write("NUTRITION"))),
 )
 

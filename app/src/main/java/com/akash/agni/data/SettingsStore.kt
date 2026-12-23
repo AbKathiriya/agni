@@ -15,10 +15,12 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.akash.agni.backup.AutoBackupState
+import com.akash.agni.coach.UsualTime
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import java.time.LocalDate
+import java.time.LocalTime
 
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
 
@@ -35,11 +37,29 @@ data class Settings(
     val treatName: String = "Saturday thali",
     val treatKcal: Int = 400,
     val startDay: Long = LocalDate.now().toEpochDay(),
+    /** Days before this one keep the streak rule that was valid then, see [com.akash.agni.domain.DayFacts]. */
+    val rulesFromDay: Long = 0,
     val startWeightKg: Double = 80.0,
     val weightUnit: WeightUnit = WeightUnit.KG,
     val lengthUnit: LengthUnit = LengthUnit.IN,
     /** Per-date plan changes: epoch day -> workout id, "activity:<name>" or "rest". */
     val planOverrides: Map<Long, String> = emptyMap(),
+)
+
+/** The gym coach's choices. Gym alerts start when you say yes; the weekly weigh-in reminder starts on. */
+data class CoachSettings(
+    val gymAlerts: Boolean = false,
+    /** Use [myTime] also when the app has learned your usual time. */
+    val useMyTime: Boolean = false,
+    val myTime: LocalTime = UsualTime.DEFAULT,
+    val quietFrom: LocalTime = LocalTime.of(21, 30),
+    val quietTo: LocalTime = LocalTime.of(7, 0),
+    val mealReminder: Boolean = false,
+    val weighReminder: Boolean = true,
+    /** "Want a reminder...?" was answered, so it is not asked again. */
+    val offerAnswered: Boolean = false,
+    /** Ids of pain reports for which "Is it better?" was answered with "Not yet". */
+    val painAsked: Set<Long> = emptySet(),
 )
 
 private val Context.dataStore by preferencesDataStore("settings")
@@ -61,6 +81,7 @@ class SettingsStore(private val store: DataStore<Preferences>) {
         val treatName = stringPreferencesKey("treat_name")
         val treatKcal = intPreferencesKey("treat_kcal")
         val startDay = longPreferencesKey("start_day")
+        val rulesFrom = longPreferencesKey("rules_from_day")
         val startWeight = doublePreferencesKey("start_weight")
         val weightUnit = stringPreferencesKey("weight_unit")
         val lengthUnit = stringPreferencesKey("length_unit")
@@ -84,6 +105,7 @@ class SettingsStore(private val store: DataStore<Preferences>) {
             treatName = p[K.treatName] ?: d.treatName,
             treatKcal = p[K.treatKcal] ?: d.treatKcal,
             startDay = p[K.startDay] ?: d.startDay,
+            rulesFromDay = p[K.rulesFrom] ?: d.rulesFromDay,
             startWeightKg = p[K.startWeight] ?: d.startWeightKg,
             weightUnit = p[K.weightUnit]?.let { runCatching { WeightUnit.valueOf(it) }.getOrNull() } ?: d.weightUnit,
             lengthUnit = p[K.lengthUnit]?.let { runCatching { LengthUnit.valueOf(it) }.getOrNull() } ?: d.lengthUnit,
@@ -107,6 +129,7 @@ class SettingsStore(private val store: DataStore<Preferences>) {
         p[K.treatName] = s.treatName
         p[K.treatKcal] = s.treatKcal
         p[K.startDay] = s.startDay
+        if (s.rulesFromDay > 0) p[K.rulesFrom] = s.rulesFromDay
         p[K.startWeight] = s.startWeightKg
         p[K.weightUnit] = s.weightUnit.name
         p[K.lengthUnit] = s.lengthUnit.name
@@ -115,9 +138,16 @@ class SettingsStore(private val store: DataStore<Preferences>) {
             .joinToString("\n") { (day, v) -> "$day=" + v.replace("\n", " ") }
     }
 
-    /** Pins the start day on first launch so streaks and the calorie bank have a fixed origin. */
+    /**
+     * Pins the start day on first launch so streaks and the calorie bank have a fixed origin, and the first
+     * day of the current rules on the first launch of the build that brought them.
+     */
     suspend fun ensureStartDay() {
-        store.edit { p -> if (p[K.startDay] == null) p[K.startDay] = LocalDate.now().toEpochDay() }
+        store.edit { p ->
+            val today = LocalDate.now().toEpochDay()
+            if (p[K.startDay] == null) p[K.startDay] = today
+            if (p[K.rulesFrom] == null) p[K.rulesFrom] = today
+        }
     }
 
     suspend fun update(transform: (Settings) -> Settings) {
@@ -136,6 +166,41 @@ class SettingsStore(private val store: DataStore<Preferences>) {
 
     suspend fun ensurePlanStart() {
         store.edit { p -> if (p[longPreferencesKey(PLAN_START)] == null) p[longPreferencesKey(PLAN_START)] = LocalDate.now().toEpochDay() }
+    }
+
+    /** What you chose for the gym coach and the reminders. */
+    val coach: Flow<CoachSettings> = store.data.map(::readCoach)
+
+    suspend fun updateCoach(transform: (CoachSettings) -> CoachSettings) {
+        store.edit { p ->
+            val c = transform(readCoach(p))
+            p[booleanPreferencesKey("coach_gym_alerts")] = c.gymAlerts
+            p[booleanPreferencesKey("coach_use_my_time")] = c.useMyTime
+            p[intPreferencesKey("coach_my_time")] = c.myTime.toSecondOfDay() / 60
+            p[intPreferencesKey("coach_quiet_from")] = c.quietFrom.toSecondOfDay() / 60
+            p[intPreferencesKey("coach_quiet_to")] = c.quietTo.toSecondOfDay() / 60
+            p[booleanPreferencesKey("coach_meal_reminder")] = c.mealReminder
+            p[booleanPreferencesKey("coach_weigh_reminder")] = c.weighReminder
+            p[booleanPreferencesKey("coach_offer_answered")] = c.offerAnswered
+            p[stringSetPreferencesKey("coach_pain_asked")] = c.painAsked.map { it.toString() }.toSet()
+        }
+    }
+
+    private fun readCoach(p: Preferences): CoachSettings {
+        val d = CoachSettings()
+        fun time(key: String, default: LocalTime) =
+            p[intPreferencesKey(key)]?.let { LocalTime.ofSecondOfDay(it.coerceIn(0, 1439) * 60L) } ?: default
+        return CoachSettings(
+            gymAlerts = p[booleanPreferencesKey("coach_gym_alerts")] ?: d.gymAlerts,
+            useMyTime = p[booleanPreferencesKey("coach_use_my_time")] ?: d.useMyTime,
+            myTime = time("coach_my_time", d.myTime),
+            quietFrom = time("coach_quiet_from", d.quietFrom),
+            quietTo = time("coach_quiet_to", d.quietTo),
+            mealReminder = p[booleanPreferencesKey("coach_meal_reminder")] ?: d.mealReminder,
+            weighReminder = p[booleanPreferencesKey("coach_weigh_reminder")] ?: d.weighReminder,
+            offerAnswered = p[booleanPreferencesKey("coach_offer_answered")] ?: d.offerAnswered,
+            painAsked = p[stringSetPreferencesKey("coach_pain_asked")].orEmpty().mapNotNull { it.toLongOrNull() }.toSet(),
+        )
     }
 
     /** Every stored key with its typed value, for [Backup]; new keys are included by themselves. */
