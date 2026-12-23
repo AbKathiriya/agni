@@ -126,6 +126,8 @@ fun PosterScaffold(
     fieldHeight: Dp? = null,
     bottomBar: (@Composable () -> Unit)? = null,
     overlay: @Composable BoxScope.() -> Unit = {},
+    /** Height kept free under [text] for a wide (lying) athlete, which stands below all text. */
+    heroRoom: Dp = 0.dp,
     below: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
     val c = PosterTheme.colors
@@ -214,7 +216,7 @@ fun PosterScaffold(
                         actions != null -> act.height + floorGap.roundToPx()
                         else -> 32.dp.roundToPx()
                     }
-                    val need = headBottom + body.height + band + if (hasFloor) 8.dp.roundToPx() else 0
+                    val need = headBottom + body.height + heroRoom.roundToPx() + band + if (hasFloor) 8.dp.roundToPx() else 0
                     val field: Int
                     val sheetPlaced = if (sheet == null) {
                         field = maxOf(viewport, need)

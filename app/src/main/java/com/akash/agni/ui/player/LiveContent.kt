@@ -6,9 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -132,7 +130,6 @@ fun LiveContent(ui: LiveUi, voiceOn: Boolean, actions: LiveActions) {
                         style = PosterType.text(20.sp, 700, 1.2f),
                     )
                 }
-                if (wide) Spacer(Modifier.height(if (ui.mode == LiveMode.HOLD) 190.dp else 130.dp))
             }
         },
         hero = hero,
@@ -153,6 +150,7 @@ fun LiveContent(ui: LiveUi, voiceOn: Boolean, actions: LiveActions) {
             if (large) OtherButtons(ui, actions)
         },
         floorGap = 14.dp,
+        heroRoom = if (!wide) 0.dp else if (ui.mode == LiveMode.HOLD) 210.dp else 130.dp,
         actionsBottom = 12.dp,
         // The main button is pinned, so that large text or a small phone never pushes it off the screen.
         bottomBar = {
