@@ -21,15 +21,12 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.akash.agni.data.GoalType
 import com.akash.agni.data.Plan
-import com.akash.agni.data.Reward
 import com.akash.agni.data.Settings
 import com.akash.agni.data.ThemeMode
 import com.akash.agni.data.AccentPalette
 import com.akash.agni.domain.DayStatus
 import com.akash.agni.domain.Levels
-import com.akash.agni.domain.RewardProgress
 import com.akash.agni.domain.Snapshot
 import com.akash.agni.domain.Tip
 import com.akash.agni.domain.TipKind
@@ -44,7 +41,6 @@ import com.akash.agni.ui.components.SectionLabel
 import com.akash.agni.ui.theme.AgniTheme
 import com.akash.agni.ui.theme.NumberStyle
 import com.akash.agni.ui.today.TodayContent
-import com.akash.agni.ui.rewards.RewardsContent
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Rule
 import org.junit.Test
@@ -76,7 +72,7 @@ class ScreenshotTest {
             streak = 12, freezes = 2,
             history = (0L..27L).map { DayStatus(today.minusDays(27 - it), onTrack = it % 9 != 4L, usedFreeze = it == 13L) },
             level = Levels.of(420), measurements = emptyList(),
-            rewards = listOf(RewardProgress(Reward(title = "New shoes", goalType = GoalType.WAIST_DOWN_IN, target = 2.0, createdDay = 0), 1.4)),
+            rewards = emptyList(),
             workoutsDone = 14, todayWorkoutKcal = 0.0,
         )
     }
@@ -120,15 +116,6 @@ class ScreenshotTest {
     @Test fun voltLight() = today("palette_volt_light", ThemeMode.LIGHT, AccentPalette.VOLT)
     @Test fun auroraDark() = today("palette_aurora_dark", ThemeMode.DARK, AccentPalette.AURORA)
     @Test fun auroraLight() = today("palette_aurora_light", ThemeMode.LIGHT, AccentPalette.AURORA)
-    @Test fun pulseRewardsDark() = shoot("palette_pulse_rewards_dark", ThemeMode.DARK, AccentPalette.PULSE) { RewardsContent(snapshot()) }
-    @Test fun voltRewardsDark() = shoot("palette_volt_rewards_dark", ThemeMode.DARK, AccentPalette.VOLT) { RewardsContent(snapshot()) }
-
-    @Test
-    fun rewardsDark() = shoot("rewards_dark", ThemeMode.DARK) { RewardsContent(snapshot()) }
-
-    @Test
-    fun rewardsLight() = shoot("rewards_light", ThemeMode.LIGHT) { RewardsContent(snapshot()) }
-
     @Test
     fun componentsDark() = shoot("components_dark", ThemeMode.DARK) { Gallery() }
 

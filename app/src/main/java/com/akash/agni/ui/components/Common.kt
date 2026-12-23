@@ -305,5 +305,3 @@ fun Double.short(): String {
     val r = (this * 10).roundToInt() / 10.0
     return if (abs(r - r.roundToInt()) < 1e-9) r.roundToInt().toString() else r.toString()
 }
-
-fun Double.signed(unit: String = ""): String = (if (this > 0) "+" else if (this < 0) "−" else "") + abs(this).short() + unit

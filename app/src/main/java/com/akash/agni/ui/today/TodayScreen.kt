@@ -74,8 +74,8 @@ import com.akash.agni.ui.goTab
 import com.akash.agni.ui.startWorkout
 import com.akash.agni.ui.theme.Agni
 import com.akash.agni.ui.theme.NumberStyle
-import com.akash.agni.ui.workout.ChangeDaySheet
-import com.akash.agni.ui.workout.LogActivityDialog
+import com.akash.agni.ui.week.ChangeDaySheet
+import com.akash.agni.ui.week.LogActivityDialog
 import com.akash.agni.update.UpdateCard
 import com.akash.agni.workout.ResumeCard
 import java.time.LocalTime
@@ -112,7 +112,7 @@ fun TodayScreen(nav: NavHostController) {
             UpdateCard(manual = false)
         },
     )
-    if (changingToday) ChangeDaySheet(s.today, s.settings.planOverrides, onDismiss = { changingToday = false })
+    if (changingToday) ChangeDaySheet(s.today, onDismiss = { changingToday = false })
     if (loggingToday) {
         LogActivityDialog(
             initialName = s.todaysWorkout?.takeIf { it.id == Plan.activity.id }?.title ?: "Badminton",
