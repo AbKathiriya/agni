@@ -138,13 +138,8 @@ class FigureTest {
     }
 
     @Test
-    fun everyLowerBodyCoreAndCardioExerciseHasAMotion() {
-        val upper = setOf(
-            "lat_pulldown", "band_pulldown", "chest_supported_row", "db_row", "trx_row", "cable_row", "db_bench",
-            "machine_chest_press", "incline_pushup", "knee_pushup", "pushup", "db_shoulder_press",
-            "machine_shoulder_press", "pallof_press",
-        )
-        for (e in Exercises.all) if (e.id !in upper) assertNotNull(e.id, ExercisePoses.motion(e.id))
+    fun everyExerciseHasAMotion() {
+        for (e in Exercises.all) assertNotNull(e.id, ExercisePoses.motion(e.id))
     }
 
     @Test

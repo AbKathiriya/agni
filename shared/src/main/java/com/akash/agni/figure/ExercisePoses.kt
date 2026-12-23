@@ -12,9 +12,9 @@ object ExercisePoses {
     fun motion(exerciseId: String): Motion? = cache.getOrPut(exerciseId) { build(exerciseId) }
 
     private fun build(id: String): Motion? =
-        LegPoses.motion(id) ?: FloorPoses.motion(id) ?: CardioPoses.motion(id)
+        LegPoses.motion(id) ?: FloorPoses.motion(id) ?: CardioPoses.motion(id) ?: PosesUpper.motion(id)
 
-    /** Every id this file and its tables draw, except the upper body moves. */
+    /** Every id that has a motion here; [PosesUpper] has the upper body ones. */
     val ids: List<String> = listOf(
         "goblet_squat", "db_rdl", "split_squat", "trx_split_squat", "cable_pull_through", "leg_curl", "leg_press",
         "walking_lunge", "step_up", "glute_bridge", "dead_bug", "plank", "side_plank", "bird_dog",
