@@ -27,7 +27,7 @@ suspend fun prefillFor(db: AgniDatabase, unit: WeightUnit, b: Block): Prefill {
         .map { (day, sets) ->
             NextWeight.Day(
                 LocalDate.ofEpochDay(day),
-                sets.map { SetDone(it.exerciseId, it.setIndex, it.reps, it.weightKg, it.seconds) }, // rir: set after merge
+                sets.map { SetDone(it.exerciseId, it.setIndex, it.reps, it.weightKg, it.seconds, it.rir) },
             )
         }
     val next = NextWeight.next(history, b, unit)

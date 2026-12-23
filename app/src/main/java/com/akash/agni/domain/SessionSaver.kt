@@ -14,7 +14,8 @@ import java.time.ZoneId
 /** The one place where a set of the player becomes a row. [SessionSaver] fills in the session id and day. */
 fun DoneSet.toSetLog(): SetLog = SetLog(
     sessionId = 0, exerciseId = exerciseId, setIndex = setIndex, reps = reps, weightKg = weightKg, seconds = seconds, day = 0,
-) // rir: set after merge
+    rir = rir,
+)
 
 /** Saves a finished workout (from the phone player or the watch): session, sets, XP and Health Connect. */
 class SessionSaver(
