@@ -61,7 +61,15 @@ def nodes():
         adb("shell", "uiautomator", "dump", "/sdcard/ui.xml", check=False)
         xml = adb("shell", "cat", "/sdcard/ui.xml", check=False)
         if xml.startswith("<?xml"):
-            return list(ET.fromstring(xml.encode()).iter("node"))
+            found = list(ET.fromstring(xml.encode()).iter("node"))
+            # A slow emulator can report that its own launcher hangs, and the dialog covers the app.
+            texts = [n.get("text", "") for n in found]
+            if any("isn't responding" in t and "Agni" not in t for t in texts):
+                for n in found:
+                    if n.get("text") == "Wait":
+                        tap_node(n)
+                continue
+            return found
         time.sleep(2)
     return []
 
@@ -106,19 +114,23 @@ def tap(pattern, required=True, scrolls=4):
     return False
 
 
-def log_a_set(required):
+def log_a_set():
     """Skips timed blocks (warm-up, cardio) until a block with sets, then logs one set."""
     for _ in range(4):
         if tap("Done set", required=False, scrolls=2):
             return
-        tap("Skip exercise", required=required, scrolls=4)
-    if required:
-        fail("No block with a set was reached.")
+        tap("Skip exercise")
+    fail("No block with a set was reached.")
 
 
 def launch(activity, step):
     print(adb("shell", "am", "start", "-W", "-n", f"{PKG}/{activity}"))
-    time.sleep(8)
+    for _ in range(10):
+        time.sleep(4)
+        texts = on_screen()
+        # Wait out the splash screen.
+        if len(texts) > 1 and "Starting…" not in texts:
+            break
     check_alive(step)
     screenshot(step)
     # The log is the record of the run: it says which app is in front and what it shows.
@@ -152,7 +164,7 @@ def phone():
     tap("Start .+")
     time.sleep(3)
     screenshot("player")
-    log_a_set(required=True)
+    log_a_set()
     tap("End workout")
     tap("Save and finish", scrolls=0)
     time.sleep(3)
@@ -163,6 +175,16 @@ def phone():
     for name in ("Workout", "Food", "Progress"):
         tap(name, scrolls=0)
         screenshot(f"{name.lower()}-again")
+
+
+def watch_log_a_set():
+    """Goes past timed blocks and rests until a set can be logged."""
+    for _ in range(8):
+        if tap("Done set", required=False, scrolls=2):
+            return
+        if not (tap("Done", required=False, scrolls=0) or tap("Skip( exercise| rest)?", required=False, scrolls=2)):
+            break
+    fail("The watch player did not reach a block with a set.")
 
 
 def watch():
@@ -176,10 +198,13 @@ def watch():
     time.sleep(5)
     check_alive("workout started")
     screenshot("player")
-    log_a_set(required=False)
+    print(f"player: {on_screen()}")
+    watch_log_a_set()
     screenshot("after-set")
-    tap("End( workout)?", required=False, scrolls=6)
+    print(f"after set: {on_screen()}")
+    tap("End( workout)?", scrolls=6)
     screenshot("after-end")
+    print(f"after end: {on_screen()}")
     adb("shell", "am", "force-stop", PKG)
     launch(".wear.MainActivity", "second-start")
 
