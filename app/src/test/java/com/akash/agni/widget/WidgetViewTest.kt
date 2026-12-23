@@ -1,9 +1,11 @@
 package com.akash.agni.widget
 
+import android.app.Activity
 import android.app.Application
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.os.Looper
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
@@ -26,6 +28,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
@@ -42,12 +45,12 @@ class WidgetViewTest {
 
     private val planned = widgetState(TodaySample.plan(), TodaySample.snapshot(), null)
 
-    private fun inflate(width: Int, height: Int, content: @Composable () -> Unit): View {
+    private fun inflate(width: Int, height: Int, host: Context = app, content: @Composable () -> Unit): View {
         val views = runBlocking {
             GlanceRemoteViews().compose(app, DpSize(width.dp, height.dp), content = content).remoteViews
         }
-        val parent = FrameLayout(app)
-        val view = views.apply(app, parent)
+        val parent = FrameLayout(host)
+        val view = views.apply(host, parent)
         parent.addView(view)
         val d = app.resources.displayMetrics.density
         val w = (width * d).toInt()
@@ -136,8 +139,14 @@ class WidgetViewTest {
 
     // ---------- pictures ----------
 
-    private fun shoot(name: String, width: Int, height: Int, content: @Composable () -> Unit) =
-        inflate(width, height, content).captureRoboImage("src/test/screenshots/$name.png")
+    /** Roborazzi draws a view only inside an activity. */
+    private fun shoot(name: String, width: Int, height: Int, content: @Composable () -> Unit) {
+        val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
+        val view = inflate(width, height, activity, content)
+        activity.setContentView(view, ViewGroup.LayoutParams(view.width, view.height))
+        shadowOf(Looper.getMainLooper()).idle()
+        view.captureRoboImage("src/test/screenshots/$name.png")
+    }
 
     private val running = SessionEngine.start(Plan.lowerCore, Plan.valueOf(Plan.lowerCore), 0L) { SetStart() }
     private val resume = widgetState(TodaySample.plan(), TodaySample.snapshot(eaten = 1660.0), running)
