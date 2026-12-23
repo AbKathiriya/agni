@@ -180,17 +180,21 @@ def phone():
 def watch_log_a_set():
     """Goes past timed blocks and rests until a set can be logged."""
     for _ in range(8):
-        if tap("Done set", required=False, scrolls=2):
+        if tap("Set done", required=False, scrolls=0):
             return
-        if not (tap("Done", required=False, scrolls=0) or tap("Skip( exercise| rest)?", required=False, scrolls=2)):
+        if not (tap("Done", required=False, scrolls=0) or tap("Skip( exercise)?", required=False, scrolls=2)):
             break
     fail("The watch player did not reach a block with a set.")
 
 
 def watch():
+    # A plugged-in watch shows its charging screen over the app.
+    adb("shell", "dumpsys", "battery", "unplug", check=False)
     launch(".wear.MainActivity", "first-start")
-    # The first tap on a workout asks for the sensor permissions, like on a new watch.
-    tap(r"\d+ min.*", scrolls=6)
+    # A strength day, whatever today is: its row below, or today's button when it is today's workout.
+    # The first start asks for the sensor permissions, like on a new watch.
+    if not tap(r"Legs \+ core", required=False, scrolls=8):
+        tap("Start|Again", scrolls=0)
     for _ in range(8):
         screenshot("permission")
         if not tap("(?i)(allow|while using( the)? app|allow all the time|only this time)", required=False, scrolls=1):
