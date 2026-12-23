@@ -19,9 +19,12 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 /** The buttons and the bezel of the set screen reach the workout. */
 @RunWith(AndroidJUnit4::class)
+// Real text sizes and shapes, so that a click lands where it would on the watch.
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "w226dp-h226dp-small-notlong-round-watch-340dpi", application = Application::class)
 class WatchPlayerTest {
 
@@ -36,7 +39,7 @@ class WatchPlayerTest {
     }
 
     private fun showSet() {
-        val start = SessionEngine.start(Plan.lowerCore, "lower_core", 0L) { SetStart(weightKg = 10.0) }
+        val start = SessionEngine.start(Plan.lowerCore, "lower_core", 0L) { SetStart(weightKg = 10.0, warmupWeightKg = 10.0) }
         val s = SessionEngine.skipExercise(start, 1_000)
         compose.setContent {
             AgniWearTheme(dayKindOf(s.planValue)) {
