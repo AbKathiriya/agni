@@ -162,6 +162,14 @@ class ActiveWorkoutTest {
         assertEquals(2, a.s.sets.size)
     }
 
+    @Test
+    fun aRunningWalkIsNotThrownAwayForAnotherWorkout() {
+        val a = process()
+        assertTrue(a.begin(Plan.inclineWalk) is ActiveWorkout.Opened.Running)
+        clock += 29 * 60_000L
+        assertEquals(ActiveWorkout.Opened.Busy(Plan.inclineWalk.title, saveFailed = false), a.begin(Plan.lowerCore))
+    }
+
     // ---------- saving ----------
 
     @Test

@@ -23,6 +23,11 @@ data class DayFacts(
     val anyLog: Boolean,
     /** The training part of the day is met, see [DayRules.trained]. */
     val trained: Boolean,
+    /**
+     * For a day before the rules changed (December 2026): how many foods were logged. Such a day is judged
+     * by the rule of that time, two foods or more, so that an update never takes a streak away. Null = today's rules.
+     */
+    val oldRuleItems: Int? = null,
 )
 
 data class StreakResult(val streak: Int, val freezes: Int, val history: List<DayStatus>, val milestones: List<Milestone>)
@@ -97,8 +102,13 @@ object DayRules {
             val date = LocalDate.ofEpochDay(d.day)
             if (date.dayOfWeek == DayOfWeek.MONDAY) runningBank = 0
             val withinCalories = d.kcal <= d.target * 1.1 || d.kcal <= d.target + runningBank
-            val onTrack = isComplete(d.meals, d.kcal) && withinCalories && d.trained
-            runningBank += bankDelta(d.target, d.meals, d.kcal)
+            val oldComplete = d.oldRuleItems?.let { it >= 2 }
+            val onTrack = (oldComplete ?: isComplete(d.meals, d.kcal)) && withinCalories && d.trained
+            runningBank += when (oldComplete) {
+                null -> bankDelta(d.target, d.meals, d.kcal)
+                true -> d.target - d.kcal.roundToInt()
+                false -> 0
+            }
             started = started || d.anyLog
 
             // Today isn't over, and days before the first log don't cost a freeze.

@@ -348,7 +348,7 @@ private fun SummaryScreen(summary: Summary?, onClose: () -> Unit) {
         item {
             Text(
                 when {
-                    summary.discarded -> "Discarded"
+                    summary.discarded -> "Nothing saved"
                     summary.completed -> "Workout done"
                     else -> "Saved"
                 },

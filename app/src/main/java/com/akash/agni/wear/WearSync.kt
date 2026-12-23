@@ -2,12 +2,14 @@ package com.akash.agni.wear
 
 import android.content.Context
 import android.net.Uri
+import androidx.room.withTransaction
 import com.akash.agni.data.AgniDatabase
 import com.akash.agni.data.Kind
 import com.akash.agni.data.Plan
 import com.akash.agni.data.SetLog
 import com.akash.agni.data.SettingsStore
 import com.akash.agni.data.Workout
+import com.akash.agni.data.WorkoutSession
 import com.akash.agni.domain.Engine
 import com.akash.agni.domain.SessionSaver
 import com.akash.agni.domain.prefillFor
@@ -121,7 +123,10 @@ class WearSync(
             val today = LocalDate.now()
             val workout = Plan.forDate(today, s.planOverrides)
             val hints = mutableMapOf<String, ExerciseHint>()
-            Plan.all.flatMap { it.blocks }.filter { it.kind == Kind.REPS }.distinctBy { it.exerciseId }.forEach { b ->
+            // With the second choices, or a swap on the watch starts at 0 and loses the machine's weight.
+            Plan.all.flatMap { it.blocks }.filter { it.kind == Kind.REPS }
+                .flatMap { b -> (listOf(b.exerciseId) + b.swaps).map { b.copy(exerciseId = it) } }
+                .distinctBy { it.exerciseId }.forEach { b ->
                 val p = prefillFor(db, s.weightUnit, b)
                 hints[b.exerciseId] = ExerciseHint(p.weightKg, p.hint)
             }
@@ -150,12 +155,37 @@ class WearSync(
         val minutes = (s.endedAt - s.startedAt) / 60_000.0
         val active = s.kcalTotal?.let { it - engine.currentBmr() * minutes / 1440.0 }?.takeIf { it > 0 }
         val same = db.workouts().sameAgniWorkout(s.startedAt, s.endedAt)
-        if (same != null) {
-            db.workouts().update(same.copy(kcal = same.kcal ?: active, avgHr = same.avgHr ?: s.avgHr))
-        } else {
-            save(s, active)
+        when {
+            same == null -> save(s, active)
+            s.sets.count { it.setIndex > 0 } > db.workouts().realSetCount(same.id) -> takeSets(same, s, active)
+            else -> db.workouts().update(same.copy(kcal = same.kcal ?: active, avgHr = same.avgHr ?: s.avgHr))
         }
         imported.appendText(id + "\n")
+    }
+
+    /** You logged one set on the phone and did the rest on the watch: the watch's sets are the workout. */
+    private suspend fun takeSets(same: WorkoutSession, s: WatchSession, active: Double?) {
+        val workout = workoutOf(s)
+        val completed = same.completed || isCompleted(workout, s)
+        db.withTransaction {
+            db.workouts().deleteSets(same.id)
+            db.workouts().insertSets(setLogs(s, same.day).map { it.copy(sessionId = same.id) })
+            db.workouts().update(
+                same.copy(
+                    workoutId = workout.id, title = workout.title, completed = completed,
+                    startedAt = minOf(same.startedAt, s.startedAt), endedAt = maxOf(same.endedAt, s.endedAt),
+                    kcal = listOfNotNull(active, same.kcal).maxOrNull(), avgHr = s.avgHr ?: same.avgHr,
+                )
+            )
+        }
+        if (completed) engine.awardWorkout(same.day, workout)
+    }
+
+    private fun setLogs(s: WatchSession, day: Long) = s.sets.map {
+        SetLog(
+            sessionId = 0, exerciseId = it.exerciseId, setIndex = it.setIndex,
+            reps = it.reps, weightKg = it.weightKg, seconds = it.seconds, day = day, rir = it.rir,
+        )
     }
 
     private suspend fun save(s: WatchSession, active: Double?) {
@@ -163,13 +193,7 @@ class WearSync(
         val start = Instant.ofEpochMilli(s.startedAt)
         val end = Instant.ofEpochMilli(s.endedAt)
         val day = start.atZone(ZoneId.systemDefault()).toLocalDate().toEpochDay()
-        val sets = s.sets.map {
-            SetLog(
-                sessionId = 0, exerciseId = it.exerciseId, setIndex = it.setIndex,
-                reps = it.reps, weightKg = it.weightKg, seconds = it.seconds, day = day, rir = it.rir,
-            )
-        }
-        sessions.save(workout, start, end, sets, completed = isCompleted(workout, s), avgHr = s.avgHr, activeKcal = active)
+        sessions.save(workout, start, end, setLogs(s, day), completed = isCompleted(workout, s), avgHr = s.avgHr, activeKcal = active)
     }
 
     /** The workout as it was done. One that this build doesn't know is kept under its own id, without XP. */
