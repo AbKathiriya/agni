@@ -12,6 +12,7 @@ import com.akash.agni.wear.workout.mayRunAsHealthService
 import com.akash.agni.wear.workout.recordingAction
 import com.akash.agni.wear.workout.wakeMs
 import com.akash.agni.wear.workout.workoutFor
+import com.akash.agni.wear.workout.heartPermission
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -60,5 +61,11 @@ class RulesTest {
         assertEquals(blocks, workoutFor("lower_core", plan)!!.blocks)
         assertEquals(Plan.fullBody.blocks, workoutFor("full_body", plan)!!.blocks)
         assertNull(workoutFor("rest", plan))
+    }
+
+    @Test
+    fun heartPermissionChangesAtApi36() {
+        assertEquals("android.permission.BODY_SENSORS", heartPermission(35))
+        assertEquals("android.permission.health.READ_HEART_RATE", heartPermission(36))
     }
 }

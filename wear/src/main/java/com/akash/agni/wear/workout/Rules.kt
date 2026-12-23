@@ -33,6 +33,13 @@ fun askFor(granted: Boolean, askedBefore: Boolean, showsRationale: Boolean): Ask
     else -> Ask.REQUEST
 }
 
+/**
+ * The permission that guards the heart sensor. An app that targets Android 16 asks for the heart rate alone on
+ * a watch with API 36 or newer; older watches only know the old sensor permission.
+ */
+fun heartPermission(sdk: Int): String =
+    if (sdk >= 36) "android.permission.health.READ_HEART_RATE" else "android.permission.BODY_SENSORS"
+
 /** A "health" foreground service is only legal with at least one of the two (targetSdk 34 and up). */
 fun mayRunAsHealthService(heart: Boolean, activity: Boolean) = heart || activity
 

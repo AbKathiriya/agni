@@ -25,6 +25,7 @@ import com.akash.agni.wear.workout.ExerciseTracker
 import com.akash.agni.wear.workout.Owner
 import com.akash.agni.wear.workout.WorkoutService
 import com.akash.agni.wear.workout.askFor
+import com.akash.agni.wear.workout.heartPermission
 import kotlinx.coroutines.launch
 
 /** A workout about to run: a new one for [planValue], or the stored one when it is null. */
@@ -33,7 +34,7 @@ data class StartRequest(val planValue: String?)
 private class Sensor(val permission: String, val reason: String)
 
 private val sensors = listOf(
-    Sensor(Manifest.permission.BODY_SENSORS, "Sensor access is needed for your heart rate."),
+    Sensor(heartPermission(Build.VERSION.SDK_INT), "Sensor access is needed for your heart rate."),
     Sensor(Manifest.permission.ACTIVITY_RECOGNITION, "Activity access is needed for calories."),
 )
 

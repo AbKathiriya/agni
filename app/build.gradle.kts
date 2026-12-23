@@ -18,7 +18,7 @@ android {
     defaultConfig {
         applicationId = "com.akash.agni"
         minSdk = 26
-        targetSdk = 35
+        targetSdk = 36
         versionCode = buildNumber
         versionName = "0.1.$buildNumber"
     }
@@ -58,6 +58,8 @@ android {
     testOptions {
         unitTests {
             isIncludeAndroidResources = true
+            // Whole screens at a large font size run out of the default 512 MB.
+            all { it.maxHeapSize = "2g" }
         }
     }
 }

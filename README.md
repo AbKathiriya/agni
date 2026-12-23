@@ -59,7 +59,7 @@ The guide and the coach do not replace a trainer or a doctor.
 - **Exercise photos** come from [free-exercise-db](https://github.com/yuhonas/free-exercise-db) (public domain). The figures are drawn by the app.
 - **Food values are home-cooking averages.** Adjust a food in the app, or make a recipe from its ingredients.
 - **Speech** for food uses the phone's speech service in Indian English.
-- **Versions** are pinned in `gradle/libs.versions.toml` (AGP 8.13, Kotlin 2.3, compile SDK 36). Releases are made smaller with R8. After a library update, push a branch: "Smoke test" starts both release apps on emulators and taps through them, because a missing R8 rule shows up only at run time.
+- **Versions** are pinned in `gradle/libs.versions.toml`: AGP 8.13.2, Gradle 8.14.9, Kotlin 2.3.21, compile and target SDK 36. Compose 1.12, lifecycle 2.11 and core 1.19 need SDK 37 and AGP 9, so they wait. Release builds are shrunk with R8; a push to a branch also starts both apps on emulators ("Smoke test"), because R8 can remove code that is only found at run time. Add a keep rule in `proguard-rules.pro` when that happens.
 
 ## Tips
 

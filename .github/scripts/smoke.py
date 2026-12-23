@@ -183,14 +183,11 @@ def phone():
     tap("Back", scrolls=8)
     # Food reads the bundled food list and writes to Room.
     tap("Food", scrolls=0)
-    tap("3 rotli, dal, chai")
-    adb("shell", "input", "text", "dal")
-    time.sleep(3)
-    tap(r"Add \d+ foods?")
+    # One tap on a saved meal. Typing into the food line arrived only some of the time on the emulator.
+    tap("My usual lunch")
     screenshot("food-logged")
-    # The tab bar is away while the keyboard is up. Back closes it.
-    adb("shell", "input", "keyevent", "BACK")
-    time.sleep(2)
+    if "Nothing logged yet." in on_screen():
+        fail("The meal was not logged.")
     # The player reads the guide and draws the figures; finishing writes a workout session.
     tap("Today", scrolls=0)
     tap(r"Start, \d+ min")

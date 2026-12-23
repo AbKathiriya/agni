@@ -16,7 +16,7 @@ android {
     defaultConfig {
         applicationId = "com.akash.agni"
         minSdk = 30
-        targetSdk = 35
+        targetSdk = 36
         versionCode = buildNumber
         versionName = "0.1.$buildNumber"
     }
