@@ -1,6 +1,9 @@
 package com.akash.agni.wear.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -9,9 +12,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -20,27 +25,25 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
-import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
-import androidx.wear.compose.material.Button
-import androidx.wear.compose.material.ButtonDefaults
-import androidx.wear.compose.material.Chip
-import androidx.wear.compose.material.ChipDefaults
-import androidx.wear.compose.material.CircularProgressIndicator
-import androidx.wear.compose.material.CompactChip
-import androidx.wear.compose.material.MaterialTheme
-import androidx.wear.compose.material.Scaffold
-import androidx.wear.compose.material.Text
-import androidx.wear.compose.material.TimeText
+import androidx.wear.compose.material3.Text
 import com.akash.agni.data.Block
 import com.akash.agni.data.Exercises
 import com.akash.agni.data.Kind
-import com.akash.agni.data.Load
 import com.akash.agni.data.oneDp
 import com.akash.agni.player.Phase
 import com.akash.agni.player.SessionEngine
@@ -50,120 +53,394 @@ import com.akash.agni.wear.workout.WorkoutService
 import com.akash.agni.wear.workout.WorkoutUi
 import kotlinx.coroutines.delay
 
-private enum class Overlay { NONE, END, BUSY, REPS_LEFT }
+enum class Overlay { NONE, END, BUSY, REPS_LEFT, ADJUST }
+
+/** What the buttons of the player do. */
+interface PlayerActions {
+    fun done() {}
+    fun reps(by: Int) {}
+    fun weight(steps: Int) {}
+    fun addRest() {}
+    fun skipRest() {}
+    fun togglePause() {}
+    fun skipExercise() {}
+    fun previousExercise() {}
+    fun swap(exerciseId: String) {}
+    fun rate(repsLeft: Int) {}
+    fun finish() {}
+    fun discard() {}
+    fun dismissNotice() {}
+    fun close() {}
+}
+
+private class ServiceActions(private val ui: WorkoutUi, private val onClose: () -> Unit) : PlayerActions {
+    override fun done() = WorkoutService.act { x, at -> SessionEngine.completeSet(x, at) }
+    override fun reps(by: Int) = WorkoutService.act { x, _ -> SessionEngine.setReps(x, x.reps + by) }
+    override fun weight(steps: Int) =
+        WorkoutService.act { x, _ -> SessionEngine.setWeight(x, ui.unit.stepped(x.weightKg, steps)) }
+    override fun addRest() = WorkoutService.act { x, at -> SessionEngine.addRest(x, 15, at) }
+    override fun skipRest() = WorkoutService.act(SessionEngine::skipRest)
+    override fun togglePause() = WorkoutService.act(SessionEngine::togglePause)
+    override fun skipExercise() = WorkoutService.act(SessionEngine::skipExercise)
+    override fun previousExercise() = WorkoutService.act(SessionEngine::previousExercise)
+    override fun swap(exerciseId: String) = WorkoutService.swap(exerciseId)
+    override fun rate(repsLeft: Int) = WorkoutService.act { x, _ -> SessionEngine.rateLast(x, repsLeft) }
+    override fun finish() = WorkoutService.act(SessionEngine::finish)
+    override fun discard() = WorkoutService.discard()
+    override fun dismissNotice() = WorkoutService.dismissNotice()
+    override fun close() = onClose()
+}
 
 @Composable
 fun PlayerScreen(ui: WorkoutUi, onClose: () -> Unit) {
     val s = ui.session
-    // Timers are read from the wall clock, so they are right after any sleep.
-    val now by produceState(System.currentTimeMillis(), s) {
-        while (true) {
-            value = System.currentTimeMillis()
+    val dimmed = LocalDimmed.current
+    // Timers are read from the wall clock, so they are right after any sleep. Nothing ticks while dimmed.
+    val now by produceState(System.currentTimeMillis(), s, dimmed) {
+        value = System.currentTimeMillis()
+        while (!dimmed) {
             delay(200)
+            value = System.currentTimeMillis()
         }
     }
-    // An overlay belongs to the set it was opened in.
-    var overlay by remember(s.phase, s.blockIndex, s.set) { mutableStateOf(Overlay.NONE) }
-    val notice = ui.notice
-    val reps = s.shownBlock.kind == Kind.REPS
+    PlayerContent(ui, now, ServiceActions(ui, onClose))
+}
 
-    Scaffold(timeText = { if (s.phase == Phase.WORK && s.block.kind == Kind.REPS || s.phase == Phase.DONE) TimeText() }) {
-        if (overlay != Overlay.NONE) BackHandler { overlay = Overlay.NONE }
-        when {
-            s.phase == Phase.DONE -> SummaryScreen(ui.summary, onClose)
-            notice != null -> AskScreen(notice) { Choice("OK", primary = true) { WorkoutService.dismissNotice() } }
-            overlay == Overlay.END -> EndConfirm(onCancel = { overlay = Overlay.NONE })
-            overlay == Overlay.BUSY -> SwapScreen(s.shownBlock) { overlay = Overlay.NONE }
-            overlay == Overlay.REPS_LEFT -> RepsLeftScreen { overlay = Overlay.NONE }
-            s.phase == Phase.REST -> RestScreen(ui, now, onRepsLeft = { overlay = Overlay.REPS_LEFT }, onEnd = { overlay = Overlay.END })
-            reps -> RepsScreen(ui, now, onBusy = { overlay = Overlay.BUSY }, onEnd = { overlay = Overlay.END })
-            else -> TimedScreen(ui, now, onBusy = { overlay = Overlay.BUSY }, onEnd = { overlay = Overlay.END })
+@Composable
+fun PlayerContent(ui: WorkoutUi, now: Long, act: PlayerActions, initial: Overlay = Overlay.NONE) {
+    val s = ui.session
+    // An overlay belongs to the set it was opened in.
+    var overlay by remember(s.phase, s.blockIndex, s.set) { mutableStateOf(initial) }
+    val close = { overlay = Overlay.NONE }
+    val notice = ui.notice
+    AgniWearTheme(dayKindOf(s.planValue)) {
+        Box(Modifier.fillMaxSize().background(WatchColors.Night)) {
+            if (overlay != Overlay.NONE) BackHandler(onBack = close)
+            when {
+                s.phase == Phase.DONE -> SummaryScreen(ui.summary, act)
+                notice != null -> AskScreen(notice) { Choice("OK", primary = true) { act.dismissNotice() } }
+                overlay == Overlay.END -> EndConfirm(act, close)
+                overlay == Overlay.BUSY -> SwapScreen(s.shownBlock, act, close)
+                overlay == Overlay.REPS_LEFT -> RepsLeftScreen(act, close)
+                overlay == Overlay.ADJUST -> AdjustScreen(ui, act, close)
+                s.phase == Phase.REST -> RestScreen(ui, now, act) { overlay = it }
+                s.shownBlock.kind == Kind.REPS -> RepsScreen(ui, act) { overlay = it }
+                else -> TimedScreen(ui, now, act) { overlay = it }
+            }
         }
     }
 }
 
-private fun clock(sec: Int): String = "%d:%02d".format(sec / 60, sec % 60)
+private fun heartText(ui: WorkoutUi) = ui.heartRate?.toString() ?: if (ui.heartMissing) "off" else "--"
 
-private fun heart(ui: WorkoutUi) = ui.heartRate?.let { "♥ $it" } ?: if (ui.heartMissing) "No ♥" else "♥ --"
-
-private fun setLabel(set: Int, block: Block) = if (set == 0) "Warm-up set" else "Set $set of ${block.sets}"
+/** The heart rate, and what else belongs on the top line. */
+@Composable
+private fun HeartLine(ui: WorkoutUi, color: Color, rest: String? = null) {
+    Row(
+        Modifier.clearAndSetSemantics {
+            val heart = ui.heartRate?.let { "Heart rate $it" } ?: "No heart rate"
+            contentDescription = if (rest == null) heart else "$heart. $rest"
+        },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Heart(color, 14.dp)
+        Spacer(Modifier.width(3.dp))
+        Text(
+            heartText(ui) + if (rest != null) "  ·  $rest" else "",
+            style = WatchType.text(14.sp, 700),
+            color = color,
+            maxLines = 1,
+        )
+    }
+}
 
 @Composable
-private fun RepsScreen(ui: WorkoutUi, now: Long, onBusy: () -> Unit, onEnd: () -> Unit) {
+private fun RepsScreen(ui: WorkoutUi, act: PlayerActions, open: (Overlay) -> Unit) {
     val s = ui.session
     val b = s.block
-    val ex = b.exercise
-    val listState = rememberScalingLazyListState()
-    ScalingLazyColumn(modifier = Modifier.fillMaxWidth(), state = listState) {
-        item {
-            Text(
-                heart(ui) + "  ·  " + clock(SessionEngine.elapsedSec(s, now)),
-                style = NumberStyle.copy(fontSize = 14.sp),
-                color = MaterialTheme.colors.primary,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
-        item {
-            Text(
-                ex.name,
-                style = MaterialTheme.typography.title2,
-                textAlign = TextAlign.Center,
+    val hue = dayKindOf(s.planValue).hue
+    val weight = if (usesWeight(b, s.weightKg)) weightLabel(s.weightKg, ui.unit) else null
+    HeroPage(
+        onStep = act::reps,
+        more = {
+            val hint = ui.hints[b.exerciseId]?.hint
+            if (hint != null) Text(hint, style = WatchType.text(14.sp, 500), color = WatchColors.Genda)
+            Text(targetLabel(s.set, b), style = WatchType.text(14.sp, 500), color = WatchColors.Lilac)
+            PillButton("Change reps or weight", { open(Overlay.ADJUST) }, Modifier.fillMaxWidth())
+            if (b.swaps.isNotEmpty()) PillButton("Busy?", { open(Overlay.BUSY) }, Modifier.fillMaxWidth())
+            PillButton("Skip exercise", { act.skipExercise() }, Modifier.fillMaxWidth())
+            if (s.blockIndex > 0) PillButton("Previous exercise", { act.previousExercise() }, Modifier.fillMaxWidth())
+            PillButton("End workout", { open(Overlay.END) }, Modifier.fillMaxWidth())
+        },
+    ) { screen ->
+        Column(
+            Modifier.fillMaxSize().padding(top = screen * .045f, bottom = 58.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            HeartLine(ui, hue, setLabel(s.set, b).replace(" of ", "/"))
+            FitText(
+                b.exercise.name,
+                WatchType.text(17.sp, 700),
+                Modifier.fillMaxWidth().padding(horizontal = screen * .13f).heightIn(max = screen * .18f),
                 maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.fillMaxWidth(),
             )
-        }
-        item {
-            val target = if (b.repsMax > b.repsMin) "${b.repsMin}–${b.repsMax}" else "${b.repsMin}"
-            Text(
-                setLabel(s.set, b) + " · " + (if (s.set == 0) "light" else target) + if (b.perSide) " / side" else "",
-                style = MaterialTheme.typography.caption1,
-                color = MaterialTheme.colors.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth(),
+            FitText(
+                "${s.reps}",
+                WatchType.poster(92.sp),
+                Modifier.weight(1f).fillMaxWidth().padding(horizontal = 40.dp)
+                    .clickable(onClickLabel = "Change reps or weight", role = Role.Button) { open(Overlay.ADJUST) }
+                    .clearAndSetSemantics {
+                        contentDescription = "${s.reps} reps"
+                        customActions = listOf(
+                            CustomAccessibilityAction("One more rep") { act.reps(1); true },
+                            CustomAccessibilityAction("One rep fewer") { act.reps(-1); true },
+                        )
+                    },
+                minSize = 30.sp,
             )
+            Box(
+                Modifier.heightIn(min = 40.dp)
+                    .clip(RoundedCornerShape(50))
+                    .clickable(onClickLabel = "Change reps or weight", role = Role.Button) { open(Overlay.ADJUST) }
+                    .padding(horizontal = 18.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    if (weight != null) "reps · $weight" else if (b.perSide) "reps each side" else "reps",
+                    style = WatchType.text(18.sp, 700),
+                    color = WatchColors.White,
+                    maxLines = 1,
+                )
+            }
         }
-        val hint = ui.hints[b.exerciseId]?.hint
-        if (hint != null && s.set <= 1) item {
-            Text(
-                hint,
-                style = MaterialTheme.typography.caption3,
-                color = MaterialTheme.colors.secondary,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+        MainButton("Set done", hue, WatchColors.Ink) { act.done() }
+    }
+}
+
+/** Reps and weight with buttons; the bezel changes the one that was touched last. */
+@Composable
+private fun AdjustScreen(ui: WorkoutUi, act: PlayerActions, onDone: () -> Unit) {
+    val s = ui.session
+    val hasWeight = usesWeight(s.block, s.weightKg)
+    var onWeight by remember { mutableStateOf(hasWeight) }
+    HeroPage(onStep = { if (onWeight) act.weight(it) else act.reps(it) }) { screen ->
+        Column(
+            Modifier.fillMaxSize().padding(start = 16.dp, end = 16.dp, bottom = 56.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(screen * .025f, Alignment.CenterVertically),
+        ) {
+            StepRow(
+                "${s.reps}", "reps", !onWeight, "Fewer reps", "More reps",
+                onSelect = { onWeight = false }, onStep = { onWeight = false; act.reps(it) },
             )
+            if (hasWeight) {
+                StepRow(
+                    ui.unit.fromKg(s.weightKg).oneDp(),
+                    ui.unit.label, onWeight, "Less weight", "More weight",
+                    onSelect = { onWeight = true }, onStep = { onWeight = true; act.weight(it) },
+                )
+            }
         }
-        item {
-            Stepper(
-                value = s.reps.toString(),
-                label = "reps",
-                onMinus = { WorkoutService.act { x, _ -> SessionEngine.setReps(x, x.reps - 1) } },
-                onPlus = { WorkoutService.act { x, _ -> SessionEngine.setReps(x, x.reps + 1) } },
-            )
-        }
-        if (ex.load in listOf(Load.DUMBBELL, Load.MACHINE, Load.CABLE) || s.weightKg > 0) item {
-            Stepper(
-                value = ui.unit.fromKg(s.weightKg).oneDp(),
-                label = ui.unit.label,
-                onMinus = { WorkoutService.act { x, _ -> SessionEngine.setWeight(x, ui.unit.stepped(x.weightKg, -1)) } },
-                onPlus = { WorkoutService.act { x, _ -> SessionEngine.setWeight(x, ui.unit.stepped(x.weightKg, 1)) } },
-            )
-        }
-        Choice("Done set", primary = true) { WorkoutService.act { x, at -> SessionEngine.completeSet(x, at) } }
-        if (b.swaps.isNotEmpty()) Choice("Busy?") { onBusy() }
-        Choice("Skip exercise") { WorkoutService.act(SessionEngine::skipExercise) }
-        if (s.blockIndex > 0) Choice("Previous exercise") { WorkoutService.act(SessionEngine::previousExercise) }
-        Choice("End workout") { onEnd() }
+        MainButton("OK", WatchColors.NightCard, WatchColors.White, onDone)
     }
 }
 
 @Composable
-private fun SwapScreen(block: Block, onDone: () -> Unit) {
+private fun StepRow(
+    value: String,
+    unit: String,
+    selected: Boolean,
+    less: String,
+    more: String,
+    onSelect: () -> Unit,
+    onStep: (Int) -> Unit,
+) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        RoundStep("−", less) { onStep(-1) }
+        Column(
+            Modifier.weight(1f).clickable(onClickLabel = "Change with the bezel", onClick = onSelect)
+                .semantics(mergeDescendants = true) {},
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            val color = if (selected) WatchColors.Genda else WatchColors.White
+            FitText(value, WatchType.poster(40.sp), Modifier.fillMaxWidth().height(40.dp), color, 22.sp)
+            Text(unit, style = WatchType.text(14.sp, 600), color = WatchColors.Lilac, maxLines = 1)
+        }
+        RoundStep("+", more) { onStep(1) }
+    }
+}
+
+@Composable
+private fun RoundStep(sign: String, description: String, onClick: () -> Unit) {
+    Box(
+        Modifier.size(52.dp).clip(RoundedCornerShape(50)).background(WatchColors.NightCard)
+            .clickable(role = Role.Button, onClick = onClick)
+            .clearAndSetSemantics { contentDescription = description },
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(sign, style = WatchType.text(26.sp, 700), color = WatchColors.White)
+    }
+}
+
+/** A ring around the screen edge for the time that is left. */
+@Composable
+private fun Ring(progress: Float, color: Color, track: Color) {
+    Canvas(Modifier.fillMaxSize()) {
+        val stroke = 8.dp.toPx()
+        val inset = 3.dp.toPx() + stroke / 2
+        val arc = Size(size.width - inset * 2, size.height - inset * 2)
+        val corner = Offset(inset, inset)
+        drawArc(track, 0f, 360f, false, corner, arc, style = Stroke(stroke))
+        drawArc(color, -90f, 360f * progress.coerceIn(0f, 1f), false, corner, arc, style = Stroke(stroke, cap = StrokeCap.Round))
+    }
+}
+
+private fun spoken(sec: Int): String =
+    listOfNotNull((sec / 60).takeIf { it > 0 }?.let { "$it min" }, "${sec % 60} seconds left").joinToString(" ")
+
+@Composable
+private fun Countdown(left: Int, color: Color, modifier: Modifier) {
+    FitText(
+        clock(left),
+        WatchType.poster(82.sp),
+        modifier.clearAndSetSemantics { contentDescription = spoken(left) },
+        color,
+        30.sp,
+    )
+}
+
+@Composable
+private fun TwoButtons(first: @Composable (Modifier) -> Unit, second: @Composable (Modifier) -> Unit) {
+    Row(Modifier.fillMaxWidth(.6f), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        first(Modifier.weight(1f))
+        second(Modifier.weight(1f))
+    }
+}
+
+@Composable
+private fun RestScreen(ui: WorkoutUi, now: Long, act: PlayerActions, open: (Overlay) -> Unit) {
+    val s = ui.session
+    val next = s.shownBlock
+    val left = SessionEngine.secondsLeft(s, now)
+    val progress = if (s.phaseTotalSec > 0) left.toFloat() / s.phaseTotalSec else 0f
+    val hue = dayKindOf(s.planValue).hue
+    // Only for a real rep set that was just done, until answered.
+    val askRepsLeft = s.sets.lastOrNull()?.let {
+        it.setIndex > 0 && it.rir == null && s.blocks[it.blockIndex].kind == Kind.REPS
+    } == true
+    val detail = if (next.kind == Kind.CARDIO) next.prescription else {
+        setLabel(s.nextSet, next) +
+            if (next.kind == Kind.REPS && usesWeight(next, s.weightKg)) " · ${weightLabel(s.weightKg, ui.unit)}" else ""
+    }
+    HeroPage(
+        more = {
+            if (askRepsLeft) {
+                PillButton("How many more could you do?", { open(Overlay.REPS_LEFT) }, Modifier.fillMaxWidth())
+            }
+            if (next.swaps.isNotEmpty()) PillButton("Busy?", { open(Overlay.BUSY) }, Modifier.fillMaxWidth())
+            PillButton("End workout", { open(Overlay.END) }, Modifier.fillMaxWidth())
+        },
+    ) { screen ->
+        Ring(progress, hue, WatchColors.NightCard)
+        Column(
+            Modifier.fillMaxSize().padding(top = screen * .075f, bottom = screen * .12f),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            HeartLine(ui, WatchColors.Lilac, "Rest")
+            Countdown(left, WatchColors.White, Modifier.weight(1f).fillMaxWidth().padding(horizontal = screen * .12f))
+            FitText(
+                "Next: ${next.exercise.name}",
+                WatchType.text(16.sp, 600),
+                Modifier.fillMaxWidth().padding(horizontal = screen * .11f).heightIn(max = screen * .17f),
+                maxLines = 2,
+            )
+            Text(detail, style = WatchType.text(14.sp, 500), color = WatchColors.Lilac, maxLines = 1)
+            Spacer(Modifier.height(4.dp))
+            TwoButtons(
+                { PillButton("+15 s", { act.addRest() }, it) },
+                { PillButton("Skip", { act.skipRest() }, it, hue, WatchColors.Ink) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun TimedScreen(ui: WorkoutUi, now: Long, act: PlayerActions, open: (Overlay) -> Unit) {
+    val s = ui.session
+    val b = s.block
+    val left = SessionEngine.secondsLeft(s, now)
+    val progress = if (s.phaseTotalSec > 0) left.toFloat() / s.phaseTotalSec else 0f
+    val hard = SessionEngine.isHard(s, now)
+    val otherSide = b.kind == Kind.TIMED && b.perSide && left <= b.seconds
+    val hue = dayKindOf(s.planValue).hue
+    // The hard part of an interval turns the whole screen bright, so a glance is enough.
+    val background = if (hard) WatchColors.Sindoor else WatchColors.Night
+    val text = if (hard) WatchColors.Ink else WatchColors.White
+    val ring = when {
+        hard -> WatchColors.Ink
+        b.intervals != null -> WatchColors.Peacock
+        else -> hue
+    }
+    val caption = when {
+        s.isPaused -> "Paused"
+        b.intervals != null -> (if (hard) "Hard " else "Easy ") + clock(SessionEngine.partSecondsLeft(s, now))
+        otherSide -> "Other side"
+        b.kind == Kind.CARDIO -> b.exercise.equipment
+        else -> setLabel(s.set, b)
+    }
+    HeroPage(
+        modifier = Modifier.background(background),
+        more = {
+            if (b.swaps.isNotEmpty()) PillButton("Busy?", { open(Overlay.BUSY) }, Modifier.fillMaxWidth())
+            PillButton("Skip exercise", { act.skipExercise() }, Modifier.fillMaxWidth())
+            if (s.blockIndex > 0) PillButton("Previous exercise", { act.previousExercise() }, Modifier.fillMaxWidth())
+            PillButton("End workout", { open(Overlay.END) }, Modifier.fillMaxWidth())
+        },
+    ) { screen ->
+        Ring(progress, ring, if (hard) Color(0x401C1646) else WatchColors.NightCard)
+        Column(
+            Modifier.fillMaxSize().padding(top = screen * .075f, bottom = screen * .14f),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            HeartLine(ui, if (hard) WatchColors.Ink else hue)
+            FitText(
+                b.exercise.name,
+                WatchType.text(17.sp, 700),
+                Modifier.fillMaxWidth().padding(horizontal = screen * .13f).heightIn(max = screen * .18f),
+                text,
+                maxLines = 2,
+            )
+            Countdown(left, text, Modifier.weight(1f).fillMaxWidth().padding(horizontal = screen * .12f))
+            Text(
+                caption,
+                style = WatchType.text(if (b.intervals != null) 20.sp else 15.sp, 700),
+                color = if (hard) WatchColors.Ink else if (otherSide) WatchColors.Genda else WatchColors.Lilac,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = screen * .12f),
+            )
+            Spacer(Modifier.height(4.dp))
+            val button = if (hard) WatchColors.Ink else WatchColors.NightCard
+            TwoButtons(
+                { PillButton(if (s.isPaused) "Go" else "Pause", { act.togglePause() }, it, button) },
+                {
+                    PillButton(
+                        "Done", { act.done() }, it,
+                        if (hard) WatchColors.Ink else hue,
+                        if (hard) WatchColors.White else WatchColors.Ink,
+                    )
+                },
+            )
+        }
+    }
+}
+
+@Composable
+private fun SwapScreen(block: Block, act: PlayerActions, onDone: () -> Unit) {
     AskScreen("Use instead of ${block.exercise.name}") {
         block.swaps.mapNotNull { Exercises.byId[it] }.forEach { e ->
             Choice(e.name, secondary = e.equipment) {
-                WorkoutService.swap(e.id)
+                act.swap(e.id)
                 onDone()
             }
         }
@@ -173,11 +450,11 @@ private fun SwapScreen(block: Block, onDone: () -> Unit) {
 
 /** "Reps in reserve" for the set just done; the coach uses it for the next weight. */
 @Composable
-private fun RepsLeftScreen(onDone: () -> Unit) {
+private fun RepsLeftScreen(act: PlayerActions, onDone: () -> Unit) {
     AskScreen("How many more could you do?") {
         (0..4).forEach { n ->
             Choice(if (n == 4) "4 or more" else "$n") {
-                WorkoutService.act { x, _ -> SessionEngine.rateLast(x, n) }
+                act.rate(n)
                 onDone()
             }
         }
@@ -185,201 +462,53 @@ private fun RepsLeftScreen(onDone: () -> Unit) {
 }
 
 @Composable
-private fun Stepper(value: String, label: String, onMinus: () -> Unit, onPlus: () -> Unit) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.Center,
-    ) {
-        Button(onClick = onMinus, colors = ButtonDefaults.secondaryButtonColors(), modifier = Modifier.size(ButtonDefaults.SmallButtonSize)) {
-            Text("−", fontSize = 20.sp)
-        }
-        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(76.dp)) {
-            Text(value, style = NumberStyle.copy(fontSize = 28.sp), maxLines = 1)
-            Text(label, style = MaterialTheme.typography.caption3, color = MaterialTheme.colors.onSurfaceVariant)
-        }
-        Button(onClick = onPlus, colors = ButtonDefaults.secondaryButtonColors(), modifier = Modifier.size(ButtonDefaults.SmallButtonSize)) {
-            Text("+", fontSize = 20.sp)
-        }
-    }
-}
-
-/** A countdown ring around the screen edge with the content in the middle. */
-@Composable
-private fun RingScreen(progress: Float, color: Color, content: @Composable () -> Unit) {
-    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        CircularProgressIndicator(
-            progress = progress.coerceIn(0f, 1f),
-            modifier = Modifier.fillMaxSize().padding(2.dp),
-            startAngle = 270f,
-            endAngle = 270f,
-            indicatorColor = color,
-            trackColor = MaterialTheme.colors.surface,
-            strokeWidth = 6.dp,
-        )
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
-            modifier = Modifier.padding(horizontal = 24.dp),
-        ) { content() }
-    }
-}
-
-@Composable
-private fun TimedScreen(ui: WorkoutUi, now: Long, onBusy: () -> Unit, onEnd: () -> Unit) {
-    val s = ui.session
-    val b = s.block
-    val left = SessionEngine.secondsLeft(s, now)
-    val progress = if (s.phaseTotalSec > 0) left.toFloat() / s.phaseTotalSec else 0f
-    val hard = SessionEngine.isHard(s, now)
-    val otherSide = b.kind == Kind.TIMED && b.perSide && left <= b.seconds
-    val intervals = b.intervals != null
-    RingScreen(progress, if (hard) MaterialTheme.colors.primary else MaterialTheme.colors.secondary) {
-        Text(heart(ui), style = NumberStyle.copy(fontSize = 13.sp), color = MaterialTheme.colors.primary)
-        Text(
-            b.exercise.name,
-            style = MaterialTheme.typography.title3,
-            textAlign = TextAlign.Center,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-        )
-        Text(clock(left), style = NumberStyle.copy(fontSize = 40.sp))
-        Text(
-            when {
-                intervals -> (if (hard) "Hard " else "Easy ") + clock(SessionEngine.partSecondsLeft(s, now))
-                otherSide -> "Other side"
-                b.kind == Kind.CARDIO -> b.exercise.muscles
-                else -> setLabel(s.set, b)
-            },
-            style = if (intervals) MaterialTheme.typography.title3 else MaterialTheme.typography.caption2,
-            color = if (hard || otherSide) MaterialTheme.colors.secondary else MaterialTheme.colors.onSurfaceVariant,
-            maxLines = 1,
-        )
-        Spacer(Modifier.height(6.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            CompactChip(
-                onClick = { WorkoutService.act(SessionEngine::togglePause) },
-                label = { Text(if (s.isPaused) "Go" else "Pause") },
-                colors = ChipDefaults.secondaryChipColors(),
-            )
-            CompactChip(
-                onClick = { WorkoutService.act { x, at -> SessionEngine.completeSet(x, at) } },
-                label = { Text("Done") },
-                colors = ChipDefaults.primaryChipColors(),
-            )
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            if (b.swaps.isNotEmpty()) {
-                CompactChip(onClick = onBusy, label = { Text("Busy?") }, colors = ChipDefaults.childChipColors())
-            }
-            CompactChip(onClick = onEnd, label = { Text("End") }, colors = ChipDefaults.childChipColors())
-        }
-    }
-}
-
-@Composable
-private fun RestScreen(ui: WorkoutUi, now: Long, onRepsLeft: () -> Unit, onEnd: () -> Unit) {
-    val s = ui.session
-    val next = s.shownBlock
-    val left = SessionEngine.secondsLeft(s, now)
-    val progress = if (s.phaseTotalSec > 0) left.toFloat() / s.phaseTotalSec else 0f
-    // Only for a real rep set that was just done, until answered.
-    val askRepsLeft = s.sets.lastOrNull()?.let {
-        it.setIndex > 0 && it.rir == null && s.blocks[it.blockIndex].kind == Kind.REPS
-    } == true
-    RingScreen(progress, MaterialTheme.colors.primary) {
-        Text(
-            "Rest" + (ui.heartRate?.let { "  ♥ $it" } ?: ""),
-            style = MaterialTheme.typography.caption1,
-            color = MaterialTheme.colors.primary,
-        )
-        Text(clock(left), style = NumberStyle.copy(fontSize = 44.sp))
-        Text(
-            "Next: ${next.exercise.name}",
-            style = MaterialTheme.typography.caption2,
-            textAlign = TextAlign.Center,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-        )
-        Text(
-            if (next.kind == Kind.CARDIO) next.prescription else setLabel(s.nextSet, next),
-            style = MaterialTheme.typography.caption3,
-            color = MaterialTheme.colors.onSurfaceVariant,
-        )
-        Spacer(Modifier.height(4.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            CompactChip(
-                onClick = { WorkoutService.act { x, at -> SessionEngine.addRest(x, 15, at) } },
-                label = { Text("+15s") },
-                colors = ChipDefaults.secondaryChipColors(),
-            )
-            CompactChip(
-                onClick = { WorkoutService.act(SessionEngine::skipRest) },
-                label = { Text("Skip") },
-                colors = ChipDefaults.primaryChipColors(),
-            )
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            if (askRepsLeft) {
-                CompactChip(onClick = onRepsLeft, label = { Text("How many more?") }, colors = ChipDefaults.childChipColors())
-            }
-            CompactChip(onClick = onEnd, label = { Text("End") }, colors = ChipDefaults.childChipColors())
-        }
-    }
-}
-
-@Composable
-private fun EndConfirm(onCancel: () -> Unit) {
+private fun EndConfirm(act: PlayerActions, onCancel: () -> Unit) {
     AskScreen("End workout?") {
-        Choice("Save and end", primary = true) { WorkoutService.act(SessionEngine::finish) }
+        Choice("Save and end", primary = true) { act.finish() }
         Choice("Keep going") { onCancel() }
-        Choice("Discard", secondary = "Nothing is saved") { WorkoutService.discard() }
+        Choice("Discard", secondary = "Nothing is saved") { act.discard() }
     }
 }
 
 @Composable
-private fun SummaryScreen(summary: Summary?, onClose: () -> Unit) {
-    val listState = rememberScalingLazyListState()
-    ScalingLazyColumn(modifier = Modifier.fillMaxWidth(), state = listState) {
-        if (summary == null) {
-            item { Text("Saving…", style = MaterialTheme.typography.title3) }
-            return@ScalingLazyColumn
-        }
-        item {
-            Text(
-                when {
-                    summary.discarded -> "Nothing saved"
-                    summary.completed -> "Workout done"
-                    else -> "Saved"
-                },
-                style = MaterialTheme.typography.title2,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
+private fun SummaryScreen(summary: Summary?, act: PlayerActions) {
+    if (summary == null) {
+        ListPage("Saving…") {}
+        return
+    }
+    val title = when {
+        summary.discarded -> "Nothing saved"
+        summary.completed -> "Workout done"
+        else -> "Saved"
+    }
+    ListPage(title, WatchColors.Genda) {
         if (!summary.discarded) {
-            item { Stat("${summary.minutes} min", "${summary.sets} sets") }
-            if (summary.avgHr != null) item { Stat("♥ ${summary.avgHr}", "avg" + (summary.maxHr?.let { " · max $it" } ?: "")) }
-            if (summary.kcal != null) item { Stat("${summary.kcal}", "kcal total") }
+            item { Stat("${summary.minutes} min", if (summary.sets == 1) "1 set" else "${summary.sets} sets") }
+            if (summary.avgHr != null) {
+                item { Stat("${summary.avgHr}", "average heart rate" + (summary.maxHr?.let { ", top $it" } ?: "")) }
+            }
+            if (summary.kcal != null) item { Stat("${summary.kcal}", "kcal in total") }
             item {
                 Text(
                     if (summary.kept) "Kept on your watch until your phone has it."
-                    else "Couldn't store it. Open Agni again to retry.",
-                    style = MaterialTheme.typography.caption3,
-                    color = MaterialTheme.colors.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+                    else "Could not store it. Open Agni again to retry.",
+                    style = WatchType.text(14.sp, 500),
+                    color = WatchColors.Lilac,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                 )
             }
         }
-        Choice("Close", primary = true) { onClose() }
+        Choice("Close", primary = true) { act.close() }
     }
 }
 
 @Composable
 private fun Stat(value: String, label: String) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
-        Text(value, style = NumberStyle.copy(fontSize = 26.sp))
-        Text(label, style = MaterialTheme.typography.caption3, color = MaterialTheme.colors.onSurfaceVariant)
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = 12.dp).semantics(mergeDescendants = true) {},
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(value, style = WatchType.poster(40.sp), color = WatchColors.White, maxLines = 1)
+        Text(label, style = WatchType.text(14.sp, 500), color = WatchColors.Lilac)
     }
 }
