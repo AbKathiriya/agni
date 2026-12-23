@@ -9,12 +9,14 @@ import android.content.IntentFilter
 import android.os.Bundle
 import androidx.core.content.ContextCompat
 import com.akash.agni.data.AgniDatabase
+import com.akash.agni.data.Guide
 import com.akash.agni.data.Seeder
 import com.akash.agni.data.SettingsStore
 import com.akash.agni.domain.ActivityImporter
 import com.akash.agni.domain.Coach
 import com.akash.agni.domain.CoachBrain
 import com.akash.agni.domain.Engine
+import com.akash.agni.domain.PainLog
 import com.akash.agni.domain.Schedule
 import com.akash.agni.domain.SessionSaver
 import com.akash.agni.domain.Today
@@ -47,6 +49,9 @@ class AppContainer(context: Context) {
     val importer = ActivityImporter(db, health, settings)
     val coach = Coach(db, health)
     val schedule = Schedule(settings)
+    val pain = PainLog()
+    /** How to do each exercise (assets/guide.json), read on first use. */
+    val guide by lazy { Guide.load(context.assets::open) }
     /** What to do today, and why. */
     val brain = CoachBrain(db, settings, today)
     val sessions = SessionSaver(db, health, engine)
