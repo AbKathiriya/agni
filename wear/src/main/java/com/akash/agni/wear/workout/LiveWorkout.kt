@@ -8,7 +8,7 @@ import com.akash.agni.player.Session
 import com.akash.agni.player.SessionCodec
 import com.akash.agni.player.SessionEngine
 import com.akash.agni.player.SessionStore
-import com.akash.agni.player.toWatchSet
+import com.akash.agni.sync.toWatchSet
 import com.akash.agni.sync.WatchSession
 import com.akash.agni.sync.WearCodec
 import com.akash.agni.wear.sync.Outbox
