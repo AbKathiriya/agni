@@ -42,7 +42,7 @@ import com.akash.agni.ui.poster.RoundIconButton
 import com.akash.agni.ui.poster.SheetHeading
 import com.akash.agni.ui.poster.StartButton
 import com.akash.agni.ui.week.ChangeDaySheet
-import com.akash.agni.ui.workout.LogActivityDialog
+import com.akash.agni.ui.week.LogActivityDialog
 
 /** "Make it fit": say how much time and energy you have and see the workout change. */
 @Composable

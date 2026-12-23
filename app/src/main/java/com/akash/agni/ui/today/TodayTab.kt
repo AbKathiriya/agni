@@ -22,7 +22,7 @@ import com.akash.agni.ui.AppNav
 import com.akash.agni.ui.LocalDark
 import com.akash.agni.ui.poster.PosterTab
 import com.akash.agni.ui.poster.PosterTheme
-import com.akash.agni.ui.workout.LogActivityDialog
+import com.akash.agni.ui.week.LogActivityDialog
 import com.akash.agni.update.UpdateCard
 
 /** The first screen: today's workout and why, one button to start it, then food and the week. */

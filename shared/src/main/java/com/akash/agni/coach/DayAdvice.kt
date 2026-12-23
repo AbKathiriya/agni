@@ -247,7 +247,7 @@ object DayAdvice {
 
     private fun ready(w: Workout): String = when (w.dayKind) {
         DayKind.LEGS -> "Legs are ready."
-        DayKind.UPPER -> "Upper is ready."
+        DayKind.UPPER -> "Time to pull."
         DayKind.FULL -> "Whole body day."
         DayKind.WALK -> if (w.id == Plan.activity.id) "Go and play." else "Just walk."
         DayKind.REST -> "Rest well."

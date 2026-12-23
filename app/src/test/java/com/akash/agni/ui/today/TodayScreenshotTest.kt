@@ -52,7 +52,7 @@ class TodayScreenshotTest {
         "today_upper",
         TodaySample.data(
             TodaySample.plan(
-                monday.plusDays(2), Plan.upperConditioning, headline = "Upper is ready.",
+                monday.plusDays(2), Plan.upperConditioning, headline = "Time to pull.",
                 reason = "Upper body last worked on Friday. You slept 7 hours.",
             ),
         ),
