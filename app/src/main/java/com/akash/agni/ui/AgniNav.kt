@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.lifecycle.Lifecycle
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
@@ -43,7 +44,11 @@ class AppNav(val controller: NavHostController) {
     fun guide(exerciseId: String) = controller.navigate("guide/$exerciseId") { launchSingleTop = true }
     fun tips() = controller.navigate("tips") { launchSingleTop = true }
     fun settings() = controller.navigate("settings") { launchSingleTop = true }
-    fun back() { controller.popBackStack() }
+    /** Only from a screen that is fully there, so that a double tap cannot take away the screen below too. */
+    fun back() {
+        val resumed = controller.currentBackStackEntry?.lifecycle?.currentState == Lifecycle.State.RESUMED
+        if (resumed && controller.previousBackStackEntry != null) controller.popBackStack()
+    }
 }
 
 val PosterTab.route: String get() = name.lowercase()

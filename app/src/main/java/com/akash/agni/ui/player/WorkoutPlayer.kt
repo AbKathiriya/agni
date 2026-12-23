@@ -80,7 +80,7 @@ fun WorkoutPlayer(planValue: String, nav: AppNav) {
     var area by rememberSaveable { mutableStateOf<String?>(null) }
     var confirmEnd by remember { mutableStateOf(false) }
     var confirmDiscard by remember { mutableStateOf(false) }
-    var video by remember { mutableStateOf<String?>(null) }
+    var video by rememberSaveable { mutableStateOf<String?>(null) }
 
     // ---------- voice ----------
     val prefs = remember { context.getSharedPreferences("coach", Context.MODE_PRIVATE) }
@@ -123,12 +123,15 @@ fun WorkoutPlayer(planValue: String, nav: AppNav) {
         }
     }
     // A timed set waits while you read.
-    val reading = state.session != null && (state.learn || panel != Panel.NONE)
+    val reading = state.session != null && (state.learn || panel != Panel.NONE || confirmEnd)
     DisposableEffect(reading) {
         if (reading) vm.hold()
         onDispose { if (reading) vm.release() }
     }
-    LaunchedEffect(state.gone) { if (state.gone) nav.back() }
+    // Back only works on a resumed screen, so wait for that.
+    LaunchedEffect(state.gone) {
+        if (state.gone) owner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { nav.back() }
+    }
     if (state.gone) return
 
     Box(Modifier.fillMaxSize()) {
@@ -238,8 +241,10 @@ fun WorkoutPlayer(planValue: String, nav: AppNav) {
                             actions = MenuActions(
                                 pause = vm::pauseFromMenu,
                                 undo = vm::undoLastSet, previous = vm::previousExercise, skip = vm::skipExercise,
-                                finish = vm::finish,
+                                // Asks first, as the X does.
+                                finish = { confirmEnd = true },
                             ),
+                            elapsedSec = state.elapsedSec,
                             onClose = { panel = Panel.NONE },
                         )
                         Panel.SWAP -> SwapSheet(

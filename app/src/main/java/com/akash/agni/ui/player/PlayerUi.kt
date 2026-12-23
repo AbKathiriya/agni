@@ -1,6 +1,7 @@
 package com.akash.agni.ui.player
 
 import com.akash.agni.coach.NextWeight
+import com.akash.agni.coach.RepAim
 import com.akash.agni.coach.SetDone
 import com.akash.agni.data.Block
 import com.akash.agni.data.DayKind
@@ -26,14 +27,26 @@ data class Moment(
     val hard: Boolean,
     val unit: WeightUnit,
     val history: List<Past>,
-    /** Why the coach suggests this weight. */
-    val hint: String?,
+    /** Why the coach suggests this weight, and the rep goal. */
+    val coaching: RepAim.Coaching?,
     val heartRate: Int?,
-    /** The reps to aim for in the set that is shown. */
-    val target: Int,
     /** Body areas you reported as hurting. */
     val pain: Set<String> = emptySet(),
 )
+
+/** The same set of the last day you did it; its last set when there were fewer. */
+private fun before(history: List<Past>, exerciseId: String, set: Int): RepAim.Before? {
+    val sets = lastSets(history, exerciseId)
+    val like = sets.firstOrNull { it.setIndex == set } ?: sets.lastOrNull() ?: return null
+    return RepAim.Before(like.reps, like.weightKg, like.rir)
+}
+
+/** [RepAim]'s number for set [set] of [b] with [weightKg]; a warm-up stays at the bottom of the range. */
+private fun aimFor(m: Moment, b: Block, set: Int, weightKg: Double): Int {
+    if (set <= 0) return b.repsMin
+    val goal = m.coaching?.goal?.takeIf { it > 0 } ?: maxOf(b.repsMax, b.repsMin)
+    return RepAim.aim(before(m.history, b.exerciseId, set), weightKg, b.repsMin, goal)
+}
 
 fun dayKindOf(planValue: String): DayKind = Plan.fromValue(planValue)?.dayKind ?: DayKind.WALK
 
@@ -103,8 +116,11 @@ fun liveUi(m: Moment, guide: Guide): LiveUi {
     val firstTime = timesDone(m.history, b.exerciseId) == 0
     val coach = when {
         b.kind != Kind.REPS || set == 0 -> null
-        firstTime && weighted -> listOfNotNull(firstDayWeight(g, m.unit), m.hint).joinToString(" ").ifEmpty { null }
-        else -> m.hint
+        // The first-time hint already names the weight.
+        firstTime && weighted -> m.coaching?.text ?: firstDayWeight(g, m.unit)
+        else -> m.coaching?.let {
+            RepAim.line(it, before(m.history, b.exerciseId, set), s.weightKg, aimFor(m, b, set, s.weightKg), m.unit)
+        }
     }
     val cues = g?.voice?.takeIf { it.isNotEmpty() } ?: e.cues
     val unitWord = if (m.unit == WeightUnit.LB) "pounds" else "kilograms"
@@ -115,7 +131,7 @@ fun liveUi(m: Moment, guide: Guide): LiveUi {
         move = s.shownBlockIndex + 1,
         moves = s.blocks.size,
         subtitle = subtitle,
-        target = m.target,
+        target = if (b.kind == Kind.REPS) aimFor(m, b, set, s.weightKg) else 0,
         perSide = b.perSide,
         // The two interval cues belong to the hard and the easy part.
         cue = cues.takeIf { it.isNotEmpty() }?.let {
@@ -184,10 +200,13 @@ fun restUi(m: Moment, guide: Guide): RestUi {
                 Conclusion("Lighter weight set. Stop while you can do 2 more.", null)
             }
         } else {
+            val aim = if (sameExercise) aimFor(m, next, set, s.weightKg) else 0
             val text = when {
                 last.rir == 0 -> "That was your limit. Stop 2 reps earlier next set."
-                last.weightKg > 0 -> advice.reason
-                else -> "Aim for ${advice.goalReps}."
+                advice.step == NextWeight.Step.DOWN -> advice.reason
+                !sameExercise -> "Noted for next time."
+                last.weightKg > 0 -> "Same weight. Try $aim."
+                else -> "Try $aim."
             }
             Conclusion(text, null)
         }
@@ -197,7 +216,7 @@ fun restUi(m: Moment, guide: Guide): RestUi {
         listOfNotNull(
             (setText(set, next.sets) ?: next.exercise.name) + ":",
             when (next.kind) {
-                Kind.REPS -> "${s.reps} reps" + if (sameWeightText) ", ${weightText(m.unit, s.weightKg)} ${m.unit.label}" else ""
+                Kind.REPS -> "aim for ${aimFor(m, next, set, s.weightKg)}" + if (sameWeightText) ", ${weightText(m.unit, s.weightKg)} ${m.unit.label}" else ""
                 Kind.TIMED -> "${next.seconds} seconds"
                 Kind.CARDIO -> "${next.seconds / 60} minutes"
             },

@@ -1,5 +1,6 @@
 package com.akash.agni.workout
 
+import com.akash.agni.coach.RepAim
 import com.akash.agni.data.AgniDatabase
 import com.akash.agni.data.Block
 import com.akash.agni.data.Kind
@@ -286,10 +287,10 @@ class ActiveWorkout(
         }
     }
 
-    /** Why this weight is suggested, as the coach sees it this week. */
-    suspend fun hintFor(block: Block): String? {
+    /** Why this weight is suggested and the rep goal, as the coach sees it this week. */
+    suspend fun coachingFor(block: Block): RepAim.Coaching? {
         restored.join()
-        return prefills[block.exerciseId]?.hint
+        return prefills[block.exerciseId]?.coaching
     }
 
     private suspend fun load(block: Block, planValue: String, planExercise: String) {

@@ -3,6 +3,7 @@ package com.akash.agni.ui.workout
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.akash.agni.coach.RepAim
 import com.akash.agni.data.Block
 import com.akash.agni.data.Kind
 import com.akash.agni.data.Workout
@@ -44,8 +45,8 @@ data class PlayerState(
     /** Interval blocks: hard or easy now, and seconds until that changes. */
     val hard: Boolean = false,
     val partSecondsLeft: Int = 0,
-    /** Why this weight is suggested. */
-    val hint: String? = null,
+    /** Why this weight is suggested, and the rep goal. */
+    val coaching: RepAim.Coaching? = null,
     val heartRate: Int? = null,
     val done: Boolean = false,
     val summary: Summary? = null,
@@ -60,8 +61,6 @@ data class PlayerState(
     val unsafe: Boolean = false,
     /** Every set done before this workout; null while it loads. */
     val history: List<Past>? = null,
-    /** The reps to aim for in the set that is shown. */
-    val target: Int = 0,
     /** Set when "How to do it" should be on screen; [learnAuto] when the player opened it itself. */
     val learn: Boolean = false,
     val learnAuto: Boolean = false,
@@ -75,7 +74,7 @@ data class PlayerState(
 /** The state as the screen functions read it; null when no workout is shown. */
 fun PlayerState.moment(unit: WeightUnit): Moment? {
     val s = session?.takeIf { it.phase != Phase.DONE } ?: return null
-    return Moment(s, secondsLeft, partSecondsLeft, hard, unit, history.orEmpty(), hint, heartRate, target, pain)
+    return Moment(s, secondsLeft, partSecondsLeft, hard, unit, history.orEmpty(), coaching, heartRate, pain)
 }
 
 /** A thin view of [ActiveWorkout], which owns the workout; clearing this changes nothing. */
@@ -111,13 +110,19 @@ class PlayerViewModel(
     private val learned: MutableSet<String> = saved.get<ArrayList<String>>(SEEN).orEmpty().toMutableSet()
     private var learnOpen = false
     private var holds = 0
-    private var held = false
-    private var targetKey: String? = null
-    private var target = 0
+    /** Kept over a process death: a pause that the app made must not come back as yours. */
+    private var held: Boolean
+        get() = saved[HELD] ?: false
+        set(value) { saved[HELD] = value }
     private var resultAsked = false
 
     init {
         val restored = startedAt
+        // The process died while a panel held the timer. The panel holds it again if it is still open.
+        if (held) {
+            held = false
+            if (active.session.value?.let { it.startedAt == restored && it.isPaused } == true) active.togglePause()
+        }
         viewModelScope.launch {
             combine(active.session, active.finished) { s, f -> s to f }.collect { refresh() }
         }
@@ -135,8 +140,8 @@ class PlayerViewModel(
         }
         viewModelScope.launch {
             combine(state, unit) { s, u -> s.session?.shownBlock to u }.distinctUntilChanged().collect { (block, _) ->
-                val hint = block?.takeIf { it.kind == Kind.REPS }?.let { active.hintFor(it) }
-                _state.update { it.copy(hint = hint) }
+                val coaching = block?.takeIf { it.kind == Kind.REPS }?.let { active.coachingFor(it) }
+                _state.update { it.copy(coaching = coaching) }
             }
         }
         viewModelScope.launch {
@@ -184,7 +189,7 @@ class PlayerViewModel(
         refresh()
     }
 
-    private fun SetLog.past() = Past(exerciseId, day, setIndex, reps, weightKg, seconds)
+    private fun SetLog.past() = Past(exerciseId, day, setIndex, reps, weightKg, seconds, rir)
 
     private fun key(s: Session) = "${s.shownBlockIndex}:${s.shownBlock.exerciseId}"
 
@@ -202,11 +207,6 @@ class PlayerViewModel(
         if (s != null) {
             lastPlanValue = s.planValue
             saved[PLAN] = s.planValue
-            val k = "${key(s)}:${if (s.phase == Phase.REST) s.nextSet else s.set}"
-            if (k != targetKey) {
-                targetKey = k
-                target = maxOf(s.reps, s.shownBlock.repsMin)
-            }
         }
         val history = _state.value.history
         val auto = s != null && history != null && autoLearn(s, history)
@@ -224,7 +224,6 @@ class PlayerViewModel(
                 // Discarded elsewhere (Today, or a start of another workout).
                 gone = !done && s == null,
                 nothing = finished?.nothing == true,
-                target = target,
                 learn = auto || (learnOpen && s != null),
                 learnAuto = auto,
                 title = s?.title ?: it.title,
@@ -235,7 +234,7 @@ class PlayerViewModel(
         if (summary != null && !resultAsked) {
             resultAsked = true
             viewModelScope.launch {
-                val result = readResult(id, Result(summary.minutes, summary.sets, summary.xp, summary.avgHr, summary.completed, summary.welcome))
+                val result = readResult(id, Result(summary.minutes, summary.sets, summary.xp, summary.avgHr, summary.completed, summary.welcome, summary.kcal))
                 _state.update { it.copy(result = result) }
             }
         }
@@ -334,5 +333,6 @@ class PlayerViewModel(
         const val KEY = "startedAt"
         const val PLAN = "plan"
         const val SEEN = "learned"
+        const val HELD = "held"
     }
 }

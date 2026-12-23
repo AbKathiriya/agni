@@ -21,6 +21,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -75,6 +77,19 @@ import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
+/** Keeps the reward that is being edited over a rotation or a restart of the app. */
+internal val RewardSaver: Saver<Reward?, Any> = listSaver(
+    save = { r ->
+        if (r == null) emptyList() else listOf(r.id, r.title, r.goalType.name, r.target, r.createdDay, r.unlockedDay ?: -1L)
+    },
+    restore = {
+        Reward(
+            it[0] as Long, it[1] as String, GoalType.valueOf(it[2] as String), it[3] as Double, it[4] as Long,
+            (it[5] as Long).takeIf { day -> day >= 0 },
+        )
+    },
+)
+
 /** What the You screen can ask for. */
 data class YouCallbacks(
     val onTab: (PosterTab) -> Unit = {},
@@ -101,7 +116,7 @@ fun YouTab(nav: AppNav) {
 
     var reviewing by rememberSaveable { mutableStateOf(false) }
     var checking by rememberSaveable { mutableStateOf(false) }
-    var editing by remember { mutableStateOf<Reward?>(null) }
+    var editing by rememberSaveable(stateSaver = RewardSaver) { mutableStateOf<Reward?>(null) }
     var deleting by remember { mutableStateOf<Measurement?>(null) }
     val s = state
 

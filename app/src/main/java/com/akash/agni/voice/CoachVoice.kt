@@ -23,6 +23,8 @@ class CoachVoice(context: Context, private val onUnavailable: () -> Unit = {}) {
         .build()
     private val focus = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
         .setAudioAttributes(attributes)
+        // A call or another app takes the sound in the middle of a phrase: stop at once.
+        .setOnAudioFocusChangeListener { change -> if (change < 0) stop() }
         .build()
     private val open = AtomicInteger()
     private var tts: TextToSpeech? = null

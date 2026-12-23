@@ -5,6 +5,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -43,7 +44,7 @@ fun GuideScreen(exerciseId: String, nav: AppNav) {
             c.db.workouts().recentSets(id).map { Past(id, it.day, it.setIndex, it.reps, it.weightKg, it.seconds) }
         }
     }
-    var video by remember { mutableStateOf(false) }
+    var video by rememberSaveable { mutableStateOf(false) }
     val url = Exercises.byId[exerciseId]?.youtubeUrl
     PosterTheme(guideKind(exerciseId), LocalDark.current) {
         val loaded = history ?: return@PosterTheme

@@ -15,7 +15,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
@@ -50,10 +50,10 @@ private fun unitLabel(type: GoalType, st: Settings) = when (type) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun RewardDialog(reward: Reward, st: Settings, onSave: (Reward) -> Unit, onDelete: (() -> Unit)?, onDismiss: () -> Unit) {
-    var title by remember { mutableStateOf(rewardName(reward.title).orEmpty()) }
-    var type by remember { mutableStateOf(reward.goalType) }
-    val initialTarget = remember { toDisplay(reward.goalType, reward.target, st).oneDp() }
-    var target by remember { mutableStateOf(initialTarget) }
+    var title by rememberSaveable { mutableStateOf(rewardName(reward.title).orEmpty()) }
+    var type by rememberSaveable { mutableStateOf(reward.goalType) }
+    val initialTarget = rememberSaveable { toDisplay(reward.goalType, reward.target, st).oneDp() }
+    var target by rememberSaveable { mutableStateOf(initialTarget) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(if (reward.id == 0L) "New reward" else "Edit reward") },
