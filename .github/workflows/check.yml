@@ -59,3 +59,7 @@ jobs:
           path: |
             app/build/outputs/apk/release/app-release.apk
             wear/build/outputs/apk/release/wear-release.apk
+
+      # Exact sizes, to see what a library or R8 change costs.
+      - name: Print APK sizes
+        run: ls -l app/build/outputs/apk/release/*.apk wear/build/outputs/apk/release/*.apk
