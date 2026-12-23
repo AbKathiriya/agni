@@ -72,8 +72,8 @@ class Coach(private val db: AgniDatabase, private val health: HealthConnectManag
                 avgKcal < target - 400 -> out += Tip(
                     "kcal_under", TipKind.FOOD, 15, "You're eating too little",
                     "You averaged ${avgKcal.roundToInt()} kcal, ${(target - avgKcal).roundToInt()} under target. " +
-                        "Eating this far under costs muscle and usually ends in a binge. Add a protein snack " +
-                        "(Greek yogurt, sprouts, 2 boiled eggs) rather than skipping meals.",
+                        "Eating this far under can cost muscle and is hard to keep up. A protein snack " +
+                        "(Greek yogurt, sprouts, 2 boiled eggs) helps close the gap.",
                 )
                 abs(over) <= 100 -> out += Tip(
                     "kcal_ok", TipKind.WIN, 90, "Calories right on target",
@@ -87,8 +87,8 @@ class Coach(private val db: AgniDatabase, private val health: HealthConnectManag
                 val gap = (pTarget - avgProtein).roundToInt()
                 out += Tip(
                     "protein_low", TipKind.FOOD, 20, "Protein is $gap g a day short",
-                    "You averaged ${avgProtein.roundToInt()} g vs ${pTarget} g. Protein keeps you full and protects " +
-                        "muscle while you lose fat. Easy adds: " + proteinIdeas(gap) + ".",
+                    "You averaged ${avgProtein.roundToInt()} g vs ${pTarget} g. Protein keeps you full and helps you " +
+                        "keep muscle while you lose fat. Easy adds: " + proteinIdeas(gap) + ".",
                 )
             } else if (byDay.values.count { l -> l.sumOf { it.protein } >= pTarget } >= 4) {
                 out += Tip("protein_ok", TipKind.WIN, 91, "Protein goal hit most days", "Keep building meals around dal, paneer, dahi and eggs.")
@@ -145,8 +145,8 @@ class Coach(private val db: AgniDatabase, private val health: HealthConnectManag
             if (dinnerShare > 0.45) {
                 out += Tip(
                     "dinner_heavy", TipKind.HABIT, 50, "Dinner is ${(dinnerShare * 100).roundToInt()}% of your day",
-                    "Heavy late dinners at a desk job tend to come from under-eating at lunch. Move some of it " +
-                        "earlier: a bigger protein lunch makes the evening hunger smaller.",
+                    "Moving some of it earlier can help: a bigger protein lunch often makes evening " +
+                        "hunger smaller.",
                 )
             }
 
@@ -168,14 +168,15 @@ class Coach(private val db: AgniDatabase, private val health: HealthConnectManag
         if (strength < 2) {
             out += Tip(
                 "strength", TipKind.ACTIVITY, 25, "Only $strength strength " + (if (strength == 1) "session" else "sessions") + " this week",
-                "Strength training is what reshapes belly, hips and thighs as the fat comes off; cardio alone " +
-                    "loses muscle too. Aim for 3. Even a 25-minute version of the plan counts.",
+                "Strength training helps you keep muscle while you lose fat. The plan has 3 a week, and " +
+                    "a shorter session still helps.",
             )
         } else if (strength >= 3) {
-            out += Tip("strength_ok", TipKind.WIN, 92, "$strength strength sessions this week", "That's the full plan. Try adding weight where you hit the top of the rep range.")
+            out += Tip("strength_ok", TipKind.WIN, 92, "$strength strength sessions this week", "That's the full plan. Add weight when the app suggests it.")
         }
 
-        val steps = health.stepsByDay(8).dropLast(1) // drop today
+        // Drop today, and days with no steps at all: those were not recorded.
+        val steps = health.stepsByDay(8).dropLast(1).filter { it.second > 0 }
         if (steps.size >= 3) {
             val avg = steps.map { it.second }.average()
             if (avg < s.stepGoal * 0.8) {
@@ -190,33 +191,29 @@ class Coach(private val db: AgniDatabase, private val health: HealthConnectManag
         }
 
         // ---------- Weight trend ----------
-        val weights = db.measurements().all().first().filter { it.weightKg != null }
-        if (weights.size >= 2) {
-            val last = weights.last()
-            val first = weights.lastOrNull { last.day - it.day >= 14 } // at least two weeks apart
-            if (first != null) {
-                val weeks = (last.day - first.day) / 7.0
-                val rate = (first.weightKg!! - last.weightKg!!) / weeks // kg lost per week
-                val pct = rate / first.weightKg * 100
-                when {
-                    pct > 1.0 -> out += Tip(
-                        "too_fast", TipKind.FOOD, 12, "Losing ${s.weight(rate)} a week: a bit fast",
-                        "More than 1% of body weight a week usually means muscle loss and rebound hunger. " +
-                            "Add 150–200 kcal a day, mostly protein.",
-                    )
-                    rate < 0.1 && weeks >= 3 && snap.history.takeLast(14).count { it.onTrack } >= 8 -> out += Tip(
-                        "plateau", TipKind.FOOD, 18, "Weight hasn't moved in ${weeks.roundToInt()} weeks",
-                        "You've been consistent, so it's not effort. Either lower your target by 100–150 kcal in " +
-                            "Settings, or add 2,000 steps a day. Also check portions: katori sizes creep up.",
-                    )
-                    rate >= 0.25 -> out += Tip(
-                        "weight_ok", TipKind.WIN, 89, "Down ${s.weight(rate)} a week",
-                        "A steady, sustainable pace. Measure your waist every 2 weeks; it shows belly fat loss the scale can hide.",
-                    )
-                }
-            }
+        val weighIns = db.measurements().all().first().mapNotNull { m -> m.weightKg?.let { m.day to it } }
+        val trend = WeightTrend.of(weighIns, today.toEpochDay())
+        if (trend == null) {
+            out += Tip(
+                "weigh_in", TipKind.HABIT, 60, "Weigh in once a week",
+                "Same day, after waking. Tips about your pace need about four weeks of weekly weigh-ins.",
+            )
         } else {
-            out += Tip("weigh_in", TipKind.HABIT, 60, "Weigh in once a week", "Same day, after waking. Suggestions about your pace start after two weeks of weigh-ins.")
+            when {
+                trend.tooFast -> out += Tip(
+                    "too_fast", TipKind.FOOD, 12, "Losing ${s.weight(trend.lossPerWeekKg)} a week: a bit fast",
+                    "Losing more than 1% of body weight a week makes it harder to keep muscle. " +
+                        "Add 150–200 kcal a day, mostly protein.",
+                )
+                trend.plateau && snap.history.takeLast(14).count { it.onTrack } >= 8 -> out += Tip(
+                    "plateau", TipKind.FOOD, 18, "Weight has held steady for a few weeks",
+                    "You've been consistent. " + plateauAdvice(s, target) + " Also check portions: katori sizes creep up.",
+                )
+                trend.steady -> out += Tip(
+                    "weight_ok", TipKind.WIN, 89, "Down ${s.weight(trend.lossPerWeekKg)} a week",
+                    "A steady, sustainable pace. Measure your waist every 2 weeks; it shows belly fat loss the scale can hide.",
+                )
+            }
         }
 
         // ---------- Sleep ----------
@@ -224,11 +221,21 @@ class Coach(private val db: AgniDatabase, private val health: HealthConnectManag
         if (sleep.size >= 3 && sleep.average() < 6.5) {
             out += Tip(
                 "sleep", TipKind.HABIT, 40, "Sleeping ${"%.1f".format(sleep.average())} hours on average",
-                "Short sleep raises hunger hormones and cravings for sweets the next day. Even 30 more minutes helps.",
+                "Short sleep can make you hungrier and crave sweets the next day. Even 30 more minutes helps.",
             )
         }
 
         return out.sortedBy { it.priority }
+    }
+
+    /** Near the lowest safe target the way forward is more movement, not less food. */
+    private fun plateauAdvice(s: Settings, target: Int): String {
+        val floor = if (s.male) 1500 else 1200
+        return if (target <= floor + 100) {
+            "Your target is already close to the lowest safe amount, so add about 2,000 steps a day and keep eating the same."
+        } else {
+            "Either lower your target by about 100 kcal in Settings, or add about 2,000 steps a day."
+        }
     }
 
     /** "Biggest sources: Rotli with ghee (480/day), Masala chai (240/day)." */

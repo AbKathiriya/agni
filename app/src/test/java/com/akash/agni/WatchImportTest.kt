@@ -9,7 +9,6 @@ import com.akash.agni.sync.WatchSet
 import com.akash.agni.wear.WearSync
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
-import org.junit.Ignore
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -52,11 +51,19 @@ class WatchImportTest {
         assertEquals(s.sets.size, t.db.workouts().setCount(only.id))
     }
 
-    @Ignore("Plan item 2.8")
     @Test
     fun aWalkThatOverlapsByAMinuteIsAWorkoutOfItsOwn() {
         t.add(session(day, "lower_core", millisAt(day, 10), millisAt(day, 10, 45)))
         import(watchSession("incline_walk", millisAt(day, 10, 44), millisAt(day, 11, 15)))
         assertEquals(2, saved().size)
+    }
+
+    @Test
+    fun aWatchCopyOfAPhoneWorkoutOnlyAddsWhatIsMissing() = runBlocking {
+        t.add(session(day, "lower_core", millisAt(day, 10), millisAt(day, 10, 45), kcal = 250.0))
+        import(watchSession("lower_core", millisAt(day, 10, 2), millisAt(day, 10, 44)))
+        val only = saved().single()
+        assertEquals(120, only.avgHr)
+        assertEquals(250.0, only.kcal!!, 0.0)
     }
 }
