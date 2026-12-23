@@ -4,13 +4,18 @@ import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.byteArrayPreferencesKey
 import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import java.time.LocalDate
 
@@ -124,5 +129,39 @@ class SettingsStore(private val store: DataStore<Preferences>) {
 
     suspend fun update(transform: (Settings) -> Settings) {
         store.edit { p -> write(p, transform(read(p))) }
+    }
+
+    /** The day of the last export the user made, or null. */
+    val lastExportDay: Flow<Long?> = context.dataStore.data.map { it[longPreferencesKey(LAST_EXPORT)] }
+
+    suspend fun setLastExportDay(day: Long) {
+        context.dataStore.edit { it[longPreferencesKey(LAST_EXPORT)] = day }
+    }
+
+    /** Every stored key with its typed value, for [Backup]; new keys are included by themselves. */
+    suspend fun exportRaw(): Map<String, Any> =
+        context.dataStore.data.first().asMap().entries.associate { (key, value) -> key.name to value }
+
+    /** Replaces every stored key with [values]. */
+    suspend fun importRaw(values: Map<String, Any>) {
+        context.dataStore.edit { p ->
+            p.clear()
+            values.forEach { (name, value) ->
+                when (value) {
+                    is Int -> p[intPreferencesKey(name)] = value
+                    is Long -> p[longPreferencesKey(name)] = value
+                    is Double -> p[doublePreferencesKey(name)] = value
+                    is Float -> p[floatPreferencesKey(name)] = value
+                    is Boolean -> p[booleanPreferencesKey(name)] = value
+                    is String -> p[stringPreferencesKey(name)] = value
+                    is ByteArray -> p[byteArrayPreferencesKey(name)] = value
+                    is Set<*> -> p[stringSetPreferencesKey(name)] = value.map { it.toString() }.toSet()
+                }
+            }
+        }
+    }
+
+    companion object {
+        const val LAST_EXPORT = "last_export_day"
     }
 }
