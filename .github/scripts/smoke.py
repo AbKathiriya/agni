@@ -76,29 +76,41 @@ def tap_node(node):
     time.sleep(2)
 
 
-def scroll():
+def scroll(down=True):
     size = re.findall(r"(\d+)x(\d+)", adb("shell", "wm", "size"))[-1]
     w, h = int(size[0]), int(size[1])
-    adb("shell", "input", "swipe", str(w // 2), str(h * 3 // 4), str(w // 2), str(h // 3), "300")
+    start, end = (h * 3 // 4, h // 3) if down else (h // 3, h * 3 // 4)
+    adb("shell", "input", "swipe", str(w // 2), str(start), str(w // 2), str(end), "300")
     time.sleep(1)
 
 
 def tap(pattern, required=True, scrolls=4):
-    """Taps the node whose text or description matches. Scrolls down to find it."""
-    for attempt in range(scrolls + 1):
+    """Taps the node whose text or description matches. Looks further down, then back up."""
+    moves = [True] * scrolls + [False] * (scrolls * 2)
+    for move in [None, *moves]:
+        if move is not None:
+            scroll(move)
         node = find(pattern)
         if node is not None:
             tap_node(node)
             check_alive(f"after a tap on {pattern}")
             print(f"tapped {pattern}")
             return True
-        if attempt < scrolls:
-            scroll()
     if required:
         seen = sorted({n.get(k, "") for n in nodes() for k in ("text", "content-desc")} - {""})
         fail(f"Not found on screen: {pattern}. On screen: {seen}")
     print(f"not on screen: {pattern}")
     return False
+
+
+def log_a_set(required):
+    """Skips timed blocks (warm-up, cardio) until a block with sets, then logs one set."""
+    for _ in range(4):
+        if tap("Done set", required=False, scrolls=2):
+            return
+        tap("Skip exercise", required=required, scrolls=4)
+    if required:
+        fail("No block with a set was reached.")
 
 
 def launch(activity, step):
@@ -134,8 +146,8 @@ def phone():
     tap("Start .+")
     time.sleep(3)
     screenshot("player")
-    tap("Done set")
-    tap("End workout", scrolls=0) if find("End workout") else (scroll_top(), tap("End workout", scrolls=0))
+    log_a_set(required=True)
+    tap("End workout")
     tap("Save and finish", scrolls=0)
     time.sleep(3)
     screenshot("workout-saved")
@@ -145,14 +157,6 @@ def phone():
     for name in ("Workout", "Food", "Progress"):
         tap(name, scrolls=0)
         screenshot(f"{name.lower()}-again")
-
-
-def scroll_top():
-    size = re.findall(r"(\d+)x(\d+)", adb("shell", "wm", "size"))[-1]
-    w, h = int(size[0]), int(size[1])
-    for _ in range(3):
-        adb("shell", "input", "swipe", str(w // 2), str(h // 3), str(w // 2), str(h * 3 // 4), "300")
-        time.sleep(1)
 
 
 def watch():
@@ -166,7 +170,7 @@ def watch():
     time.sleep(5)
     check_alive("workout started")
     screenshot("player")
-    tap("Done set", required=False, scrolls=6)
+    log_a_set(required=False)
     screenshot("after-set")
     tap("End( workout)?", required=False, scrolls=6)
     screenshot("after-end")
