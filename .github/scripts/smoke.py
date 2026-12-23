@@ -193,7 +193,7 @@ def watch():
     tap(r"\d+ min.*", scrolls=6)
     for _ in range(8):
         screenshot("permission")
-        if not tap("(?i)(allow|while using the app|allow all the time|only this time)", required=False, scrolls=1):
+        if not tap("(?i)(allow|while using( the)? app|allow all the time|only this time)", required=False, scrolls=1):
             break
     time.sleep(5)
     check_alive("workout started")
