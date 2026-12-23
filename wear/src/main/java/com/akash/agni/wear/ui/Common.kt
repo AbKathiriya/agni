@@ -75,10 +75,11 @@ fun HeroPage(
     val haptic = LocalHapticFeedback.current
     val threshold = with(LocalDensity.current) { RotaryStepDp.toPx() }
     val steps = remember(threshold) { RotarySteps(threshold) }
-    LaunchedEffect(Unit) { focus.requestFocus() }
     ScreenScaffold(scrollState = scroll) { _ ->
         BoxWithConstraints(modifier.fillMaxSize()) {
             val screen = maxHeight
+            // In here: the column exists only once this is composed.
+            LaunchedEffect(Unit) { focus.requestFocus() }
             Column(
                 Modifier
                     .fillMaxSize()

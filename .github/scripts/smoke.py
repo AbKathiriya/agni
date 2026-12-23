@@ -188,6 +188,8 @@ def watch_log_a_set():
 
 
 def watch():
+    # A plugged-in watch shows its charging screen over the app.
+    adb("shell", "dumpsys", "battery", "unplug", check=False)
     launch(".wear.MainActivity", "first-start")
     # A strength day, whatever today is: its row below, or today's button when it is today's workout.
     # The first start asks for the sensor permissions, like on a new watch.

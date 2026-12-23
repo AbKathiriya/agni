@@ -98,12 +98,16 @@ fun PlayerScreen(ui: WorkoutUi, onClose: () -> Unit) {
     // Timers are read from the wall clock, so they are right after any sleep. Nothing ticks while dimmed.
     val now by produceState(System.currentTimeMillis(), s, dimmed) {
         value = System.currentTimeMillis()
-        while (!dimmed) {
+        // A new value only when a second on screen changes: a screen that redraws five times a second is
+        // never quiet for TalkBack (or for the smoke test).
+        while (!dimmed && s.phaseEndsAt != null) {
             delay(200)
-            value = System.currentTimeMillis()
+            val time = System.currentTimeMillis()
+            if (SessionEngine.secondsLeft(s, time) != SessionEngine.secondsLeft(s, value)) value = time
         }
     }
-    PlayerContent(ui, now, ServiceActions(ui, onClose))
+    val actions = remember(ui, onClose) { ServiceActions(ui, onClose) }
+    PlayerContent(ui, now, actions)
 }
 
 @Composable
