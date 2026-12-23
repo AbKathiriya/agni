@@ -42,6 +42,10 @@ def fail(message):
     sys.exit(1)
 
 
+def on_screen():
+    return sorted({n.get(k, "") for n in nodes() for k in ("text", "content-desc")} - {""})
+
+
 def check_alive(step):
     crashes = adb("logcat", "-d", "-b", "crash", check=False)
     if PKG in crashes:
@@ -97,8 +101,7 @@ def tap(pattern, required=True, scrolls=4):
             print(f"tapped {pattern}")
             return True
     if required:
-        seen = sorted({n.get(k, "") for n in nodes() for k in ("text", "content-desc")} - {""})
-        fail(f"Not found on screen: {pattern}. On screen: {seen}")
+        fail(f"Not found on screen: {pattern}. On screen: {on_screen()}")
     print(f"not on screen: {pattern}")
     return False
 
@@ -118,6 +121,9 @@ def launch(activity, step):
     time.sleep(8)
     check_alive(step)
     screenshot(step)
+    # The log is the record of the run: it says which app is in front and what it shows.
+    print(adb("shell", "dumpsys activity activities | grep -E 'ResumedActivity' || true", check=False))
+    print(f"{step}: {on_screen()}")
 
 
 def phone():
@@ -182,6 +188,10 @@ def main():
     kind, apk = sys.argv[1], sys.argv[2]
     os.makedirs(OUT, exist_ok=True)
     adb("wait-for-device")
+    # A watch turns its screen off after seconds, and the taps then go to the watch face.
+    adb("shell", "svc", "power", "stayon", "true", check=False)
+    adb("shell", "settings", "put", "system", "screen_off_timeout", "1800000", check=False)
+    adb("shell", "input", "keyevent", "KEYCODE_WAKEUP", check=False)
     adb("install", "-r", apk)
     adb("logcat", "-c")
     {"phone": phone, "watch": watch}[kind]()
