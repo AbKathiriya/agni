@@ -36,6 +36,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -69,7 +70,7 @@ import com.akash.agni.ui.poster.Stepper
 
 /** Before the camera opens: where to put the phone. */
 @Composable
-fun SetupContent(move: Move, onBack: () -> Unit, onOpen: () -> Unit) {
+fun SetupContent(move: Move, onBack: () -> Unit, notice: String? = null, onOpen: () -> Unit) {
     val steps = listOfNotNull(
         "Lean the phone against a dumbbell on the floor or on a bench." to null,
         "Stand it about 2.5 m away." to null,
@@ -85,6 +86,7 @@ fun SetupContent(move: Move, onBack: () -> Unit, onOpen: () -> Unit) {
         sheetFills = true,
         sheetPadding = PaddingValues(20.dp, 20.dp, 20.dp, 16.dp),
         sheet = {
+            if (notice != null) SheetCard { Text(notice, Modifier.padding(16.dp, 14.dp), style = PosterType.strong) }
             steps.forEachIndexed { i, (title, detail) ->
                 Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                     Box(Modifier.size(32.dp).background(PosterTheme.colors.mist, CircleShape), Alignment.Center) {
@@ -228,8 +230,8 @@ private fun LivePanel(ui: FormUi, actions: LiveActions, modifier: Modifier) {
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         if (ui.cameraFailed) {
-            Text("No camera.", color = PosterColors.Genda, style = PosterType.poster(46.sp, .95f))
-            Text("I could not open it. Close other camera apps, or switch cameras.", color = Color.White, style = PosterType.row)
+            Text("No picture.", color = PosterColors.Genda, style = PosterType.poster(46.sp, .95f))
+            Text("I could not read the camera. Close other camera apps, or switch cameras.", color = Color.White, style = PosterType.row)
         } else {
             Text(
                 ui.live.title, Modifier.semantics { liveRegion = LiveRegionMode.Polite },
@@ -239,7 +241,9 @@ private fun LivePanel(ui: FormUi, actions: LiveActions, modifier: Modifier) {
         }
         Text("The picture stays on this phone and is not saved.", color = PosterColors.Lilac, style = PosterType.detail)
         if (ui.live.stage == Stage.FRAMING) {
-            PillButton("Start the countdown", actions.startNow, Modifier.fillMaxWidth(), PillStyle.Accent)
+            if (!ui.cameraFailed) {
+                PillButton("Start the countdown", actions.startNow, Modifier.fillMaxWidth(), PillStyle.Accent)
+            }
             PillButton(
                 if (ui.front) "Use the back camera" else "Use the front camera", actions.switch,
                 Modifier.fillMaxWidth(), PillStyle.Soft,
@@ -286,7 +290,8 @@ class ResultActions(
     val back: () -> Unit,
     val again: () -> Unit,
     val setReal: (Int) -> Unit,
-    val answer: (Boolean) -> Unit,
+    val setRight: (Boolean) -> Unit,
+    val save: () -> Unit,
 )
 
 /** After the set: what looked good and at most two things to fix, or why it cannot tell. */
@@ -459,23 +464,30 @@ private fun Line(good: Boolean, title: String, detail: String) {
 private fun TestQuestions(ui: FormUi, actions: ResultActions) {
     SheetCard {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (ui.answered != null) {
+            if (ui.saved) {
                 Text("Saved for the test. Thank you.", style = PosterType.strong)
                 return@Column
             }
             val hold = ui.move.hold
             Text(if (hold) "Test: how long did you hold?" else "Test: how many reps did you do?", style = PosterType.strong)
+            val real = ui.real
             Stepper(
-                "${ui.real}", if (hold) "seconds" else "reps",
-                onMinus = { actions.setReal(ui.real - 1) }, onPlus = { actions.setReal(ui.real + 1) },
-                minusLabel = "One less", plusLabel = "One more", minusEnabled = ui.real > 0,
+                real?.toString() ?: "?", if (hold) "seconds" else "reps",
+                onMinus = { actions.setReal((real ?: 0) - 1) }, onPlus = { actions.setReal((real ?: 0) + 1) },
+                minusLabel = "One less", plusLabel = "One more", minusEnabled = real != null && real > 0,
             )
             Spacer(Modifier.height(2.dp))
             Text("Was this right?", style = PosterType.strong)
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                PillButton("Yes", { actions.answer(true) }, Modifier.weight(1f), PillStyle.Soft, height = 52.dp)
-                PillButton("No", { actions.answer(false) }, Modifier.weight(1f), PillStyle.Soft, height = 52.dp)
+                for ((label, value) in listOf("Yes" to true, "No" to false)) {
+                    PillButton(
+                        label, { actions.setRight(value) },
+                        Modifier.weight(1f).semantics { selected = ui.right == value },
+                        if (ui.right == value) PillStyle.Primary else PillStyle.Soft, height = 52.dp,
+                    )
+                }
             }
+            PillButton("Save", actions.save, Modifier.fillMaxWidth(), height = 52.dp, enabled = real != null && ui.right != null)
         }
     }
 }

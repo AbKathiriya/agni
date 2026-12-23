@@ -60,7 +60,13 @@ fun TodayWidgetContent(state: WidgetState) {
     val c = colors(state)
     val button = state.button
     val tap = button?.let {
-        actionStartActivity(if (it.action == WidgetAction.OPEN) openApp(context) else startWorkout(context, state))
+        actionStartActivity(
+            when (it.action) {
+                WidgetAction.OPEN -> openApp(context)
+                WidgetAction.TODAY -> openToday(context)
+                else -> startWorkout(context, state)
+            },
+        )
     }
     Column(
         GlanceModifier.fillMaxSize().appWidgetBackground().background(c.field).cornerRadius(24.dp)

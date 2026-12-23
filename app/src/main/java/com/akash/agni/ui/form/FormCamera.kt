@@ -3,6 +3,7 @@ package com.akash.agni.ui.form
 import android.view.OrientationEventListener
 import android.view.Surface
 import androidx.camera.core.CameraSelector
+import androidx.camera.core.CameraState
 import androidx.camera.core.ExperimentalGetImage
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageProxy
@@ -20,7 +21,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.LiveData
+import androidx.lifecycle.Observer
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.akash.agni.form.FailureRun
 import com.akash.agni.form.BodyFrame
 import com.akash.agni.form.Joints
 import com.akash.agni.form.Pt
@@ -63,6 +67,10 @@ fun FormCamera(
         val executor = Executors.newSingleThreadExecutor()
         var detector: PoseDetector? = null
         var provider: ProcessCameraProvider? = null
+        var state: LiveData<CameraState>? = null
+        // Another app that holds the camera reports itself here, not as an exception.
+        val watch = Observer<CameraState> { if (it.error != null) failed() }
+        val failures = FailureRun()
         val preview: Preview
         val analysis: ImageAnalysis
         // 4:3 for both, so that the points and the picture show the same crop.
@@ -87,10 +95,13 @@ fun FormCamera(
             val selector = if (front) CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA
             preview.setSurfaceProvider(view.surfaceProvider)
             val camera = cameras.bindToLifecycle(owner, selector, preview, analysis)
+            state = camera.cameraInfo.cameraState.also { it.observe(owner, watch) }
             analysis.setAnalyzer(executor) { proxy ->
                 val screen = view.display?.rotation ?: Surface.ROTATION_0
                 val turn = camera.cameraInfo.getSensorRotationDegrees(screen) - proxy.imageInfo.rotationDegrees
-                read(proxy, found)?.let { frame(it, (turn + 360) % 360) }
+                val body = read(proxy, found)
+                if (failures.add(body != null)) failed()
+                if (body != null) frame(body, (turn + 360) % 360)
             }
             orientation.enable()
             awaitCancellation()
@@ -100,6 +111,7 @@ fun FormCamera(
             failed()
         } finally {
             orientation.disable()
+            state?.removeObserver(watch)
             analysis.clearAnalyzer()
             provider?.unbind(preview, analysis)
             val closing = detector
@@ -120,7 +132,7 @@ private fun read(proxy: ImageProxy, detector: PoseDetector): BodyFrame? = try {
         bodyFrame(pose, proxy.imageInfo.timestamp / 1_000_000, width.toFloat(), height.toFloat())
     }
 } catch (e: Exception) {
-    null // One unreadable frame is not worth stopping for.
+    null // One unreadable frame is not worth stopping for; many in a row are, see FailureRun.
 } finally {
     proxy.close()
 }

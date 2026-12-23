@@ -114,10 +114,10 @@ class FormScreenshotTest {
     }
 
     private val none = LiveActions({}, {}, {}, {}, {})
-    private val noResult = ResultActions({}, {}, {}, {})
+    private val noResult = ResultActions({}, {}, {}, {}, {})
 
     private fun result(a: Analysis) =
-        FormUi(Move.GOBLET_SQUAT, FormScreenName.RESULT, Live(Stage.DONE, result = a), real = a.count)
+        FormUi(Move.GOBLET_SQUAT, FormScreenName.RESULT, Live(Stage.DONE, result = a))
 
     private val recording = FormUi(
         Move.GOBLET_SQUAT, FormScreenName.LIVE,
@@ -125,9 +125,9 @@ class FormScreenshotTest {
         front = false, frame = frame(ExercisePoses.motion("goblet_squat")!!.pose(1f)),
     )
 
-    @Test fun setup() = shoot("form_setup") { SetupContent(Move.PUSH_UP, {}, {}) }
+    @Test fun setup() = shoot("form_setup") { SetupContent(Move.PUSH_UP, {}) {} }
 
-    @Test fun setupDark() = shoot("form_setup_dark", dark = true) { SetupContent(Move.GOBLET_SQUAT, {}, {}) }
+    @Test fun setupDark() = shoot("form_setup_dark", dark = true) { SetupContent(Move.GOBLET_SQUAT, {}) {} }
 
     @Test fun denied() = shoot("form_denied") { DeniedContent({}, {}, {}) }
 
