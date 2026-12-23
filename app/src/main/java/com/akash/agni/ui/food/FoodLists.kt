@@ -70,6 +70,7 @@ internal fun Entry(
     onPanel: (FoodPanel?) -> Unit,
     onSpeak: () -> Unit,
     notice: String?,
+    addPinned: Boolean = false,
 ) {
     val c = PosterTheme.colors
     val keyboard = LocalFocusManager.current
@@ -104,12 +105,12 @@ internal fun Entry(
             TextButton(onClick = { actions.addTo(null) }) { Text("Any meal") }
         }
     }
-    if (state.draft.isNotEmpty()) ConfirmList(state, actions, onPanel)
+    if (state.draft.isNotEmpty()) ConfirmList(state, actions, onPanel, addPinned)
     state.matches?.let { Matches(it, state, onPanel) }
 }
 
 @Composable
-private fun ConfirmList(state: FoodState, actions: FoodActions, onPanel: (FoodPanel?) -> Unit) {
+private fun ConfirmList(state: FoodState, actions: FoodActions, onPanel: (FoodPanel?) -> Unit, addPinned: Boolean) {
     state.draft.forEach { line ->
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             if (line.food == null) Unknown(line, actions, onPanel) else Known(line, state, actions, onPanel)
@@ -122,11 +123,19 @@ private fun ConfirmList(state: FoodState, actions: FoodActions, onPanel: (FoodPa
     val total = ready.sumOf { (byId[it.food?.id]?.kcal ?: 0.0) * it.servings }
     MealChips(state.draftMeal, actions::setDraftMeal)
     Text("${total.kcal()} kcal together", style = PosterType.strong)
-    val what = if (ready.size == 1) "Add 1 food" else "Add ${ready.size} foods"
+    if (!addPinned) AddButton(state, actions)
+}
+
+/** "Add 3 foods". With the keyboard up it sits right above it, so a long list never hides it. */
+@Composable
+internal fun AddButton(state: FoodState, actions: FoodActions, modifier: Modifier = Modifier) {
+    val ready = state.draft.count { it.food != null }
+    if (ready == 0) return
+    val what = if (ready == 1) "Add 1 food" else "Add $ready foods"
     PillButton(
         if (state.isToday) what else "$what to ${state.shortDay()}",
         actions::addDraft,
-        Modifier.fillMaxWidth(),
+        modifier.fillMaxWidth(),
         height = 56.dp,
     )
 }

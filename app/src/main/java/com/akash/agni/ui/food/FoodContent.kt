@@ -107,7 +107,7 @@ fun FoodContent(
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         CompositionLocalProvider(LocalContentColor provides c.onSheet) {
-                            Entry(state, text, actions, focus, onPanel, onSpeak, notice)
+                            Entry(state, text, actions, focus, onPanel, onSpeak, notice, addPinned = keyboardUp)
                             if (text.isBlank()) {
                                 Usual(state, actions, onPanel)
                                 Treat(state)
@@ -117,6 +117,7 @@ fun FoodContent(
                     }
                 }
             }
+            if (keyboardUp) AddButton(state, actions, Modifier.padding(horizontal = 20.dp, vertical = 6.dp))
             state.undo?.let { UndoRow(it, actions) }
             if (!keyboardUp) bottomBar()
         }
