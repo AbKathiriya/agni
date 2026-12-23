@@ -96,14 +96,13 @@ class FormScreenshotTest {
     /** Five squats, analysed by the real code; [chest] ends each rep in the figure's chest drop. */
     private fun squats(chest: Boolean): Analysis {
         val motion = ExercisePoses.motion("goblet_squat")!!
-        val bad = motion.mistakes.first().pose
+        // A still start, five reps of 4 s, a still end.
         val frames = (0..560).map { i ->
-            val x = (i % 100) / 100f
+            val x = ((i - 20) % 100) / 100f
             val t = if (i < 20 || i >= 520) 0f else if (x < .5f) x * 2 else 2 - x * 2
             val good = motion.pose(t)
-            val pose = if (!chest) good else good.copy(
-                sh = com.akash.agni.figure.Vec(good.sh.x + (bad.sh.x - good.sh.x) * t, good.sh.y + (bad.sh.y - good.sh.y) * t),
-            )
+            // The back tips on to 55 degrees, past the figure's own chest drop.
+            val pose = if (!chest) good else good.copy(sh = pol(good.hip, good.lean + (55f - 29f) * t, 29f))
             frame(pose, i * 40L)
         }
         return FormAnalyzer.analyze(Move.GOBLET_SQUAT, frames)
