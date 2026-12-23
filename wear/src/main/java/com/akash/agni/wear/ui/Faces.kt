@@ -73,7 +73,7 @@ fun ambientFace(s: Session, unit: WeightUnit, now: Long, time: (Long) -> String)
     }
     if (block.kind == Kind.REPS) {
         val minutes = SessionEngine.elapsedSec(s, now) / 60
-        val reps = "${s.reps} reps" + if (usesWeight(block, s.weightKg)) " · ${weightLabel(s.weightKg, unit)}" else ""
+        val reps = "${s.reps} reps" + if (s.weightKg > 0) " · ${weightLabel(s.weightKg, unit)}" else ""
         return AmbientFace(name, "${s.reps}", listOf(reps, setLabel(s.set, block), "$minutes min in"))
     }
     val detail = block.intervals?.let { "${it.hardSec} s hard, ${it.easySec} s easy" }

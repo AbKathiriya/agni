@@ -31,6 +31,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -177,8 +178,10 @@ private fun RepsScreen(ui: WorkoutUi, act: PlayerActions, open: (Overlay) -> Uni
             PillButton("End workout", { open(Overlay.END) }, Modifier.fillMaxWidth())
         },
     ) { screen ->
+        // A small watch with large text: give the number the room that the weight button can spare.
+        val tight = screen < 210.dp && LocalDensity.current.fontScale > 1.1f
         Column(
-            Modifier.fillMaxSize().padding(top = screen * .045f, bottom = 58.dp),
+            Modifier.fillMaxSize().padding(top = screen * .045f, bottom = if (tight) 54.dp else 58.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             HeartLine(ui, hue, setLabel(s.set, b).replace(" of ", "/"))
@@ -200,10 +203,10 @@ private fun RepsScreen(ui: WorkoutUi, act: PlayerActions, open: (Overlay) -> Uni
                             CustomAccessibilityAction("One rep fewer") { act.reps(-1); true },
                         )
                     },
-                minSize = 30.sp,
+                minSize = 20.sp,
             )
             Box(
-                Modifier.heightIn(min = 40.dp)
+                Modifier.heightIn(min = if (tight) 30.dp else 40.dp)
                     .clip(RoundedCornerShape(50))
                     .clickable(onClickLabel = "Change reps or weight", role = Role.Button) { open(Overlay.ADJUST) }
                     .padding(horizontal = 18.dp),
@@ -334,7 +337,7 @@ private fun RestScreen(ui: WorkoutUi, now: Long, act: PlayerActions, open: (Over
     } == true
     val detail = if (next.kind == Kind.CARDIO) next.prescription else {
         setLabel(s.nextSet, next) +
-            if (next.kind == Kind.REPS && usesWeight(next, s.weightKg)) " · ${weightLabel(s.weightKg, ui.unit)}" else ""
+            if (next.kind == Kind.REPS && s.weightKg > 0) " · ${weightLabel(s.weightKg, ui.unit)}" else ""
     }
     HeroPage(
         indicator = false,

@@ -63,15 +63,15 @@ fun AmbientContent(face: AmbientFace, time: String, dimmed: Dimmed) {
             FitText(
                 face.label,
                 WatchType.text(17.sp, 500),
-                Modifier.fillMaxWidth().padding(horizontal = screen * .12f).heightIn(max = screen * .2f),
+                Modifier.fillMaxWidth().padding(horizontal = screen * .12f).heightIn(max = screen * .24f),
                 Color.White,
                 maxLines = 2,
             )
             // Takes what the other lines leave, so a large font shrinks the digits and nothing is cut off.
             Box(Modifier.weight(1f, fill = false).heightIn(max = screen * .3f), contentAlignment = Alignment.Center) {
                 val width = Modifier.fillMaxWidth().padding(horizontal = screen * .08f)
-                FitText(face.big, WatchType.poster(70.sp).copy(drawStyle = outline), width, Color.White, 30.sp)
-                FitText(face.big, WatchType.poster(70.sp), width.clearAndSetSemantics {}, Color.Black, 30.sp)
+                FitText(face.big, WatchType.poster(70.sp).copy(drawStyle = outline), width, Color.White, 22.sp)
+                FitText(face.big, WatchType.poster(70.sp), width.clearAndSetSemantics {}, Color.Black, 22.sp)
             }
             face.lines.forEach { line ->
                 Box(Modifier.fillMaxWidth().padding(horizontal = screen * .12f), contentAlignment = Alignment.Center) {
