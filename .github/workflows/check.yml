@@ -63,3 +63,11 @@ jobs:
       # Exact sizes, to see what a library or R8 change costs.
       - name: Print APK sizes
         run: ls -l app/build/outputs/apk/release/*.apk wear/build/outputs/apk/release/*.apk
+
+      - name: TEMP what is in the APK
+        run: |
+          apk=app/build/outputs/apk/release/app-release.apk
+          unzip -v $apk | awk '$1>200000 {print "APKF", $1, $3, $2, $NF}'
+          mkdir /tmp/so && unzip -q $apk 'lib/*' -d /tmp/so
+          for f in /tmp/so/lib/*/*.so; do echo "ELF $(basename $f) $(readelf -lW $f | awk '$1=="LOAD"{print $NF}' | sort -u | tr '\n' ' ')"; done
+          "$(ls -d $ANDROID_HOME/build-tools/* | tail -1)"/zipalign -c -P 16 4 $apk && echo "ZIPALIGN ok" || echo "ZIPALIGN bad"
