@@ -42,7 +42,7 @@ class CoachFixesTest {
     private fun brain() = CoachBrain(t.db, t.settings, Today { t.today }, clock = { LocalTime.of(12, 0) })
     private fun pain() = PainLog(t.db, Today { t.today })
 
-    private fun trained(daysAgo: Long) = runBlocking {
+    private fun trained(daysAgo: Int) = runBlocking {
         Schedule(t.settings).set(t.today, Plan.lowerCore)
         val id = t.add(session(t.daysAgo(daysAgo), "lower_core"))
         t.add(*(1..3).map { setLog("leg_curl", t.daysAgo(daysAgo), 15, 30.0, it, id) }.toTypedArray())
