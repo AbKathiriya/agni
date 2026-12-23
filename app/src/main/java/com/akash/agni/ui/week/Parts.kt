@@ -14,6 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.akash.agni.ui.poster.PosterTheme
@@ -21,7 +22,7 @@ import com.akash.agni.ui.poster.PosterType
 
 /** A choice in a sheet or dialog: a rounded pill, filled when picked. */
 @Composable
-fun PickChip(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun PickChip(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, padding: Dp = 16.dp) {
     val c = PosterTheme.colors
     Box(
         modifier
@@ -30,7 +31,7 @@ fun PickChip(text: String, selected: Boolean, onClick: () -> Unit, modifier: Mod
             .clip(RoundedCornerShape(percent = 50))
             .background(if (selected) c.selected else c.mist)
             .selectable(selected, role = Role.RadioButton, onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+            .padding(horizontal = padding, vertical = 8.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(text, color = if (selected) c.onSelected else c.onSheet, style = PosterType.text(16.sp, 650, 1.15f), textAlign = TextAlign.Center)

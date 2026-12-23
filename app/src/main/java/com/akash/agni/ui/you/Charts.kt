@@ -46,13 +46,14 @@ fun WeightChart(points: List<WeightPoint>, weight: (Double) -> String, modifier:
         val from = measurer.measure(dateLabel(points.first().day), label)
         val to = measurer.measure(dateLabel(points.last().day), label)
         val dot = 4.dp.toPx()
+        val inset = dot * 1.5f
         val plotTop = top.size.height + dot
         val plotBottom = size.height - from.size.height - bottom.size.height - dot
         val range = (high - low).takeIf { it > 0.05 } ?: 1.0
         val span = (points.last().day - points.first().day).coerceAtLeast(1)
         fun x(p: WeightPoint) =
             if (points.size == 1) size.width / 2
-            else dot + (p.day - points.first().day).toFloat() / span * (size.width - 2 * dot)
+            else inset + (p.day - points.first().day).toFloat() / span * (size.width - 2 * inset)
         fun y(kg: Double) = plotBottom - ((kg - low) / range).toFloat() * (plotBottom - plotTop)
 
         drawLine(c.line, Offset(0f, plotTop), Offset(size.width, plotTop), 1.dp.toPx())

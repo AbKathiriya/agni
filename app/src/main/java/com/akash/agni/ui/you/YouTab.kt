@@ -281,10 +281,10 @@ private fun Strength(lifts: List<Lift>) {
                     Text(lift.name, style = PosterType.text(17.sp, 600, 1.2f))
                     Text(lift.text, style = PosterType.text(16.sp, 600, 1.2f))
                 }
-                // The dark part is your first time, the yellow part what you added since. The numbers say it too.
+                // The first part is your first time, the yellow part what you added since. The numbers say it too.
                 Box(Modifier.clearAndSetSemantics {}) {
                     MeterBar(lift.now, "", height = 14.dp, fill = PosterColors.Genda)
-                    MeterBar(minOf(lift.then, lift.now), "", height = 14.dp, track = androidx.compose.ui.graphics.Color.Transparent, fill = c.selected)
+                    MeterBar(minOf(lift.then, lift.now), "", height = 14.dp, track = androidx.compose.ui.graphics.Color.Transparent, fill = if (c.dark) PosterColors.Lilac else c.selected)
                 }
             }
         }

@@ -58,8 +58,8 @@ fun JournalCard(day: LocalDate, entry: JournalEntry?, onSave: (LocalDate, String
         SheetHeading("Today's journal")
         Text("Sleep helps the coach decide how hard today should be.", style = PosterType.detail, color = c.onSheetVariant)
         Text("Energy", style = PosterType.label)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            energies.forEachIndexed { i, label -> PickChip(label, energy == i + 1, { energy = i + 1; save() }) }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            energies.forEachIndexed { i, label -> PickChip(label, energy == i + 1, { energy = i + 1; save() }, padding = 12.dp) }
         }
         OutlinedTextField(
             sleep, { v -> sleep = v.filter { it.isDigit() || it == '.' || it == ',' } },

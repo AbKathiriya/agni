@@ -208,7 +208,7 @@ class WeekYouScreenshotTest {
     }
 
     @Test
-    @Config(qualifiers = "w390dp-h2600dp-xhdpi")
+    @Config(qualifiers = "w390dp-h3100dp-xhdpi")
     fun youWholePage() = shoot("you_whole_lb") {
         You(you(WeightUnit.LB, rewardTitle = "A weekend in Monterey with the whole family and a long beach walk"))
     }
@@ -223,7 +223,7 @@ class WeekYouScreenshotTest {
                 Review(
                     monday.minusDays(7), monday.minusDays(1), 1480, 1540, 6, 7, 4, 5, 6, 2, 3, ReviewAction.STRENGTH,
                 ),
-                "Weight trend: 0.3 kg down a week.", "35″. Waist, 1″ down since 24 Oct.", "Goblet squat, 12.5 kg × 12",
+                "Weight trend: 0.3 kg down a week.", "Waist, 1″ down since 24 Oct. Now 35″.", "Goblet squat, 12.5 kg × 12",
             ),
         )
     }

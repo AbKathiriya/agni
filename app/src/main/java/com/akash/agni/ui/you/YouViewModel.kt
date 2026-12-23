@@ -215,7 +215,7 @@ class YouViewModel(private val c: AppContainer, private val prefs: SharedPrefere
                     else -> "Weight trend: $amount up a week."
                 }
             },
-            waist = measure("Waist", waists, s::length)?.let { "${it.value}. ${it.detail}." },
+            waist = measure("Waist", waists, s::length)?.let { "${it.detail}. Now ${it.value}." },
             bestLift = best?.let { "${Exercises.byId[it.exerciseId]?.name ?: it.exerciseId}, ${s.weight(it.weightKg)} × ${it.reps}" },
         )
     }

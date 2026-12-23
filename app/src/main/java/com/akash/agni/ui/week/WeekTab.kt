@@ -4,8 +4,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -48,6 +46,7 @@ import com.akash.agni.ui.poster.DayState
 import com.akash.agni.ui.poster.DayTile
 import com.akash.agni.ui.poster.PillButton
 import com.akash.agni.ui.poster.PillStyle
+import com.akash.agni.ui.poster.PosterIcons
 import com.akash.agni.ui.poster.PosterNavBar
 import com.akash.agni.ui.poster.PosterPage
 import com.akash.agni.ui.poster.PosterTab
@@ -140,7 +139,7 @@ fun WeekContent(state: WeekState?, callbacks: WeekCallbacks) {
         contentArrangement = Arrangement.spacedBy(0.dp),
     ) {
         if (state == null) return@PosterPage
-        Column(verticalArrangement = Arrangement.spacedBy((-24).dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy((-18).dp)) {
             state.days.forEachIndexed { i, day ->
                 DayBand(
                     day.kind, day.shortDay, day.title, day.time.orEmpty(),
@@ -163,24 +162,22 @@ fun WeekContent(state: WeekState?, callbacks: WeekCallbacks) {
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun WeekHeader(state: WeekState?, onLog: () -> Unit) {
-    FlowRow(
-        Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 22.dp, bottom = 16.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Column {
-            PosterTitle("Your week", Modifier.fillMaxWidth(.6f), size = 58.sp, maxLines = 1, lineHeight = .88f)
-            if (state?.days?.any { it.time != null } == true) {
-                Text(
-                    "Times come from your last 8 weeks.", Modifier.padding(top = 6.dp),
-                    style = PosterType.detail, color = PosterTheme.colors.onSheetVariant,
-                )
-            }
+    Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 22.dp, bottom = 16.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            PosterTitle("Your week", Modifier.weight(1f), size = 58.sp, maxLines = 1, lineHeight = .88f)
+            PillButton(
+                "Activity", onLog, Modifier.semantics { contentDescription = "Log an activity" },
+                style = PillStyle.Mist, icon = PosterIcons.Plus, height = 44.dp, fontSize = 17.sp, padding = 14.dp,
+            )
         }
-        PillButton("Log activity", onLog, style = PillStyle.Mist, height = 44.dp, fontSize = 17.sp, padding = 18.dp)
+        if (state?.days?.any { it.time != null } == true) {
+            Text(
+                "Times come from your last 8 weeks.", Modifier.padding(top = 6.dp),
+                style = PosterType.detail, color = PosterTheme.colors.onSheetVariant,
+            )
+        }
     }
 }
 
