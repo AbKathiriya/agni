@@ -5,7 +5,7 @@ name: Smoke test
 on:
   push:
     branches-ignore: [main]
-    paths: ["gradle/**", "**/*.gradle.kts", "gradle.properties", "**/proguard-rules.pro",
+    paths: ["**/src/main/**", "gradle/**", "**/*.gradle.kts", "gradle.properties", "**/proguard-rules.pro",
             ".github/workflows/smoke.yml", ".github/scripts/smoke.py"]
   workflow_dispatch:
 
