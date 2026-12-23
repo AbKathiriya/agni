@@ -20,3 +20,9 @@ android {
         jvmTarget = "17"
     }
 }
+
+dependencies {
+    // Robolectric gives JVM tests the real org.json that the sync format uses.
+    testImplementation(libs.junit)
+    testImplementation(libs.robolectric)
+}
