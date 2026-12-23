@@ -107,7 +107,7 @@ class WorkoutService : LifecycleService() {
 
         /** Sensors or activity permission: needed to measure and for a "health" foreground service. */
         fun canMeasure(context: Context) = mayRunAsHealthService(
-            has(context, Manifest.permission.BODY_SENSORS),
+            has(context, heartPermission(Build.VERSION.SDK_INT)),
             has(context, Manifest.permission.ACTIVITY_RECOGNITION),
         )
 
@@ -252,7 +252,7 @@ class WorkoutService : LifecycleService() {
                     if (resumed) workout.update(System.currentTimeMillis()) { it.copy(totals = it.totals.newExercise()) }
                     t.start(
                         exerciseType(workout.session),
-                        heart = has(this@WorkoutService, Manifest.permission.BODY_SENSORS),
+                        heart = has(this@WorkoutService, heartPermission(Build.VERSION.SDK_INT)),
                         activity = has(this@WorkoutService, Manifest.permission.ACTIVITY_RECOGNITION),
                     )
                 }
