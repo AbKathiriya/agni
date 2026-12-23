@@ -1,23 +1,23 @@
 package com.akash.agni.wear.ui
 
-import android.Manifest
-import android.os.Build
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
 import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
@@ -36,8 +36,13 @@ import androidx.wear.compose.navigation.rememberSwipeDismissableNavController
 import com.akash.agni.data.Plan
 import com.akash.agni.data.Workout
 import com.akash.agni.wear.PhoneSync
+import com.akash.agni.wear.workout.ExerciseTracker
+import com.akash.agni.wear.workout.Recovery
 import com.akash.agni.wear.workout.WorkoutService
+import com.akash.agni.wear.workout.recover
+import com.akash.agni.wear.workout.saveInterrupted
 import com.google.android.gms.wearable.Wearable
+import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
@@ -48,12 +53,15 @@ private const val PLAYER = "player"
 fun AgniWearApp(reopened: Int) {
     val context = LocalContext.current
     val nav = rememberSwipeDismissableNavController()
-    val engine by WorkoutService.engine.collectAsStateWithLifecycle()
+    val ui by WorkoutService.ui.collectAsStateWithLifecycle()
+    // By start time, so that a new workout opens the player even if the last summary was never closed.
+    val active = ui?.session?.startedAt
 
     // Plan from the phone: stored copy first (offline), then ask the phone for a fresh one.
     LaunchedEffect(Unit) {
         PhoneSync.load(context)
         PhoneSync.requestRefresh(context)
+        PhoneSync.flush(context)
     }
     DisposableEffect(Unit) {
         val client = Wearable.getDataClient(context)
@@ -62,18 +70,18 @@ fun AgniWearApp(reopened: Int) {
     }
 
     // A running workout always opens on the player; a finished one returns home.
-    LaunchedEffect(engine, reopened) {
+    LaunchedEffect(active, reopened) {
         val route = nav.currentBackStackEntry?.destination?.route
-        if (engine != null && route != PLAYER) nav.navigate(PLAYER)
-        if (engine == null && route == PLAYER) nav.popBackStack()
+        if (active != null && route != PLAYER) nav.navigate(PLAYER)
+        if (active == null && route == PLAYER) nav.popBackStack()
     }
 
     AgniWearTheme {
         SwipeDismissableNavHost(navController = nav, startDestination = HOME) {
             composable(HOME) { HomeScreen(onOpenPlayer = { nav.navigate(PLAYER) }) }
             composable(PLAYER) {
-                val e = engine
-                if (e != null) PlayerScreen(e, onClose = { WorkoutService.close(context) })
+                val state = ui
+                if (state != null) PlayerScreen(state, onClose = { WorkoutService.close(context) })
             }
         }
     }
@@ -82,27 +90,30 @@ fun AgniWearApp(reopened: Int) {
 @Composable
 private fun HomeScreen(onOpenPlayer: () -> Unit) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val plan by PhoneSync.plan.collectAsStateWithLifecycle()
-    val engine by WorkoutService.engine.collectAsStateWithLifecycle()
-    val today = remember(plan) { PhoneSync.todayWorkout() }
+    val ui by WorkoutService.ui.collectAsStateWithLifecycle()
+    val running = ui?.takeIf { it.summary == null }
+
+    // The day can change while the app stays in memory.
+    var resumes by remember { mutableIntStateOf(0) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { resumes++ }
+    val today = remember(plan, resumes) { PhoneSync.todayWorkout() }
     val synced = plan?.day == LocalDate.now().toEpochDay()
     val doneToday = synced && plan?.doneToday == true
 
-    var pending by remember { mutableStateOf<Workout?>(null) }
-    val permissions = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
-        // Start either way; without the sensor permission the workout just runs without heart rate.
-        pending?.let { WorkoutService.start(context, Plan.valueOf(it)) }
-        pending = null
+    // A workout that was cut off (the app or the watch restarted). Finished ones go to the outbox here.
+    var interrupted by remember { mutableStateOf<Recovery.Interrupted?>(null) }
+    var confirmDiscard by remember { mutableStateOf(false) }
+    LaunchedEffect(running == null, resumes) {
+        interrupted = if (running != null) null
+        else recover(WorkoutService.vault(context), PhoneSync.outbox(context), PhoneSync.unit()) as? Recovery.Interrupted
+        PhoneSync.flush(context)
     }
+
+    var request by remember { mutableStateOf<StartRequest?>(null) }
     fun start(w: Workout) {
-        if (WorkoutService.canMeasure(context)) {
-            WorkoutService.start(context, Plan.valueOf(w))
-        } else {
-            pending = w
-            val wanted = mutableListOf(Manifest.permission.BODY_SENSORS, Manifest.permission.ACTIVITY_RECOGNITION)
-            if (Build.VERSION.SDK_INT >= 33) wanted += Manifest.permission.POST_NOTIFICATIONS
-            permissions.launch(wanted.toTypedArray())
-        }
+        request = StartRequest(Plan.valueOf(w))
     }
 
     val listState = rememberScalingLazyListState()
@@ -110,6 +121,96 @@ private fun HomeScreen(onOpenPlayer: () -> Unit) {
         timeText = { TimeText() },
         vignette = { Vignette(vignettePosition = VignettePosition.TopAndBottom) },
     ) {
+        val asking = request
+        val cut = interrupted
+        if (asking != null) {
+            Preflight(asking, onDone = { request = null; interrupted = null })
+        } else if (cut != null && running == null) {
+            AskScreen("Your ${cut.session.title} workout was interrupted. ${cut.session.setsDone} sets done.") {
+                Choice("Resume", primary = true) { request = StartRequest(null) }
+                Choice("Save") {
+                    if (saveInterrupted(cut, WorkoutService.vault(context), PhoneSync.outbox(context), System.currentTimeMillis())) {
+                        interrupted = null
+                        scope.launch {
+                            ExerciseTracker.endOurs(context)
+                            PhoneSync.flush(context)
+                        }
+                    }
+                }
+                Choice(if (confirmDiscard) "Tap again to discard" else "Discard", secondary = "Nothing is saved") {
+                    if (confirmDiscard) {
+                        WorkoutService.vault(context).clear()
+                        interrupted = null
+                        scope.launch { ExerciseTracker.endOurs(context) }
+                    }
+                    confirmDiscard = !confirmDiscard
+                }
+            }
+        } else {
+        }
+    }
+}
+
+@Composable
+private fun HomeScreen(onOpenPlayer: () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val plan by PhoneSync.plan.collectAsStateWithLifecycle()
+    val ui by WorkoutService.ui.collectAsStateWithLifecycle()
+    val running = ui?.takeIf { it.summary == null }
+
+    // The day can change while the app stays in memory.
+    var resumes by remember { mutableIntStateOf(0) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { resumes++ }
+    val today = remember(plan, resumes) { PhoneSync.todayWorkout() }
+    val synced = plan?.day == LocalDate.now().toEpochDay()
+    val doneToday = synced && plan?.doneToday == true
+
+    // A workout that was cut off (the app or the watch restarted). Finished ones go to the outbox here.
+    var interrupted by remember { mutableStateOf<Recovery.Interrupted?>(null) }
+    var confirmDiscard by remember { mutableStateOf(false) }
+    LaunchedEffect(running == null, resumes) {
+        interrupted = if (running != null) null
+        else recover(WorkoutService.vault(context), PhoneSync.outbox(context), PhoneSync.unit()) as? Recovery.Interrupted
+        PhoneSync.flush(context)
+    }
+
+    var request by remember { mutableStateOf<StartRequest?>(null) }
+    fun start(w: Workout) {
+        request = StartRequest(Plan.valueOf(w))
+    }
+
+    val listState = rememberScalingLazyListState()
+    Scaffold(
+        timeText = { TimeText() },
+        vignette = { Vignette(vignettePosition = VignettePosition.TopAndBottom) },
+    ) {
+        val asking = request
+        val cut = interrupted
+        if (asking != null) {
+            Preflight(asking, onDone = { request = null; interrupted = null })
+        } else if (cut != null && running == null) {
+            AskScreen("Your ${cut.session.title} workout was interrupted. ${cut.session.setsDone} sets done.") {
+                Choice("Resume", primary = true) { request = StartRequest(null) }
+                Choice("Save") {
+                    if (saveInterrupted(cut, WorkoutService.vault(context), PhoneSync.outbox(context), System.currentTimeMillis())) {
+                        interrupted = null
+                        scope.launch {
+                            ExerciseTracker.endOurs(context)
+                            PhoneSync.flush(context)
+                        }
+                    }
+                }
+                Choice(if (confirmDiscard) "Tap again to discard" else "Discard", secondary = "Nothing is saved") {
+                    if (confirmDiscard) {
+                        WorkoutService.vault(context).clear()
+                        interrupted = null
+                        scope.launch { ExerciseTracker.endOurs(context) }
+                    }
+                    confirmDiscard = !confirmDiscard
+                }
+            }
+        } else {
         ScalingLazyColumn(modifier = Modifier.fillMaxWidth(), state = listState) {
             item {
                 ListHeader {
@@ -119,13 +220,12 @@ private fun HomeScreen(onOpenPlayer: () -> Unit) {
                     )
                 }
             }
-            val running = engine
             if (running != null) {
                 item {
                     Chip(
                         onClick = onOpenPlayer,
                         label = { Text("Resume", maxLines = 1) },
-                        secondaryLabel = { Text(running.workout.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        secondaryLabel = { Text(running.session.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                         colors = ChipDefaults.gradientBackgroundChipColors(),
                         modifier = Modifier.fillMaxWidth(),
                     )
@@ -175,6 +275,7 @@ private fun HomeScreen(onOpenPlayer: () -> Unit) {
                     modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                 )
             }
+        }
         }
     }
 }

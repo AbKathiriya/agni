@@ -12,7 +12,8 @@ import org.json.JSONObject
  * - Phone -> watch: one data item at [TODAY] with today's plan, the weight unit and a starting weight
  *   (plus the "last time" hint) for every rep exercise. Data items stay on the watch, so it works offline.
  * - Watch -> phone: one data item per finished workout at [SESSION_PREFIX]<startedAt>. The phone saves it
- *   (sets, heart rate, calories, XP, Health Connect) and then deletes the item.
+ *   (sets, heart rate, calories, XP, Health Connect), puts a confirmation at [SAVED_PREFIX]<startedAt> and then
+ *   deletes the item. The watch keeps its copy until it sees the confirmation or its item is gone.
  * - Watch -> phone: a [REFRESH] message when the watch app opens, so a new day's plan arrives even if the
  *   phone app has not been opened today.
  *
@@ -24,6 +25,7 @@ import org.json.JSONObject
 object WearPaths {
     const val TODAY = "/agni/today"
     const val SESSION_PREFIX = "/agni/session/"
+    const val SAVED_PREFIX = "/agni/saved/"
     const val REFRESH = "/agni/refresh"
     const val KEY_JSON = "json"
 }

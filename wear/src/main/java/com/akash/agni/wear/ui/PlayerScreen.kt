@@ -1,5 +1,6 @@
 package com.akash.agni.wear.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -23,7 +25,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
 import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
 import androidx.wear.compose.material.Button
@@ -36,56 +37,73 @@ import androidx.wear.compose.material.MaterialTheme
 import androidx.wear.compose.material.Scaffold
 import androidx.wear.compose.material.Text
 import androidx.wear.compose.material.TimeText
+import com.akash.agni.data.Block
+import com.akash.agni.data.Exercises
 import com.akash.agni.data.Kind
+import com.akash.agni.data.Load
 import com.akash.agni.data.oneDp
-import com.akash.agni.wear.workout.Phase
-import com.akash.agni.wear.workout.PlayerState
+import com.akash.agni.player.Phase
+import com.akash.agni.player.SessionEngine
+import com.akash.agni.player.stepped
 import com.akash.agni.wear.workout.Summary
-import com.akash.agni.wear.workout.WorkoutEngine
+import com.akash.agni.wear.workout.WorkoutService
+import com.akash.agni.wear.workout.WorkoutUi
+import kotlinx.coroutines.delay
 
-/** Equipment where a weight stepper makes no sense. */
-private val noWeight = setOf("Bodyweight", "Mat", "Bench", "None")
+private enum class Overlay { NONE, END, BUSY, REPS_LEFT }
 
 @Composable
-fun PlayerScreen(engine: WorkoutEngine, onClose: () -> Unit) {
-    val s by engine.state.collectAsStateWithLifecycle()
-    var confirmEnd by remember { mutableStateOf(false) }
+fun PlayerScreen(ui: WorkoutUi, onClose: () -> Unit) {
+    val s = ui.session
+    // Timers are read from the wall clock, so they are right after any sleep.
+    val now by produceState(System.currentTimeMillis(), s) {
+        while (true) {
+            value = System.currentTimeMillis()
+            delay(200)
+        }
+    }
+    // An overlay belongs to the set it was opened in.
+    var overlay by remember(s.phase, s.blockIndex, s.set) { mutableStateOf(Overlay.NONE) }
+    val notice = ui.notice
+    val reps = s.shownBlock.kind == Kind.REPS
 
-    Scaffold(timeText = { if (s.phase == Phase.WORK && engine.block.kind == Kind.REPS || s.phase == Phase.DONE) TimeText() }) {
+    Scaffold(timeText = { if (s.phase == Phase.WORK && s.block.kind == Kind.REPS || s.phase == Phase.DONE) TimeText() }) {
+        if (overlay != Overlay.NONE) BackHandler { overlay = Overlay.NONE }
         when {
-            s.phase == Phase.DONE -> SummaryScreen(s.summary, onClose)
-            confirmEnd -> EndConfirm(
-                onSave = { confirmEnd = false; engine.finish() },
-                onDiscard = { confirmEnd = false; engine.discard() },
-                onCancel = { confirmEnd = false },
-            )
-            s.phase == Phase.REST -> RestScreen(engine, s, onEnd = { confirmEnd = true })
-            engine.block.kind == Kind.REPS -> RepsScreen(engine, s, onEnd = { confirmEnd = true })
-            else -> TimedScreen(engine, s, onEnd = { confirmEnd = true })
+            s.phase == Phase.DONE -> SummaryScreen(ui.summary, onClose)
+            notice != null -> AskScreen(notice) { Choice("OK", primary = true) { WorkoutService.dismissNotice() } }
+            overlay == Overlay.END -> EndConfirm(onCancel = { overlay = Overlay.NONE })
+            overlay == Overlay.BUSY -> SwapScreen(s.shownBlock) { overlay = Overlay.NONE }
+            overlay == Overlay.REPS_LEFT -> RepsLeftScreen { overlay = Overlay.NONE }
+            s.phase == Phase.REST -> RestScreen(ui, now, onRepsLeft = { overlay = Overlay.REPS_LEFT }, onEnd = { overlay = Overlay.END })
+            reps -> RepsScreen(ui, now, onBusy = { overlay = Overlay.BUSY }, onEnd = { overlay = Overlay.END })
+            else -> TimedScreen(ui, now, onBusy = { overlay = Overlay.BUSY }, onEnd = { overlay = Overlay.END })
         }
     }
 }
 
 private fun clock(sec: Int): String = "%d:%02d".format(sec / 60, sec % 60)
 
-@Composable
-private fun HeartLine(s: PlayerState) {
-    Text(
-        (s.heartRate?.let { "♥ $it" } ?: "♥ --") + "  ·  " + clock(s.elapsedSec),
-        style = NumberStyle.copy(fontSize = 14.sp),
-        color = MaterialTheme.colors.primary,
-        textAlign = TextAlign.Center,
-        modifier = Modifier.fillMaxWidth(),
-    )
-}
+private fun heart(ui: WorkoutUi) = ui.heartRate?.let { "♥ $it" } ?: if (ui.heartMissing) "No ♥" else "♥ --"
+
+private fun setLabel(set: Int, block: Block) = if (set == 0) "Warm-up set" else "Set $set of ${block.sets}"
 
 @Composable
-private fun RepsScreen(engine: WorkoutEngine, s: PlayerState, onEnd: () -> Unit) {
-    val b = engine.block
+private fun RepsScreen(ui: WorkoutUi, now: Long, onBusy: () -> Unit, onEnd: () -> Unit) {
+    val s = ui.session
+    val b = s.block
     val ex = b.exercise
     val listState = rememberScalingLazyListState()
     ScalingLazyColumn(modifier = Modifier.fillMaxWidth(), state = listState) {
-        item { HeartLine(s) }
+        item {
+            Text(
+                heart(ui) + "  ·  " + clock(SessionEngine.elapsedSec(s, now)),
+                style = NumberStyle.copy(fontSize = 14.sp),
+                color = MaterialTheme.colors.primary,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
         item {
             Text(
                 ex.name,
@@ -97,66 +115,71 @@ private fun RepsScreen(engine: WorkoutEngine, s: PlayerState, onEnd: () -> Unit)
             )
         }
         item {
-            val reps = if (b.repsMax > b.repsMin) "${b.repsMin}–${b.repsMax}" else "${b.repsMin}"
+            val target = if (b.repsMax > b.repsMin) "${b.repsMin}–${b.repsMax}" else "${b.repsMin}"
             Text(
-                "Set ${s.set} of ${b.sets} · $reps" + if (b.perSide) " / side" else "",
+                setLabel(s.set, b) + " · " + (if (s.set == 0) "light" else target) + if (b.perSide) " / side" else "",
                 style = MaterialTheme.typography.caption1,
                 color = MaterialTheme.colors.onSurfaceVariant,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth(),
             )
         }
-        engine.hintFor(b)?.let { hint ->
-            if (s.set == 1) item {
-                Text(
-                    hint,
-                    style = MaterialTheme.typography.caption3,
-                    color = MaterialTheme.colors.secondary,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
-                )
+        val hint = ui.hints[b.exerciseId]?.hint
+        if (hint != null && s.set <= 1) item {
+            Text(
+                hint,
+                style = MaterialTheme.typography.caption3,
+                color = MaterialTheme.colors.secondary,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+            )
+        }
+        item {
+            Stepper(
+                value = s.reps.toString(),
+                label = "reps",
+                onMinus = { WorkoutService.act { x, _ -> SessionEngine.setReps(x, x.reps - 1) } },
+                onPlus = { WorkoutService.act { x, _ -> SessionEngine.setReps(x, x.reps + 1) } },
+            )
+        }
+        if (ex.load in listOf(Load.DUMBBELL, Load.MACHINE, Load.CABLE) || s.weightKg > 0) item {
+            Stepper(
+                value = ui.unit.fromKg(s.weightKg).oneDp(),
+                label = ui.unit.label,
+                onMinus = { WorkoutService.act { x, _ -> SessionEngine.setWeight(x, ui.unit.stepped(x.weightKg, -1)) } },
+                onPlus = { WorkoutService.act { x, _ -> SessionEngine.setWeight(x, ui.unit.stepped(x.weightKg, 1)) } },
+            )
+        }
+        Choice("Done set", primary = true) { WorkoutService.act { x, at -> SessionEngine.completeSet(x, at) } }
+        if (b.swaps.isNotEmpty()) Choice("Busy?") { onBusy() }
+        Choice("Skip exercise") { WorkoutService.act(SessionEngine::skipExercise) }
+        if (s.blockIndex > 0) Choice("Previous exercise") { WorkoutService.act(SessionEngine::previousExercise) }
+        Choice("End workout") { onEnd() }
+    }
+}
+
+@Composable
+private fun SwapScreen(block: Block, onDone: () -> Unit) {
+    AskScreen("Use instead of ${block.exercise.name}") {
+        block.swaps.mapNotNull { Exercises.byId[it] }.forEach { e ->
+            Choice(e.name, secondary = e.equipment) {
+                WorkoutService.swap(e.id)
+                onDone()
             }
         }
-        item { Stepper(value = s.reps.toString(), label = "reps", onMinus = { engine.setReps(-1) }, onPlus = { engine.setReps(1) }) }
-        if (ex.equipment !in noWeight || s.weightKg > 0) item {
-            Stepper(
-                value = engine.unit.fromKg(s.weightKg).oneDp(),
-                label = engine.unit.label,
-                onMinus = { engine.stepWeight(-1) },
-                onPlus = { engine.stepWeight(1) },
-            )
-        }
-        item {
-            Chip(
-                onClick = engine::completeSet,
-                label = { Text("Done set", maxLines = 1) },
-                colors = ChipDefaults.gradientBackgroundChipColors(),
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
-        item {
-            Chip(
-                onClick = engine::skipExercise,
-                label = { Text("Skip exercise", maxLines = 1) },
-                colors = ChipDefaults.secondaryChipColors(),
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
-        if (s.blockIndex > 0) item {
-            Chip(
-                onClick = engine::previousExercise,
-                label = { Text("Previous exercise", maxLines = 1) },
-                colors = ChipDefaults.secondaryChipColors(),
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
-        item {
-            Chip(
-                onClick = onEnd,
-                label = { Text("End workout", maxLines = 1) },
-                colors = ChipDefaults.secondaryChipColors(),
-                modifier = Modifier.fillMaxWidth(),
-            )
+        Choice("Keep it") { onDone() }
+    }
+}
+
+/** "Reps in reserve" for the set just done; the coach uses it for the next weight. */
+@Composable
+private fun RepsLeftScreen(onDone: () -> Unit) {
+    AskScreen("How many more could you do?") {
+        (0..4).forEach { n ->
+            Choice(if (n == 4) "4 or more" else "$n") {
+                WorkoutService.act { x, _ -> SessionEngine.rateLast(x, n) }
+                onDone()
+            }
         }
     }
 }
@@ -203,15 +226,16 @@ private fun RingScreen(progress: Float, color: Color, content: @Composable () ->
 }
 
 @Composable
-private fun TimedScreen(engine: WorkoutEngine, s: PlayerState, onEnd: () -> Unit) {
-    val b = engine.block
-    val progress = if (s.phaseTotal > 0) s.secondsLeft.toFloat() / s.phaseTotal else 0f
-    RingScreen(progress, MaterialTheme.colors.secondary) {
-        Text(
-            (s.heartRate?.let { "♥ $it" } ?: "♥ --"),
-            style = NumberStyle.copy(fontSize = 13.sp),
-            color = MaterialTheme.colors.primary,
-        )
+private fun TimedScreen(ui: WorkoutUi, now: Long, onBusy: () -> Unit, onEnd: () -> Unit) {
+    val s = ui.session
+    val b = s.block
+    val left = SessionEngine.secondsLeft(s, now)
+    val progress = if (s.phaseTotalSec > 0) left.toFloat() / s.phaseTotalSec else 0f
+    val hard = SessionEngine.isHard(s, now)
+    val otherSide = b.kind == Kind.TIMED && b.perSide && left <= b.seconds
+    val intervals = b.intervals != null
+    RingScreen(progress, if (hard) MaterialTheme.colors.primary else MaterialTheme.colors.secondary) {
+        Text(heart(ui), style = NumberStyle.copy(fontSize = 13.sp), color = MaterialTheme.colors.primary)
         Text(
             b.exercise.name,
             style = MaterialTheme.typography.title3,
@@ -219,109 +243,97 @@ private fun TimedScreen(engine: WorkoutEngine, s: PlayerState, onEnd: () -> Unit
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
-        Text(clock(s.secondsLeft), style = NumberStyle.copy(fontSize = 40.sp))
+        Text(clock(left), style = NumberStyle.copy(fontSize = 40.sp))
         Text(
             when {
-                s.switchSides -> "Switch sides"
+                intervals -> (if (hard) "Hard " else "Easy ") + clock(SessionEngine.partSecondsLeft(s, now))
+                otherSide -> "Other side"
                 b.kind == Kind.CARDIO -> b.exercise.muscles
-                else -> "Set ${s.set} of ${b.sets}"
+                else -> setLabel(s.set, b)
             },
-            style = MaterialTheme.typography.caption2,
-            color = if (s.switchSides) MaterialTheme.colors.secondary else MaterialTheme.colors.onSurfaceVariant,
+            style = if (intervals) MaterialTheme.typography.title3 else MaterialTheme.typography.caption2,
+            color = if (hard || otherSide) MaterialTheme.colors.secondary else MaterialTheme.colors.onSurfaceVariant,
             maxLines = 1,
         )
         Spacer(Modifier.height(6.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             CompactChip(
-                onClick = engine::toggleRunning,
-                label = { Text(if (s.running) "Pause" else "Go") },
+                onClick = { WorkoutService.act(SessionEngine::togglePause) },
+                label = { Text(if (s.isPaused) "Go" else "Pause") },
                 colors = ChipDefaults.secondaryChipColors(),
             )
             CompactChip(
-                onClick = engine::completeSet,
+                onClick = { WorkoutService.act { x, at -> SessionEngine.completeSet(x, at) } },
                 label = { Text("Done") },
                 colors = ChipDefaults.primaryChipColors(),
             )
         }
-        CompactChip(
-            onClick = onEnd,
-            label = { Text("End") },
-            colors = ChipDefaults.childChipColors(),
-        )
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (b.swaps.isNotEmpty()) {
+                CompactChip(onClick = onBusy, label = { Text("Busy?") }, colors = ChipDefaults.childChipColors())
+            }
+            CompactChip(onClick = onEnd, label = { Text("End") }, colors = ChipDefaults.childChipColors())
+        }
     }
 }
 
 @Composable
-private fun RestScreen(engine: WorkoutEngine, s: PlayerState, onEnd: () -> Unit) {
-    val next = engine.blockAt(s.nextBlockIndex)
-    val progress = if (s.phaseTotal > 0) s.secondsLeft.toFloat() / s.phaseTotal else 0f
+private fun RestScreen(ui: WorkoutUi, now: Long, onRepsLeft: () -> Unit, onEnd: () -> Unit) {
+    val s = ui.session
+    val next = s.shownBlock
+    val left = SessionEngine.secondsLeft(s, now)
+    val progress = if (s.phaseTotalSec > 0) left.toFloat() / s.phaseTotalSec else 0f
+    // Only for a real rep set that was just done, until answered.
+    val askRepsLeft = s.sets.lastOrNull()?.let {
+        it.setIndex > 0 && it.rir == null && s.blocks[it.blockIndex].kind == Kind.REPS
+    } == true
     RingScreen(progress, MaterialTheme.colors.primary) {
         Text(
-            "Rest" + (s.heartRate?.let { "  ♥ $it" } ?: ""),
+            "Rest" + (ui.heartRate?.let { "  ♥ $it" } ?: ""),
             style = MaterialTheme.typography.caption1,
             color = MaterialTheme.colors.primary,
         )
-        Text(clock(s.secondsLeft), style = NumberStyle.copy(fontSize = 44.sp))
-        if (next != null) {
-            Text(
-                "Next: ${next.exercise.name}",
-                style = MaterialTheme.typography.caption2,
-                textAlign = TextAlign.Center,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                if (next.kind == Kind.CARDIO) next.prescription else "Set ${s.nextSet} of ${next.sets}",
-                style = MaterialTheme.typography.caption3,
-                color = MaterialTheme.colors.onSurfaceVariant,
-            )
-        }
-        Spacer(Modifier.height(6.dp))
+        Text(clock(left), style = NumberStyle.copy(fontSize = 44.sp))
+        Text(
+            "Next: ${next.exercise.name}",
+            style = MaterialTheme.typography.caption2,
+            textAlign = TextAlign.Center,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+            if (next.kind == Kind.CARDIO) next.prescription else setLabel(s.nextSet, next),
+            style = MaterialTheme.typography.caption3,
+            color = MaterialTheme.colors.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(4.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            CompactChip(onClick = { engine.addRest(15) }, label = { Text("+15s") }, colors = ChipDefaults.secondaryChipColors())
-            CompactChip(onClick = engine::skipRest, label = { Text("Skip") }, colors = ChipDefaults.primaryChipColors())
+            CompactChip(
+                onClick = { WorkoutService.act { x, at -> SessionEngine.addRest(x, 15, at) } },
+                label = { Text("+15s") },
+                colors = ChipDefaults.secondaryChipColors(),
+            )
+            CompactChip(
+                onClick = { WorkoutService.act(SessionEngine::skipRest) },
+                label = { Text("Skip") },
+                colors = ChipDefaults.primaryChipColors(),
+            )
         }
-        CompactChip(onClick = onEnd, label = { Text("End") }, colors = ChipDefaults.childChipColors())
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (askRepsLeft) {
+                CompactChip(onClick = onRepsLeft, label = { Text("How many more?") }, colors = ChipDefaults.childChipColors())
+            }
+            CompactChip(onClick = onEnd, label = { Text("End") }, colors = ChipDefaults.childChipColors())
+        }
     }
 }
 
 @Composable
-private fun EndConfirm(onSave: () -> Unit, onDiscard: () -> Unit, onCancel: () -> Unit) {
-    val listState = rememberScalingLazyListState()
-    ScalingLazyColumn(modifier = Modifier.fillMaxWidth(), state = listState) {
-        item {
-            Text(
-                "End workout?",
-                style = MaterialTheme.typography.title3,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
-        item {
-            Chip(
-                onClick = onSave,
-                label = { Text("Save and end") },
-                colors = ChipDefaults.gradientBackgroundChipColors(),
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
-        item {
-            Chip(
-                onClick = onCancel,
-                label = { Text("Keep going") },
-                colors = ChipDefaults.secondaryChipColors(),
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
-        item {
-            Chip(
-                onClick = onDiscard,
-                label = { Text("Discard") },
-                secondaryLabel = { Text("Nothing is saved") },
-                colors = ChipDefaults.secondaryChipColors(),
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
+private fun EndConfirm(onCancel: () -> Unit) {
+    AskScreen("End workout?") {
+        Choice("Save and end", primary = true) { WorkoutService.act(SessionEngine::finish) }
+        Choice("Keep going") { onCancel() }
+        Choice("Discard", secondary = "Nothing is saved") { WorkoutService.discard() }
     }
 }
 
@@ -351,8 +363,8 @@ private fun SummaryScreen(summary: Summary?, onClose: () -> Unit) {
             if (summary.kcal != null) item { Stat("${summary.kcal}", "kcal total") }
             item {
                 Text(
-                    if (summary.queued) "Sent to Agni on your phone. It syncs when they're connected."
-                    else "Couldn't save for your phone.",
+                    if (summary.kept) "Kept on your watch until your phone has it."
+                    else "Couldn't store it. Open Agni again to retry.",
                     style = MaterialTheme.typography.caption3,
                     color = MaterialTheme.colors.onSurfaceVariant,
                     textAlign = TextAlign.Center,
@@ -360,14 +372,7 @@ private fun SummaryScreen(summary: Summary?, onClose: () -> Unit) {
                 )
             }
         }
-        item {
-            Chip(
-                onClick = onClose,
-                label = { Text("Close") },
-                colors = ChipDefaults.primaryChipColors(),
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
+        Choice("Close", primary = true) { onClose() }
     }
 }
 
