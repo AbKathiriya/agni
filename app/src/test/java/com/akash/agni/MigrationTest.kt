@@ -3,10 +3,12 @@ package com.akash.agni
 import android.app.Application
 import android.database.sqlite.SQLiteDatabase
 import com.akash.agni.data.AgniDatabase
+import com.akash.agni.data.DayRecord
 import com.akash.agni.data.GoalType
 import com.akash.agni.data.Meal
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -15,6 +17,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import java.io.File
 
 /**
  * Builds a version 1 database by hand (no schema file was exported for it), opens it with the app's own
@@ -110,5 +113,48 @@ class MigrationTest {
         assertEquals("good day", opened.journal().forDay(20000).first()!!.text)
         assertEquals(60, opened.xp().total().first())
         assertEquals(GoalType.WORKOUTS, opened.rewards().allOnce().single().goalType)
+    }
+
+    /** Version 2 as Room recorded it (app/schemas), with real rows, opened by today's builder. */
+    @Test
+    fun fromVersion2KeepsAllData() = runBlocking {
+        val schema = JSONObject(File("schemas/com.akash.agni.data.AgniDatabase/2.json").readText()).getJSONObject("database")
+        val entities = schema.getJSONArray("entities")
+        val file = context.getDatabasePath("agni.db")
+        file.parentFile!!.mkdirs()
+        SQLiteDatabase.openOrCreateDatabase(file, null).use { old ->
+            for (i in 0 until entities.length()) {
+                val entity = entities.getJSONObject(i)
+                val table = entity.getString("tableName")
+                fun String.named() = replace("\${TABLE_NAME}", table)
+                old.execSQL(entity.getString("createSql").named())
+                val indices = entity.optJSONArray("indices")
+                for (n in 0 until (indices?.length() ?: 0)) old.execSQL(indices!!.getJSONObject(n).getString("createSql").named())
+            }
+            // The columns added in version 2 have defaults, so the version 1 rows need their values named.
+            rows.filterNot { it.startsWith("INSERT INTO workout_sessions") }.forEach(old::execSQL)
+            old.execSQL(
+                "INSERT INTO workout_sessions (id, day, workoutId, title, startedAt, endedAt, kcal, avgHr, completed, source, hidden) " +
+                    "VALUES (5, 20000, 'lower_core', 'Lower body + core', 1000, 2000, 250.5, 118, 1, 'agni', 0)"
+            )
+            old.version = 2
+        }
+
+        val opened = AgniDatabase.build(context).also { db = it }
+
+        val set = opened.workouts().recentSets("goblet_squat").single()
+        assertEquals(12, set.reps)
+        assertEquals(11.34, set.weightKg, 1e-9)
+        assertNull(set.rir)
+        assertEquals("lower_core", opened.workouts().sessionsOnce(20000, 20000).single().workoutId)
+        assertEquals(300.0, opened.foodLogs().forRangeOnce(20000, 20000).single().kcal, 1e-9)
+        assertEquals(35.5, opened.measurements().all().first().single().waistIn!!, 1e-9)
+        assertEquals("good day", opened.journal().forDay(20000).first()!!.text)
+        assertEquals(60, opened.xp().total().first())
+        assertEquals(emptyList<DayRecord>(), opened.dayRecords().allOnce())
+
+        val record = DayRecord(20000, 1540, "lower_core", stepsMet = true)
+        opened.dayRecords().put(record)
+        assertEquals(record, opened.dayRecords().byDay(20000))
     }
 }

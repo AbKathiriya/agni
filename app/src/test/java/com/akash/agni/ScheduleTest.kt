@@ -7,7 +7,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
-import org.junit.Ignore
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -72,7 +71,6 @@ class ScheduleTest {
         assertEquals("lower_core", planOn(tuesday))
     }
 
-    @Ignore("Plan item 2.4")
     @Test
     fun oldPlanChangesAreKept() = runBlocking {
         val old = t.today.minusDays(90)

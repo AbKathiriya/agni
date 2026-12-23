@@ -23,6 +23,8 @@ import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -31,6 +33,12 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import com.akash.agni.ui.theme.Palettes
 import com.akash.agni.data.AccentPalette
 import androidx.compose.ui.semantics.Role
@@ -59,13 +67,13 @@ import com.akash.agni.data.height
 import com.akash.agni.data.oneDp
 import com.akash.agni.data.weight
 import com.akash.agni.data.ThemeMode
+import com.akash.agni.domain.DayRules
 import com.akash.agni.domain.Targets
 import com.akash.agni.health.HealthConnectManager
 import com.akash.agni.ui.components.AgniCard
 import com.akash.agni.ui.components.ChipRow
 import com.akash.agni.ui.components.KeyValue
 import com.akash.agni.ui.components.Muted
-import com.akash.agni.ui.components.NumberField
 import com.akash.agni.ui.components.commas
 import com.akash.agni.ui.components.short
 import com.akash.agni.update.UpdateCard
@@ -78,7 +86,9 @@ fun SettingsScreen(onBack: () -> Unit) {
     val c = context.container
     val scope = rememberCoroutineScope()
     val s by c.settings.settings.collectAsStateWithLifecycle(initialValue = Settings())
-    fun update(t: (Settings) -> Settings) = scope.launch { c.settings.update(t) }
+    // The app's scope: a number still being edited is saved while this screen closes.
+    fun update(t: (Settings) -> Settings) = c.scope.launch { c.settings.update(t) }
+    var targetRaised by remember { mutableStateOf(false) }
 
     var hcStatus by remember { mutableStateOf(c.health.status()) }
     var hcGranted by remember { mutableStateOf(false) }
@@ -176,7 +186,20 @@ fun SettingsScreen(onBack: () -> Unit) {
                 "−500 a day is roughly ${s.weight(0.45)} a week, a pace you can keep without feeling starved.",
                 style = MaterialTheme.typography.bodySmall,
             )
-            SettingNumber("Fixed target (0 = automatic)", s.targetOverride.toString(), "kcal") { v -> v.toIntOrNull()?.let { n -> update { it.copy(targetOverride = n) } } }
+            SettingNumber("Fixed target (0 = automatic)", s.targetOverride.toString(), "kcal") { v ->
+                v.toIntOrNull()?.let { n ->
+                    val kept = DayRules.fixedTarget(n, s.male)
+                    targetRaised = kept > n
+                    update { it.copy(targetOverride = kept) }
+                    kept.toString()
+                }
+            }
+            if (targetRaised || s.targetOverride in 1 until DayRules.floorKcal(s.male)) {
+                Muted(
+                    "Raised to ${DayRules.floorKcal(s.male).commas()} kcal, the lowest target the app uses.",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
         }
 
         AgniCard {
@@ -213,14 +236,38 @@ fun SettingsScreen(onBack: () -> Unit) {
     }
 }
 
+/**
+ * Saves when the entry is finished (Done on the keyboard, focus lost or the screen left), not on each
+ * key press: typing 1800 must not save 1, 18 and 180. [onCommit] may return the value it kept instead.
+ */
 @Composable
-private fun SettingNumber(label: String, value: String, suffix: String, onCommit: (String) -> Unit) {
+private fun SettingNumber(label: String, value: String, suffix: String, onCommit: (String) -> Any?) {
     var text by remember(value) { mutableStateOf(value) }
-    NumberField(label, text, {
-        text = it
-        // Wait until the number is complete ("168." is still being typed).
-        if (it.isNotEmpty() && !it.endsWith(".")) onCommit(it)
-    }, Modifier.fillMaxWidth(), suffix)
+    var edited by remember(value) { mutableStateOf(false) }
+    val focus = LocalFocusManager.current
+    val commit by rememberUpdatedState<() -> Unit> {
+        if (edited && text != value) {
+            edited = false
+            val kept = if (text.isEmpty()) null else onCommit(text)
+            if (kept == null) text = value else if (kept is String) text = kept
+        }
+    }
+    LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { commit() }
+    DisposableEffect(Unit) { onDispose { commit() } }
+    OutlinedTextField(
+        value = text,
+        onValueChange = { v ->
+            text = v.filter { it.isDigit() || it == '.' }
+            edited = true
+        },
+        label = { Text(label) },
+        suffix = { Text(suffix) },
+        singleLine = true,
+        shape = RoundedCornerShape(14.dp),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
+        keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }),
+        modifier = Modifier.fillMaxWidth().onFocusChanged { if (!it.isFocused) commit() },
+    )
 }
 
 /** Four gradient swatches; the selected one gets a ring and a check. */

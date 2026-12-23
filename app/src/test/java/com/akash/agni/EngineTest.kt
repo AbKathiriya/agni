@@ -13,7 +13,6 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
-import org.junit.Ignore
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -94,7 +93,6 @@ class EngineTest {
         assertEquals(-300 * counted, t.snapshot().bank)
     }
 
-    @Ignore("Plan item 2.5")
     @Test
     fun oneSmallItemDoesNotBankADay() {
         start(10)
@@ -102,7 +100,6 @@ class EngineTest {
         assertEquals(0, t.snapshot().bank)
     }
 
-    @Ignore("Plan item 2.5")
     @Test
     fun oneDayBanksAtMost200() {
         start(10)
@@ -212,7 +209,6 @@ class EngineTest {
         assertEquals(3, s.freezes)
     }
 
-    @Ignore("Plan item 2.5")
     @Test
     fun twoSmallItemsAreNotACompleteDay() {
         start(1)
@@ -220,7 +216,6 @@ class EngineTest {
         assertFalse(t.snapshot().on(1).onTrack)
     }
 
-    @Ignore("Plan item 2.5")
     @Test
     fun oneMealIsNotACompleteDay() {
         start(1)
@@ -228,7 +223,6 @@ class EngineTest {
         assertFalse(t.snapshot().on(1).onTrack)
     }
 
-    @Ignore("Plan item 2.4")
     @Test
     fun aNewTargetDoesNotRewriteFinishedDays() = runBlocking {
         start(1)
@@ -324,7 +318,6 @@ class EngineTest {
         assertEquals(50, streakXp(t.daysAgo(0)))
     }
 
-    @Ignore("Plan item 2.3")
     @Test
     fun theStreakBonusIsNotPaidAgainWhileTheStreakStaysAtSeven() = runBlocking {
         start(7)
@@ -338,7 +331,6 @@ class EngineTest {
         assertEquals(50, streakXp(t.daysAgo(1), t.daysAgo(0), tomorrow))
     }
 
-    @Ignore("Plan item 2.3")
     @Test
     fun xpMissedWhileTheAppWasClosedIsPaidLater() = runBlocking {
         start(3)
