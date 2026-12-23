@@ -37,6 +37,14 @@ class NextWeightTest {
         assertEquals(12, NextWeight.dumbbellGoal(17.5))
     }
 
+    /** You lift yourself too, so 5 lb is a small step and ten reps on each side are enough. */
+    @Test fun splitSquatsGoUpAtTheTopOfTheirRange() {
+        val split = Block("split_squat", sets = 3, repsMin = 8, repsMax = 10, perSide = true)
+        val n = next(day(0, 10.0, 10, 10, 10, id = "split_squat"), block = split)
+        assertEquals(15.0, pounds(n), 0.0)
+        assertEquals(10.0, pounds(next(day(0, 10.0, 10, 9, 9, id = "split_squat"), block = split)), 0.0)
+    }
+
     @Test fun allSetsAreNeeded() {
         assertEquals(NextWeight.Step.SAME, next(day(0, 25.0, 15, 15)).step)
         assertEquals(NextWeight.Step.UP, next(day(0, 25.0, 15, 15, 15)).step)

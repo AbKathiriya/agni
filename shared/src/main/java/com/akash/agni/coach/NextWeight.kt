@@ -4,6 +4,7 @@ import com.akash.agni.data.Block
 import com.akash.agni.data.Exercises
 import com.akash.agni.data.Kind
 import com.akash.agni.data.Load
+import com.akash.agni.data.Muscle
 import com.akash.agni.data.WeightUnit
 import com.akash.agni.data.oneDp
 import java.time.LocalDate
@@ -55,6 +56,15 @@ object NextWeight {
         }
     }
 
+    /** Reps on every set of [block] that earn more weight. */
+    private fun goalReps(block: Block, weightKg: Double, repShift: Int): Int {
+        val top = if (block.repsMax > 0) block.repsMax else block.repsMin
+        // In a split squat you also lift yourself, so 5 lb more is a small step: the block's own range is enough.
+        val liftsYourself = block.perSide && Muscle.QUADS in block.exercise.works
+        if (block.exercise.load != Load.DUMBBELL || weightKg <= 0 || liftsYourself) return top
+        return maxOf(dumbbellGoal(weightKg) + repShift, block.repsMin)
+    }
+
     /**
      * For the next session. [block] is today's block; [repShift] comes from [Progression.repShift];
      * [hold] keeps the weight (easier week).
@@ -77,7 +87,7 @@ object NextWeight {
         if (weight <= 0.0) return repsOnly(last, block, top, unit)
 
         val dumbbell = load == Load.DUMBBELL
-        val goal = if (dumbbell) maxOf(dumbbellGoal(weight) + repShift, block.repsMin) else top
+        val goal = goalReps(block, weight, repShift)
         val step = unit.step
         val max = if (dumbbell) floor(unit.fromKg(WeightUnit.LB.toKg(MAX_DUMBBELL_LB)) / step) * step else Double.MAX_VALUE
         val now = (unit.fromKg(weight) * 2).roundToInt() / 2.0
@@ -127,7 +137,7 @@ object NextWeight {
      */
     fun afterSet(done: SetDone, block: Block, unit: WeightUnit): Next {
         val top = if (block.repsMax > 0) block.repsMax else block.repsMin
-        val goal = if (block.exercise.load == Load.DUMBBELL && done.weightKg > 0) maxOf(dumbbellGoal(done.weightKg), block.repsMin) else top
+        val goal = goalReps(block, done.weightKg, 0)
         val lower = (unit.fromKg(done.weightKg) * 2).roundToInt() / 2.0 - unit.step
         if (done.setIndex == 1 && done.rir == 0 && done.reps < block.repsMin && lower >= unit.step - 0.01) return Next(
             unit.toKg(lower), listOf(block.repsMin), goal, Step.DOWN,
