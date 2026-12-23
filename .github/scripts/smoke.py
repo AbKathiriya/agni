@@ -123,18 +123,28 @@ def log_a_set():
     fail("No block with a set was reached.")
 
 
+def app_in_front():
+    """True when the app itself draws the screen, past the splash screen."""
+    found = nodes()
+    texts = [n.get("text", "") for n in found]
+    return any(n.get("package") == PKG for n in found) and any(texts) and "Starting…" not in texts
+
+
 def launch(activity, step):
-    print(adb("shell", "am", "start", "-W", "-n", f"{PKG}/{activity}"))
-    for _ in range(10):
-        time.sleep(4)
-        texts = on_screen()
-        # Wait out the splash screen.
-        if len(texts) > 1 and "Starting…" not in texts:
+    # A new watch emulator can put its watch face back over an app that was just started.
+    for attempt in range(4):
+        print(adb("shell", "am", "start", "-W", "-n", f"{PKG}/{activity}"))
+        for _ in range(5):
+            time.sleep(4)
+            if app_in_front():
+                break
+        check_alive(step)
+        if app_in_front():
             break
-    check_alive(step)
+    else:
+        fail(f"The app never came to the front ({step}). On screen: {on_screen()}")
     screenshot(step)
-    # The log is the record of the run: it says which app is in front and what it shows.
-    print(adb("shell", "dumpsys activity activities | grep -E 'ResumedActivity' || true", check=False))
+    # The log is the record of the run.
     print(f"{step}: {on_screen()}")
 
 
