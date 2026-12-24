@@ -37,7 +37,7 @@ sealed interface UpdateState {
  * Self-updater for a sideloaded personal app. Each GitHub Actions build publishes a release tagged
  * "build-N" with the APK attached; N is also the app's versionCode. If the latest release is newer than
  * what's installed, the app downloads the APK and hands it to Android's installer. Updates install over
- * the existing app (keeping your data) because every build is signed with the same key.
+ * the existing app (keeping your data) because Android trusts the key of every build (see signing/sign.sh).
  */
 class Updater(private val context: Context) {
 

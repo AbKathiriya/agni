@@ -13,7 +13,15 @@ For a standalone APK: Build › Build App Bundle(s) / APK(s) › Build APK(s).
 
 ## Cloud builds and signing
 
-Every push to `main` builds an APK and a Play bundle (.aab) on GitHub Actions and publishes them as a release. Builds are signed with `signing/agni-upload.jks` when the repo secret `AGNI_KEYSTORE_PASSWORD` is set (Settings › Secrets and variables › Actions). Keep the same key forever: Android only installs an update over an existing app when the signature matches, and Google Play uses this key as the upload key.
+Every push to `main` builds an APK and a Play bundle (.aab) on GitHub Actions and publishes them as a release. Builds are signed with `signing/agni-upload.jks` when the repo secret `AGNI_KEYSTORE_PASSWORD` is set (Settings › Secrets and variables › Actions). Android only installs an update over an existing app when it trusts the signature.
+
+**Key rotation.** `signing/agni-upload.jks` has been in this public repo since October 2026, so anybody can try to guess its password offline. Run `signing/new-key.sh` once on your computer. It makes a new key and saves it as the secrets `AGNI_NEW_KEYSTORE_B64` and `AGNI_NEW_KEYSTORE_PASSWORD`. From the next build, `signing/sign.sh` signs both apps with the new key and adds the proof that it replaces the old one. Android 9+ installs that build over the old app and keeps your data. After that, the phone refuses a build that has only the old key.
+
+- Keep the old key file, its secret and both new secrets. Each build needs all of them.
+- Keep a copy of the new key. If you lose it, you must uninstall Agni to update it, and that deletes your data.
+- Update the watch app too. The phone and the watch need the same key to see each other.
+- The Play bundle (.aab) still uses the old key as the upload key. If you publish on Google Play, change that first.
+- `.github/workflows/key-rotation-test.yml` tests this on an emulator with throwaway keys.
 
 ## First launch
 
@@ -95,7 +103,7 @@ Workouts recorded on the Galaxy Watch (or anything else that writes to Health Co
 
 The watch app isn't on Google Play, so you install it once with `adb` (later builds install the same way, over the old one).
 
-1. Update the phone app to the same build first. Both must be signed with the same key (the `AGNI_KEYSTORE_PASSWORD` secret), or the watch and phone can't see each other.
+1. Update the phone app to the same build first. Both must be signed with the same key (see "Cloud builds and signing"), or the watch and phone can't see each other.
 2. Watch: Settings › About watch › Software information › tap **Software version** 5 times. Then Settings › Developer options › turn on **ADB debugging** and **Wireless debugging**. Keep the watch on the same Wi-Fi as your computer.
 3. In Wireless debugging, tap **Pair new device**. On the computer: `adb pair <ip>:<pairing port>` and type the code, then `adb connect <ip>:<port>` (the port on the main Wireless debugging screen).
 4. Download `agni-wear-N.apk` from the latest release and run `adb install -r agni-wear-N.apk`.
