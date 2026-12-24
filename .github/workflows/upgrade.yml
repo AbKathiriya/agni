@@ -1,0 +1,82 @@
+name: Upgrade test
+
+# Installs main's release APK on an emulator, enters data, installs this branch's APK over it and checks that
+# nothing is lost: what happens on his phone and watch at an update. Both APKs are built here and signed with
+# the runner's debug key, so no signing secret is needed.
+on:
+  push:
+    branches-ignore: [main]
+    paths: ["gradle/**", "**/*.gradle.kts", "gradle.properties", "app/src/main/**/data/**", "app/schemas/**",
+            "shared/src/main/**/player/**", "**/AndroidManifest.xml", "**/proguard-rules.pro",
+            ".github/workflows/upgrade.yml", ".github/scripts/upgrade.py", ".github/scripts/smoke.py"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: phone, kind: phone, module: app, api: 34, target: google_apis, profile: pixel_6 }
+          # Wear OS 4. Builds 17 to 19 do not start on Wear OS 5 (API 34): at target SDK 35, Wear Compose 1.4.0
+          # may not read reduce_motion there. The Wear OS 6 image gives no root, which the file checks need.
+          # Once main has Wear Compose 1.5.6, move this to 34.
+          - { name: watch, kind: watch, module: wear, api: 33, target: android-wear, profile: wearos_large_round }
+    name: ${{ matrix.name }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          path: main-app
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      # main first: both builds use the debug key that the first one creates on this runner.
+      - name: Build main's release APK
+        working-directory: main-app
+        run: |
+          chmod +x gradlew
+          ./gradlew :${{ matrix.module }}:assembleRelease -Pagni.emulator=true --stacktrace
+          cp ${{ matrix.module }}/build/outputs/apk/release/${{ matrix.module }}-release.apk "$RUNNER_TEMP/old.apk"
+
+      - name: Build this branch's release APK
+        run: |
+          chmod +x gradlew
+          ./gradlew :${{ matrix.module }}:assembleRelease -Pagni.emulator=true --stacktrace
+          cp ${{ matrix.module }}/build/outputs/apk/release/${{ matrix.module }}-release.apk "$RUNNER_TEMP/new.apk"
+
+      - name: Turn on KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Update the app over main's
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          target: ${{ matrix.target }}
+          profile: ${{ matrix.profile }}
+          arch: x86_64
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          script: python3 -I .github/scripts/upgrade.py ${{ matrix.kind }} ${{ runner.temp }}/old.apk ${{ runner.temp }}/new.apk
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: upgrade-${{ matrix.name }}
+          path: smoke-out
+          if-no-files-found: ignore
