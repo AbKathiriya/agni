@@ -9,8 +9,10 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
 import time
 import xml.etree.ElementTree as ET
+import zipfile
 
 PKG = "com.akash.agni"
 OUT = "smoke-out"
@@ -219,6 +221,70 @@ def phone():
     screenshot("tips")
 
 
+def check_native_alignment(apk):
+    """A phone with 16 KB memory pages cannot load a library whose LOAD segments are aligned to less."""
+    bad = []
+    with zipfile.ZipFile(apk) as z, tempfile.TemporaryDirectory() as folder:
+        libs = [n for n in z.namelist() if n.startswith("lib/") and n.endswith(".so")]
+        for name in libs:
+            out = subprocess.run(["readelf", "-lW", z.extract(name, folder)], capture_output=True, text=True, check=True)
+            aligns = {int(line.split()[-1], 16) for line in out.stdout.splitlines() if line.split()[:1] == ["LOAD"]}
+            print(f"{name}: LOAD alignment {', '.join(hex(a) for a in sorted(aligns))}")
+            if not aligns or min(aligns) < 0x4000:
+                bad.append(name)
+    if not libs or bad:
+        fail(f"Native libraries not aligned for 16 KB pages: {bad or 'none found'}")
+
+
+def camera_check():
+    """ML Kit is found by name at run time and runs native code, so R8 can break it without a build error."""
+    adb("shell", "am", "force-stop", PKG)
+    launch(".MainActivity", "camera-start")
+    tap("Today", scrolls=0)
+    tap("Settings", scrolls=0)
+    tap(r"Camera form check \(test\)", scrolls=8)
+    screenshot("camera-setting")
+    tap("Back", scrolls=8)
+    tap("Week", scrolls=0)
+    tap("Thighs", scrolls=10)
+    tap("Goblet squat", scrolls=10)
+    tap("Check my form", scrolls=6)
+    adb("shell", "pm", "grant", PKG, "android.permission.CAMERA")
+    tap("Open camera", scrolls=0)
+    # A hint is shown only once a frame from the camera has been through the pose detector.
+    hints = "Step into the picture|Step back|Show your whole side|Turn side-on"
+    for _ in range(20):
+        if find(hints) is not None:
+            break
+        time.sleep(3)
+    else:
+        fail(f"No frame from the camera was read. On screen: {on_screen()}")
+    # A detector that fails on every frame reports itself after a while.
+    time.sleep(10)
+    screenshot("camera-live")
+    print(f"camera: {on_screen()}")
+    if find("No picture\\.") is not None or find(hints) is None:
+        fail(f"The camera check stopped reading frames. On screen: {on_screen()}")
+    check_alive("camera check")
+    tap("Start the countdown", scrolls=0)
+    for _ in range(10):
+        if find("Stop") is not None:
+            break
+        time.sleep(2)
+    tap("Stop", scrolls=0)
+    time.sleep(3)
+    screenshot("camera-result")
+    print(f"camera result: {on_screen()}")
+    check_alive("camera result")
+    log = adb("logcat", "-d", check=False)
+    broken = [line for line in log.splitlines()
+              if re.search(r"UnsatisfiedLinkError|JNI DETECTED ERROR|Invalid component registrar"
+                           r"| E .*(?i:mlkit|xeno|PoseDetect|ComponentDiscovery)", line)]
+    if broken:
+        print("\n".join(broken[:30]))
+        fail("The log has ML Kit or JNI errors.")
+
+
 def watch_log_a_set():
     """Goes past timed blocks and rests until a set can be logged."""
     for _ in range(8):
@@ -274,7 +340,9 @@ def main():
     adb("logcat", "-c")
     if kind == "phone":
         prepare_phone()
+        check_native_alignment(apk)
         phone()
+        camera_check()
     else:
         watch()
     check_alive("end")
