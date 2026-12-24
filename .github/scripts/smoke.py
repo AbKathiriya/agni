@@ -232,7 +232,9 @@ def watch_log_a_set():
 def watch():
     launch(".wear.MainActivity", "first-start")
     # The first tap on a workout asks for the sensor permissions, like on a new watch.
-    tap(r"\d+ min.*", scrolls=6)
+    # A strength day, whatever today is.
+    if not tap(r"Legs \+ core", required=False, scrolls=8):
+        tap(r"\d+ min.*", scrolls=6)
     for _ in range(8):
         screenshot("permission")
         if not tap("(?i)(allow|while using( the)? app|allow all the time|only this time)", required=False, scrolls=1):
