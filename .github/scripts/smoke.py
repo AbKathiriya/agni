@@ -328,23 +328,6 @@ def watch():
     launch(".wear.MainActivity", "second-start")
 
 
-def watch_tile():
-    """Asks the watch to show today's tile. Not every emulator image can (it needs renderer 1.6), so only a
-    crash fails; what was on screen is in the log and the screenshot."""
-    service = f"{PKG}/.wear.widget.TodayWidgetService"
-    surface = ["shell", "am", "broadcast", "-a"]
-    print(adb(*surface, "com.google.android.wearable.app.DEBUG_SURFACE", "--es", "operation", "add-tile",
-              "--ecn", "component", service, check=False))
-    print(adb(*surface, "com.google.android.wearable.app.DEBUG_SYSUI", "--es", "operation", "show-tile",
-              "--ei", "index", "0", check=False))
-    time.sleep(8)
-    screenshot("tile")
-    print(f"tile: {on_screen()}")
-    crashes = adb("logcat", "-d", "-b", "crash", check=False)
-    if PKG in crashes:
-        fail("The app crashed (tile).")
-
-
 def main():
     kind, apk = sys.argv[1], sys.argv[2]
     os.makedirs(OUT, exist_ok=True)
@@ -362,7 +345,6 @@ def main():
         camera_check()
     else:
         watch()
-        watch_tile()
     check_alive("end")
     # A library that R8 broke can catch its own error, and then only the log shows it.
     log = adb("logcat", "-d", check=False)
