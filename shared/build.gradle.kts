@@ -1,7 +1,6 @@
 // Code used by both the phone app and the watch app: the workout plan, units and the watch sync format.
 plugins {
     alias(libs.plugins.android.library)
-    alias(libs.plugins.kotlin.android)
 }
 
 android {
