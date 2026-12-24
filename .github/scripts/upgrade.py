@@ -32,6 +32,27 @@ def install(apk):
     print(adb("install", "-r", apk))
 
 
+def first_start(activity):
+    """A first start that only creates the files. The old app may die in it: DataStore before 1.1.3 could
+    crash while the settings file did not exist yet. An update never meets that, and smoke.yml starts a fresh
+    install of the new one."""
+    adb("shell", "am", "start", "-W", "-n", f"{PKG}/{activity}", check=False)
+    time.sleep(10)
+    adb("shell", "am", "force-stop", PKG)
+    adb("logcat", "-b", "all", "-c")
+
+
+def type_weight(kg):
+    """Into the first field of the check-in dialog, which is the weight."""
+    fields = [n for n in smoke.nodes() if n.get("class") == "android.widget.EditText"]
+    if not fields:
+        fail(f"No field to type into. On screen: {on_screen()}")
+    smoke.tap_node(fields[0])
+    adb("shell", "input", "text", kg)
+    time.sleep(2)
+    print(f"check-in: {on_screen()}")
+
+
 def read_file(path):
     return adb("shell", f"cat {DATA}/{path} 2>/dev/null || true")
 
@@ -150,9 +171,7 @@ def enter_phone_data():
     tap("My usual lunch")
     tap("You", scrolls=0)
     tap("Check in", scrolls=8)
-    tap("Weight", scrolls=0)
-    adb("shell", "input", "text", "81.5")
-    time.sleep(1)
+    type_weight("81.5")
     tap("Save", scrolls=0)
     screenshot("old-you")
     tap("Today", scrolls=0)
@@ -190,7 +209,7 @@ def check_resume():
 def phone(old, new):
     smoke.prepare_phone()
     install(old)
-    adb("logcat", "-c")
+    first_start(".MainActivity")
     enter_phone_data()
     check_alive_log("old app")
     db_before, settings_before = database(), settings()

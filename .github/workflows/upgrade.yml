@@ -22,8 +22,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: phone, kind: phone, module: app, target: google_apis, profile: pixel_6 }
-          - { name: watch, kind: watch, module: wear, target: android-wear, profile: wearos_large_round }
+          - { name: phone, kind: phone, module: app, api: 34, target: google_apis, profile: pixel_6 }
+          # Wear OS 6. Builds 17 to 19 do not start on the Wear OS 5 image (API 34): with target SDK 35, Wear
+          # Compose 1.4.0 may not read reduce_motion there. Once main has 1.5.6, API 34 works as well.
+          - { name: watch, kind: watch, module: wear, api: 36, target: android-wear-signed, profile: wearos_large_round }
     name: ${{ matrix.name }}
     steps:
       - uses: actions/checkout@v4
@@ -63,7 +65,7 @@ jobs:
       - name: Update the app over main's
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 34
+          api-level: ${{ matrix.api }}
           target: ${{ matrix.target }}
           profile: ${{ matrix.profile }}
           arch: x86_64
