@@ -12,7 +12,7 @@ import com.akash.agni.ui.today.TodayMode
 import com.akash.agni.ui.today.todayUi
 
 /** What a button on the widget does. */
-enum class WidgetAction { START, RESUME, OPEN }
+enum class WidgetAction { START, RESUME, TODAY, OPEN }
 
 data class WidgetButton(val label: String, val action: WidgetAction)
 
@@ -67,7 +67,7 @@ fun widgetState(
     val button = when (ui.mode) {
         TodayMode.WORKOUT -> WidgetButton("Start", WidgetAction.START)
         TodayMode.RESUME -> WidgetButton("Resume", WidgetAction.RESUME)
-        TodayMode.ACTIVITY -> WidgetButton("Log activity", WidgetAction.OPEN)
+        TodayMode.ACTIVITY -> WidgetButton("Log activity", WidgetAction.TODAY)
         TodayMode.UNSAVED -> WidgetButton("Open", WidgetAction.OPEN)
         TodayMode.REST, TodayMode.DONE -> null
     }

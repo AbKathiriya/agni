@@ -26,9 +26,15 @@ data class FormUi(
     val frame: BodyFrame? = null,
     val turn: Int = 0,
     val cameraFailed: Boolean = false,
-    /** The test questions after a result: your own count, and your answer once given. */
-    val real: Int = 0,
-    val answered: Boolean? = null,
+    /**
+     * The test questions after a result. Both start blank, so that the app's own count is never stored as
+     * yours, and nothing is stored before "Save".
+     */
+    val real: Int? = null,
+    val right: Boolean? = null,
+    val saved: Boolean = false,
+    /** Why the camera closed again, for the setup page. */
+    val notice: String? = null,
 ) {
     val result: Analysis? get() = live.result
 }
@@ -56,13 +62,40 @@ class FormViewModel(private val move: Move, private val log: CheckLog) : ViewMod
     /** Called from the camera thread. */
     fun onFrame(frame: BodyFrame, turn: Int) = synchronized(this) {
         if (state.value.screen != FormScreenName.LIVE) return@synchronized
-        // The phone was turned: points from before and after do not fit together.
+        // The phone was turned: points from before and after do not fit together. Reps already recorded are
+        // judged; before that the check starts again.
         val before = state.value.frame
-        if (before != null && before.width != frame.width) session = CheckSession(move)
-        publish(session.on(frame), frame, turn)
+        if (before != null && before.width != frame.width) {
+            if (state.value.live.stage == Stage.RECORDING) {
+                publish(session.stop(), before, state.value.turn)
+                return@synchronized
+            }
+            session = CheckSession(move)
+        }
+        val live = session.on(frame)
+        // A frame arrived, so the camera works (again).
+        state.value = state.value.copy(cameraFailed = false)
+        publish(live, frame, turn)
     }
 
-    fun startCountdown() = synchronized(this) { session.startCountdown() }
+    /** With no frames yet nothing can count down, so say so; the countdown starts if they come. */
+    fun startCountdown() = synchronized(this) {
+        session.startCountdown()
+        noFrames()
+    }
+
+    /** The camera opened but has sent nothing. */
+    fun noFrames() = synchronized(this) {
+        if (state.value.screen == FormScreenName.LIVE && state.value.frame == null) cameraFailed()
+    }
+
+    /** Nobody got into place: close the camera, so that it does not run on with the screen lit. */
+    fun framingTimedOut() = synchronized(this) {
+        val s = state.value
+        if (s.screen != FormScreenName.LIVE || s.live.stage != Stage.FRAMING) return@synchronized
+        session = CheckSession(move)
+        state.value = FormUi(move, FormScreenName.SETUP, session.live, s.front, notice = TIMED_OUT)
+    }
 
     fun finish() = synchronized(this) { publish(session.stop(), state.value.frame, state.value.turn) }
 
@@ -73,22 +106,29 @@ class FormViewModel(private val move: Move, private val log: CheckLog) : ViewMod
         state.value = state.value.copy(
             live = live, frame = frame, turn = turn,
             screen = if (done) FormScreenName.RESULT else FormScreenName.LIVE,
-            real = if (done) live.result?.count ?: 0 else 0,
         )
     }
 
     fun setReal(n: Int) = synchronized(this) {
-        if (state.value.answered == null) state.value = state.value.copy(real = n.coerceAtLeast(0))
+        if (!state.value.saved) state.value = state.value.copy(real = n.coerceAtLeast(0))
     }
 
-    /** Stores one test result; only the first answer counts. */
-    fun answer(right: Boolean) = synchronized(this) {
+    fun setRight(right: Boolean) = synchronized(this) {
+        if (!state.value.saved) state.value = state.value.copy(right = right)
+    }
+
+    /** Stores one test result, once, when you have given both answers. */
+    fun save() = synchronized(this) {
         val s = state.value
         val a = s.result
-        if (a == null || a.cantTell != null || s.answered != null) return@synchronized
-        log.add(
-            CheckRecord(LocalDate.now().toString(), move, a.count, s.real, a.fixes.map { it.check.name }, right),
-        )
-        state.value = s.copy(answered = right)
+        val real = s.real
+        val right = s.right
+        if (a == null || a.cantTell != null || real == null || right == null || s.saved) return@synchronized
+        log.add(CheckRecord(LocalDate.now().toString(), move, a.count, real, a.fixes.map { it.check.name }, right))
+        state.value = s.copy(saved = true)
+    }
+
+    private companion object {
+        const val TIMED_OUT = "The camera closed: I did not see you in place for 2 minutes. Open it when you are ready."
     }
 }

@@ -35,6 +35,10 @@ import com.akash.agni.ui.guide.guideKind
 import com.akash.agni.ui.poster.PosterTheme
 import com.akash.agni.voice.CoachVoice
 import java.io.File
+import kotlinx.coroutines.delay
+
+private const val FRAMING_LIMIT_MS = 120_000L
+private const val FIRST_FRAME_MS = 8_000L
 
 /** The answers of the test phase. */
 fun checkLog(context: Context) = CheckLog(File(context.filesDir, "form_checks.jsonl"))
@@ -64,10 +68,26 @@ fun FormScreen(exerciseId: String, nav: AppNav) {
     }
 
     // A window flag, not the view's: the player behind clears the view's when it leaves.
-    DisposableEffect(Unit) {
+    // Only while the camera is on.
+    val live = ui.screen == FormScreenName.LIVE
+    DisposableEffect(live) {
         val window = (context as? ComponentActivity)?.window
-        window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        if (live) window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         onDispose { window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
+    }
+    val framing = live && ui.live.stage == Stage.FRAMING
+    LaunchedEffect(framing) {
+        if (framing) {
+            delay(FRAMING_LIMIT_MS)
+            vm.framingTimedOut()
+        }
+    }
+    val waiting = live && ui.frame == null
+    LaunchedEffect(waiting, ui.front) {
+        if (waiting) {
+            delay(FIRST_FRAME_MS)
+            vm.noFrames()
+        }
     }
 
     val prefs = remember { context.getSharedPreferences("coach", Context.MODE_PRIVATE) }
@@ -81,7 +101,7 @@ fun FormScreen(exerciseId: String, nav: AppNav) {
 
     PosterTheme(guideKind(exerciseId), LocalDark.current || ui.screen == FormScreenName.LIVE) {
         when (ui.screen) {
-            FormScreenName.SETUP -> SetupContent(move, nav::back, ::open)
+            FormScreenName.SETUP -> SetupContent(move, nav::back, ui.notice, ::open)
             FormScreenName.DENIED -> DeniedContent(nav::back, { ask.launch(Manifest.permission.CAMERA) }) {
                 val here = Uri.fromParts("package", context.packageName, null)
                 runCatching { context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, here)) }
@@ -105,7 +125,7 @@ fun FormScreen(exerciseId: String, nav: AppNav) {
             }
             FormScreenName.RESULT -> ResultContent(
                 ui, if (inWorkout) "Back to the set" else "Back",
-                ResultActions(back = nav::back, again = vm::start, setReal = vm::setReal, answer = vm::answer),
+                ResultActions(back = nav::back, again = vm::start, setReal = vm::setReal, setRight = vm::setRight, save = vm::save),
             )
         }
     }

@@ -22,6 +22,11 @@ fun openApp(context: Context): Intent = Intent(context, MainActivity::class.java
     .setData(Uri.parse("agni://widget/app"))
     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
 
+/** For a button that names something on Today; [openApp] would show the screen you left. */
+fun openToday(context: Context): Intent = Intent(context, MainActivity::class.java)
+    .setData(Uri.parse("agni://widget/today"))
+    .showScreen(PosterTab.TODAY.route)
+
 fun openFood(context: Context): Intent = Intent(context, MainActivity::class.java)
     .setData(Uri.parse("agni://widget/food"))
     .showScreen(PosterTab.FOOD.route)

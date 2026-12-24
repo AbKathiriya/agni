@@ -55,6 +55,8 @@ jobs:
           profile: ${{ matrix.profile }}
           arch: x86_64
           disable-animations: true
+          # The action's default has no camera; the phone's camera check needs real frames.
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back emulated -camera-front emulated
           script: python3 -I .github/scripts/smoke.py ${{ matrix.kind }} ${{ matrix.module }}/build/outputs/apk/release/${{ matrix.module }}-release.apk
 
       - uses: actions/upload-artifact@v4

@@ -89,7 +89,7 @@ class WidgetStateTest {
     fun anActivityDayOpensTheAppToLogIt() {
         val s = widgetState(TodaySample.plan(workout = Plan.activity.copy(title = "Badminton")), food, null)
         assertEquals("Badminton", s.detail)
-        assertEquals(WidgetButton("Log activity", WidgetAction.OPEN), s.button)
+        assertEquals(WidgetButton("Log activity", WidgetAction.TODAY), s.button)
     }
 
     @Test
