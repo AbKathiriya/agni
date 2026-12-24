@@ -43,14 +43,18 @@ def first_start(activity):
 
 
 def type_weight(kg):
-    """Into the first field of the check-in dialog, which is the weight."""
-    fields = [n for n in smoke.nodes() if n.get("class") == "android.widget.EditText"]
-    if not fields:
-        fail(f"No field to type into. On screen: {on_screen()}")
-    smoke.tap_node(fields[0])
-    adb("shell", "input", "text", kg)
-    time.sleep(2)
-    print(f"check-in: {on_screen()}")
+    """Into the first field of the check-in dialog, which is the weight. The emulator sometimes drops the
+    text, so it is read back."""
+    for _ in range(3):
+        fields = [n for n in smoke.nodes() if n.get("class") == "android.widget.EditText"]
+        if not fields:
+            break
+        smoke.tap_node(fields[0])
+        adb("shell", "input", "text", kg)
+        time.sleep(2)
+        if find(kg) is not None:
+            return
+    fail(f"Could not type the weight. On screen: {on_screen()}")
 
 
 def read_file(path):

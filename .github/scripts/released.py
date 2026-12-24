@@ -116,4 +116,4 @@ if __name__ == "__main__":
     os.makedirs(smoke.OUT, exist_ok=True)
     smoke.wake()
     (phone if kind == "phone" else watch)(old, new)
-    print(f"{kind} released upgrade passed")
+    print(f"{kind}: released upgrade passed")
