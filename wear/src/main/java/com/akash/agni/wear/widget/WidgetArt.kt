@@ -48,7 +48,7 @@ object WidgetArt {
             color = (if (pill) WatchColors.White else WatchColors.Ink).toArgb()
             textSize = height * scale * if (pill) .48f else .86f
         }
-        val side = if (pill) 18 * scale else 0f
+        val side = (if (pill) 18 else 4) * scale
         val room = maxWidth * scale - side * 2
         val wanted = paint.measureText(text)
         if (wanted > room) paint.textSize *= room / wanted
