@@ -19,6 +19,8 @@ jobs:
           - { name: phone-17-to-19, kind: phone, old: 17, prefix: agni, target: google_apis, profile: pixel_6 }
           - { name: phone-18-to-19, kind: phone, old: 18, prefix: agni, target: google_apis, profile: pixel_6 }
           - { name: watch-18-to-19, kind: watch, old: 18, prefix: agni-wear, target: android-wear, profile: wearos_large_round }
+          # Wear OS 6 (Android 16): does the published watch app start there?
+          - { name: watch-36, kind: watch, old: 18, prefix: agni-wear, api: 36, target: android-wear-signed, profile: wearos_large_round }
     name: ${{ matrix.name }}
     steps:
       - uses: actions/checkout@v4
@@ -39,7 +41,7 @@ jobs:
 
       - uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 34
+          api-level: ${{ matrix.api || 34 }}
           target: ${{ matrix.target }}
           profile: ${{ matrix.profile }}
           arch: x86_64

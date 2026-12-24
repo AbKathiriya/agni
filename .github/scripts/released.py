@@ -9,6 +9,15 @@ import upgrade
 from smoke import PKG, adb, check_alive, fail, find, on_screen, screenshot, tap
 
 
+def tab(name):
+    """The bottom bar's item. The old food screen has the word "Today" at the top as well."""
+    found = [n for n in smoke.nodes() if name in (n.get("text"), n.get("content-desc"))]
+    if not found:
+        fail(f"No {name} tab. On screen: {on_screen()}")
+    smoke.tap_node(max(found, key=lambda n: int(n.get("bounds").split("][")[1].split(",")[1][:-1])))
+    check_alive(f"tab {name}")
+
+
 def old_set():
     for _ in range(14):
         if tap("Done set", required=False, scrolls=1):
@@ -29,10 +38,10 @@ def phone(old, new):
     tap("(?i)allow", required=False, scrolls=0)
     screenshot("old-today")
     print(f"old today: {on_screen()}")
-    tap("Food", scrolls=0)
+    tab("Food")
     tap(r"\+ My usual lunch")
     screenshot("old-food")
-    tap("Today", scrolls=0)
+    tab("Today")
     tap("Start workout")
     time.sleep(3)
     tap("(?i)allow", required=False, scrolls=0)
@@ -44,14 +53,14 @@ def phone(old, new):
     screenshot("old-done")
     print(f"old done: {on_screen()}")
     tap("Back to today")
-    tap("Progress", scrolls=0)
+    tab("Progress")
     tap("Log weight & measurements")
     tap("Weight", scrolls=0)
     adb("shell", "input", "text", "81.5")
     time.sleep(1)
     tap("Save", scrolls=0)
     screenshot("old-progress")
-    tap("Today", scrolls=0)
+    tab("Today")
     tap("Settings", scrolls=0)
     tap("Dark", scrolls=8)
     tap(r"Pounds \(lb\)", scrolls=8)
