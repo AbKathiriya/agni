@@ -3,13 +3,16 @@ package com.akash.agni.domain
 import androidx.health.connect.client.records.ExerciseSessionRecord as E
 import com.akash.agni.data.AgniDatabase
 import com.akash.agni.data.Plan
+import com.akash.agni.data.Settings
 import com.akash.agni.data.SettingsStore
+import com.akash.agni.data.WorkoutDao
 import com.akash.agni.data.WorkoutSession
 import com.akash.agni.data.XpEvent
 import com.akash.agni.health.HealthConnectManager
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 
@@ -17,8 +20,9 @@ import java.time.ZoneId
  * Brings workouts recorded on your Galaxy Watch / Samsung Health (via Health Connect) into Agni's history.
  *
  * - Each Health Connect session is imported once (tracked by its record id), even if you delete it here.
- * - If it overlaps a workout you ran in Agni, it isn't duplicated: its heart rate, calories, steps and
- *   distance are copied onto the Agni workout instead.
+ * - If it is the same workout as one you ran in Agni (see [OverlapRule]), it isn't duplicated: heart
+ *   rate, calories, steps and distance that the Agni workout lacks are added to it. What Agni already
+ *   has stays, except calories as described in [OverlapRule.mergedKcal].
  * - It counts toward your streak and XP when it fits the day: 20+ minutes, and on strength days it has to
  *   be a strength-type session (a walk on leg day doesn't count as leg day).
  */
@@ -35,54 +39,59 @@ class ActivityImporter(
         val zone = ZoneId.systemDefault()
         val fromDay = maxOf(s.startDay, LocalDate.now().minusDays(14).toEpochDay())
         val since = LocalDate.ofEpochDay(fromDay).atStartOfDay(zone).toInstant()
-        val dao = db.workouts()
         var added = 0
         val weight = db.measurements().all().first().lastOrNull { it.weightKg != null }?.weightKg ?: s.startWeightKg
         val bmr = Targets.bmr(s, weight)
 
         for (w in health.externalWorkouts(since, bmr)) {
-            val existing = dao.byExternalId(w.id)
-            if (existing != null) {
-                // Fill in stats that weren't synced yet (or weren't readable) the first time.
-                if (!existing.hidden && (existing.kcal == null || existing.avgHr == null) && (w.kcal != null || w.avgHr != null)) {
-                    dao.update(existing.copy(kcal = existing.kcal ?: w.kcal, avgHr = existing.avgHr ?: w.avgHr))
-                }
-                continue
-            }
-            val start = w.start.toEpochMilli()
-            val end = w.end.toEpochMilli()
-            val day = w.start.atZone(zone).toLocalDate()
-
-            val agni = dao.agniOverlapping(start, end)
-            if (agni != null) {
-                dao.update(
-                    agni.copy(
-                        kcal = w.kcal ?: agni.kcal,
-                        avgHr = w.avgHr ?: agni.avgHr,
-                        steps = w.steps ?: agni.steps,
-                        distanceM = w.distanceM ?: agni.distanceM,
-                    )
-                )
-                // Marker so this watch session is never imported again.
-                dao.insertSession(external(w, day.toEpochDay(), completed = false, hidden = true))
-                continue
-            }
-
-            val minutes = (end - start) / 60_000
-            val planned = Plan.forDate(day, s.planOverrides)
-            val counts = minutes >= 20 && (planned == null || planned.cardioOnly || w.type in strengthTypes)
-            dao.insertSession(external(w, day.toEpochDay(), completed = counts, hidden = false))
-            if (counts) db.xp().award(XpEvent(day = day.toEpochDay(), type = "workout", xp = planned?.xp ?: 30))
-            added++
+            if (import(w, s, zone)) added++
         }
         added
+    }
+
+    /** Brings in one recording; true when it became a new session in the history. */
+    internal suspend fun import(w: HealthConnectManager.ExternalWorkout, s: Settings, zone: ZoneId): Boolean {
+        val dao = db.workouts()
+        val existing = dao.byExternalId(w.id)
+        if (existing != null) {
+            // Fill in stats that weren't synced yet (or weren't readable) the first time.
+            if (!existing.hidden && (existing.kcal == null || existing.avgHr == null) && (w.kcal != null || w.avgHr != null)) {
+                dao.update(existing.copy(kcal = existing.kcal ?: w.kcal, avgHr = existing.avgHr ?: w.avgHr))
+            }
+            return false
+        }
+        val start = w.start.toEpochMilli()
+        val end = w.end.toEpochMilli()
+        val day = w.start.atZone(zone).toLocalDate()
+
+        val agni = dao.sameAgniWorkout(start, end)
+        if (agni != null) {
+            dao.update(
+                agni.copy(
+                    kcal = OverlapRule.mergedKcal(agni.kcal, w.kcal, agni.startedAt, agni.endedAt, start, end),
+                    avgHr = agni.avgHr ?: w.avgHr,
+                    steps = agni.steps ?: w.steps,
+                    distanceM = agni.distanceM ?: w.distanceM,
+                )
+            )
+            // Marker so this watch session is never imported again.
+            dao.insertSession(external(w, day.toEpochDay(), completed = false, hidden = true))
+            return false
+        }
+
+        val minutes = (end - start) / 60_000
+        val planned = Plan.forDate(day, s.planOverrides)
+        val counts = minutes >= 20 && (planned == null || planned.cardioOnly || w.type in strengthTypes)
+        dao.insertSession(external(w, day.toEpochDay(), completed = counts, hidden = false))
+        if (counts) db.xp().award(XpEvent(day = day.toEpochDay(), type = "workout", xp = planned?.xp ?: 30))
+        return true
     }
 
     /** A sport or activity you log by hand (no watch). [kcal] is the estimate shown in the dialog. */
     suspend fun logManual(date: LocalDate, name: String, minutes: Int, kcal: Double) = lock.withLock {
         val s = settings.settings.first()
         val zone = ZoneId.systemDefault()
-        val end = if (date == LocalDate.now()) java.time.Instant.now() else date.atTime(19, 0).atZone(zone).toInstant()
+        val end = if (date == LocalDate.now()) Instant.now() else date.atTime(19, 0).atZone(zone).toInstant()
         val start = end.minusSeconds(minutes * 60L)
         val planned = Plan.forDate(date, s.planOverrides)
         val counts = minutes >= 20 && (planned == null || planned.cardioOnly)
@@ -146,4 +155,13 @@ class ActivityImporter(
             else -> "Workout"
         }
     }
+}
+
+/** The workout done in Agni that [start]..[end] is another recording of, or null. */
+suspend fun WorkoutDao.sameAgniWorkout(start: Long, end: Long): WorkoutSession? {
+    val zone = ZoneId.systemDefault()
+    fun day(ms: Long) = Instant.ofEpochMilli(ms).atZone(zone).toLocalDate().toEpochDay()
+    // A session is filed under the day it ended, so look one day either side.
+    val near = sessionsOnce(day(start) - 1, day(end) + 1).filter { it.source == "agni" }
+    return OverlapRule.bestMatch(near, start, end, { it.startedAt }, { it.endedAt })
 }

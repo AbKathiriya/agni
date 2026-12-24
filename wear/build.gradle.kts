@@ -75,4 +75,6 @@ dependencies {
 
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)
+    // For tests without Robolectric; the Android stubs of org.json throw.
+    testImplementation(libs.org.json)
 }

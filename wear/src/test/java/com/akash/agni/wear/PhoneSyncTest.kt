@@ -5,7 +5,6 @@ import com.akash.agni.sync.WearCodec
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assume.assumeTrue
-import org.junit.Ignore
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -40,7 +39,6 @@ class PhoneSyncTest {
         assertEquals("full_body", PhoneSync.todayWorkout()?.id)
     }
 
-    @Ignore("Plan item 2.9")
     @Test
     fun aDayChangedToRestShowsRest() {
         offer("rest")

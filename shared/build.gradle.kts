@@ -22,7 +22,8 @@ android {
 }
 
 dependencies {
-    // Robolectric gives JVM tests the real org.json that the sync format uses.
     testImplementation(libs.junit)
+    // Robolectric for WearCodecTest; the plain org.json for tests without it (the Android stubs throw).
     testImplementation(libs.robolectric)
+    testImplementation(libs.org.json)
 }

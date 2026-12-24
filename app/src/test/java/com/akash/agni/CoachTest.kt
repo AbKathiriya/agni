@@ -12,7 +12,6 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
-import org.junit.Ignore
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -149,7 +148,6 @@ class CoachTest {
         assertFalse("too_fast" in tips)
     }
 
-    @Ignore("Plan item 2.7")
     @Test
     fun aFlatMonthOfWeeklyWeighInsIsAPlateau() {
         settings()
@@ -158,7 +156,6 @@ class CoachTest {
         assertTrue("plateau" in tips())
     }
 
-    @Ignore("Plan item 2.7")
     @Test
     fun atTheCalorieFloorAPlateauSuggestsStepsNotLessFood() {
         settings(target = 1500)
@@ -167,5 +164,22 @@ class CoachTest {
         val detail = tips().getValue("plateau").detail
         assertTrue(detail.contains("steps"))
         assertFalse(detail.contains("lower your target"))
+    }
+
+    @Test
+    fun aboveTheCalorieFloorAPlateauCanAlsoSuggestLessFood() {
+        settings(target = 2000)
+        (1..14).forEach { t.addFoodDay(t.daysAgo(it), 2000.0) }
+        weighIns(3, perWeekKg = 0.0)
+        assertTrue(tips().getValue("plateau").detail.contains("lower your target by about 100 kcal"))
+    }
+
+    @Test
+    fun twoWeighInsAreNotYetATrend() {
+        settings()
+        weighIns(1, perWeekKg = -2.0)
+        val tips = tips()
+        assertTrue("weigh_in" in tips)
+        assertFalse("too_fast" in tips)
     }
 }

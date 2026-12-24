@@ -152,6 +152,27 @@ class BackupTest {
     }
 
     @Test
+    fun ignoredWeighInsAreExportedAndRestored() = runBlocking {
+        val health = context.getSharedPreferences("health", Context.MODE_PRIVATE)
+        health.edit().putStringSet("ignored_weights", setOf("abc", "def")).commit()
+        addRealRows()
+        val file = export()
+        health.edit().clear().commit()
+
+        restore(file)
+
+        assertEquals(setOf("abc", "def"), health.getStringSet("ignored_weights", null))
+        assertFalse("health.ignored_weights" in settings.exportRaw())
+
+        // A file from before the list was saved leaves this phone's list alone.
+        val older = JSONObject(file).apply { getJSONObject("settings").remove("health.ignored_weights") }
+        restore(older.toString())
+        assertEquals(setOf("abc", "def"), health.getStringSet("ignored_weights", null))
+        health.edit().clear().commit()
+        Unit
+    }
+
+    @Test
     fun badFilesChangeNothing() = runBlocking {
         addRealRows()
         val good = export()
@@ -257,7 +278,7 @@ class BackupTest {
     fun settingsAndPlanChangesComeBack() = runBlocking {
         addRealRows()
         val wanted = Settings(
-            themeMode = ThemeMode.DARK, palette = AccentPalette.VOLT, heightCm = 170.0, age = 34,
+            themeMode = ThemeMode.DARK, heightCm = 170.0, age = 34,
             treatName = "Pizza = \"yes\"\nplease", startDay = today - 10, weightUnit = WeightUnit.LB,
             planOverrides = mapOf(today to "rest", today + 1 to "activity:Cricket"),
         )
@@ -307,5 +328,15 @@ class BackupTest {
         } finally {
             watching.cancel()
         }
+    }
+
+    @Test
+    fun aFileWithoutAPlanStartKeepsTheOneThereIs() = runBlocking {
+        addRealRows()
+        val old = export()
+        assertFalse(old.contains(SettingsStore.PLAN_START))
+        settings.importRaw(settings.exportRaw() + (SettingsStore.PLAN_START to today - 30))
+        restore(old)
+        assertEquals(today - 30, settings.planStartDay.first())
     }
 }

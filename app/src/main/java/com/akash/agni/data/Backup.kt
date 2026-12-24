@@ -59,7 +59,7 @@ class Backup(
     val safetyCopy: File get() = File(context.filesDir, "before-restore.json")
 
     suspend fun export(out: OutputStream): Summary = locked {
-        val raw = settings.exportRaw()
+        val raw = settings.exportRaw() + ignoredWeights()
         val dump = db.withTransaction { snapshot(db.openHelper.writableDatabase, raw) }
         write(dump, out, isSafetyCopy = false)
         dump.summary()
@@ -81,7 +81,7 @@ class Backup(
     suspend fun restore(input: InputStream): Summary = locked {
         val dump = parse(input)
         problem(dump)?.let { throw Refused(it) }
-        val rawNow = settings.exportRaw()
+        val rawNow = settings.exportRaw() + ignoredWeights()
         val lastExport = settings.lastExportDay.first()
 
         val previous = File(context.filesDir, "before-restore.old")
@@ -111,8 +111,18 @@ class Backup(
         val fileDay = dump.exportedAt?.takeIf { !dump.isSafetyCopy }
             ?.atZone(ZoneId.systemDefault())?.toLocalDate()?.toEpochDay()
         val newest = listOfNotNull(lastExport, fileDay, dump.settings[SettingsStore.LAST_EXPORT] as? Long).maxOrNull()
+        // The weekly backup's folder is a permission of this install, so it is not taken from the file.
+        fun ofBackup(key: String) = key.startsWith(SettingsStore.BACKUP_PREFIX)
+        // Kept outside the settings store. A file from before this was saved leaves this phone's list alone.
+        (dump.settings[IGNORED_WEIGHTS] as? Set<*>)?.let { ids ->
+            health.edit().putStringSet(HEALTH_IGNORED, ids.filterIsInstance<String>().toSet()).apply()
+        }
+        val restored = dump.settings.filterKeys { !ofBackup(it) && it != IGNORED_WEIGHTS } +
+            rawNow.filterKeys(::ofBackup)
+        // A file from before the plan had a start day must not send you back to week 1.
+        val planStart = rawNow.filterKeys { it == SettingsStore.PLAN_START && it !in dump.settings }
         settings.importRaw(
-            if (newest == null) dump.settings else dump.settings + (SettingsStore.LAST_EXPORT to newest)
+            planStart + if (newest == null) restored else restored + (SettingsStore.LAST_EXPORT to newest)
         )
         settings.ensureStartDay()
 
@@ -120,6 +130,12 @@ class Backup(
         onRestored()
         dump.summary()
     }
+
+    /** The weigh-ins from other apps he removed here, so that Health Connect doesn't bring them back. */
+    private val health get() = context.getSharedPreferences("health", Context.MODE_PRIVATE)
+
+    private fun ignoredWeights(): Map<String, Any> =
+        mapOf(IGNORED_WEIGHTS to health.getStringSet(HEALTH_IGNORED, null).orEmpty().toSet())
 
     // ---- database ----
 
@@ -444,6 +460,8 @@ class Backup(
     private suspend fun <T> locked(block: suspend () -> T): T = withContext(Dispatchers.IO) { lock.withLock { block() } }
 
     companion object {
+        private const val HEALTH_IGNORED = "ignored_weights"
+        private const val IGNORED_WEIGHTS = "health.ignored_weights"
         private const val APP = "agni"
         const val FORMAT = 1
         private val INTERNAL_TABLES = setOf("android_metadata", "room_master_table", "sqlite_sequence")
