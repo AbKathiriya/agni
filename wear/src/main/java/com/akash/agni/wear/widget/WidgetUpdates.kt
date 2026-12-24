@@ -23,7 +23,8 @@ object WidgetUpdates {
     private fun preferences(context: Context) = context.getSharedPreferences("widget", Context.MODE_PRIVATE)
 
     suspend fun read(context: Context): WidgetState {
-        PhoneSync.load(context)
+        // Without an answer from the data layer the widget is still drawn, with what the app already has.
+        withTimeoutOrNull(3_000) { PhoneSync.load(context) }
         val plan = PhoneSync.plan.value
         val today = LocalDate.now().toEpochDay()
         val running = WorkoutService.ui.value?.takeIf { it.summary == null }?.session
@@ -35,7 +36,7 @@ object WidgetUpdates {
         // An old plan: ask the phone once a day. Its answer redraws the widget (PhoneListenerService).
         if (plan?.day != today && stored.getLong("asked", 0L) != today) {
             stored.edit().putLong("asked", today).apply()
-            PhoneSync.requestRefresh(context)
+            withTimeoutOrNull(3_000) { PhoneSync.requestRefresh(context) }
         }
         return widgetState(plan, today, running?.let { Unfinished(it.title, it.planValue) }, finished)
     }

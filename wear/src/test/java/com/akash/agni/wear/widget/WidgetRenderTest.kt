@@ -72,8 +72,11 @@ class WidgetRenderTest {
                 verticalPaddingDp = 8f,
                 cornerRadiusDp = 26f,
             )
-            val data = TodayWidget().provideWidgetData(context, params)
-            assertTrue(data.captureRawContent(context, params).rcDocument.isNotEmpty())
+            // Each state, without the data layer: Play services never answers here.
+            for (state in states.values) {
+                val data = TodayWidget().document(context, params, state)
+                assertTrue(data.captureRawContent(context, params).rcDocument.isNotEmpty())
+            }
         }
     }
 }

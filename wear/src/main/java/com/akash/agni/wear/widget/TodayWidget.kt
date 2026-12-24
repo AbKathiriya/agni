@@ -43,6 +43,10 @@ class TodayWidget : GlanceWearWidget() {
     override suspend fun provideWidgetData(context: Context, params: WearWidgetParams): WearWidgetData {
         val state = WidgetUpdates.read(context)
         WidgetUpdates.scheduleMidnight(context)
+        return document(context, params, state)
+    }
+
+    fun document(context: Context, params: WearWidgetParams, state: WidgetState): WearWidgetData {
         val small = params.containerType == ContainerInfo.CONTAINER_TYPE_SMALL
         val face = face(state, small)
         val width = (params.widthDp - 2 * params.horizontalPaddingDp).toInt()
