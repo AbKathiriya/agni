@@ -11,3 +11,7 @@
 
 # Health Connect sends protobuf messages below Android 14, and their fields are found by name.
 -keepclassmembers class androidx.health.platform.client.proto.** { <fields>; }
+
+# The pose detector's native code registers all its native methods when it loads, by name, and aborts the app
+# if one is gone. R8 9 (AGP 9) removes those that no Java code calls.
+-keepclasseswithmembers class com.google.** { native <methods>; }
