@@ -62,6 +62,7 @@ fun SettingsContent(
     voiceOn: Boolean = true,
     onVoice: (Boolean) -> Unit = {},
     coach: @Composable () -> Unit = {},
+    camera: @Composable () -> Unit = {},
     data: @Composable () -> Unit = {},
     updates: @Composable () -> Unit = {},
 ) {
@@ -134,7 +135,7 @@ fun SettingsContent(
             Quiet("Past entries are converted for you.")
         }
 
-        Section("Voice and sounds") {
+        Section("Voice and camera") {
             Row(
                 Modifier.fillMaxWidth().toggleable(voiceOn, role = Role.Switch, onValueChange = onVoice).heightIn(min = 56.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -144,6 +145,7 @@ fun SettingsContent(
                 Switch(checked = voiceOn, onCheckedChange = null)
             }
             Quiet("Says the set and one cue in a workout. Your music gets quieter while it speaks.")
+            camera()
         }
 
         Section("Theme") {

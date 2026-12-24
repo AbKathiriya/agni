@@ -246,13 +246,15 @@ class CoachAlerts(
 
     /** The app was opened; if an alert did that, note your answer. Call it before the screens are built. */
     fun opened(intent: Intent?): Job? {
-        val response = intent?.getStringExtra(EXTRA_RESPONSE) ?: return null
-        // Opened again from Recents: the alert's buttons were used already, and must not act twice.
+        if (intent == null) return null
+        // Opened again from Recents: a button of an alert or of the widget was used already, and must not act
+        // twice. The widget's Start has no response, only a screen.
         if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) {
             intent.removeExtra(EXTRA_RESPONSE)
             intent.dropScreen()
             return null
         }
+        val response = intent.getStringExtra(EXTRA_RESPONSE) ?: return null
         intent.removeExtra(EXTRA_RESPONSE)
         val id = intent.getLongExtra(EXTRA_ALERT, 0)
         if (response == AlertResponse.SHORT.name) brain.adjust(SHORT_MINUTES, null)

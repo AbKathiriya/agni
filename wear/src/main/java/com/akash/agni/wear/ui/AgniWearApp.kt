@@ -1,8 +1,10 @@
 package com.akash.agni.wear.ui
 
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -13,26 +15,14 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
-import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
-import androidx.wear.compose.material.Chip
-import androidx.wear.compose.material.ChipDefaults
-import androidx.wear.compose.material.ListHeader
-import androidx.wear.compose.material.MaterialTheme
-import androidx.wear.compose.material.Scaffold
-import androidx.wear.compose.material.Text
-import androidx.wear.compose.material.TimeText
-import androidx.wear.compose.material.Vignette
-import androidx.wear.compose.material.VignettePosition
+import androidx.wear.compose.material3.AppScaffold
 import androidx.wear.compose.navigation.SwipeDismissableNavHost
 import androidx.wear.compose.navigation.composable
 import androidx.wear.compose.navigation.rememberSwipeDismissableNavController
+import com.akash.agni.data.DayKind
 import com.akash.agni.data.Plan
 import com.akash.agni.data.Workout
 import com.akash.agni.wear.PhoneSync
@@ -41,16 +31,16 @@ import com.akash.agni.wear.workout.Recovery
 import com.akash.agni.wear.workout.WorkoutService
 import com.akash.agni.wear.workout.recover
 import com.akash.agni.wear.workout.saveInterrupted
+import com.akash.agni.wear.workout.workoutFor
 import com.google.android.gms.wearable.Wearable
 import kotlinx.coroutines.launch
 import java.time.LocalDate
-import java.time.format.DateTimeFormatter
 
 private const val HOME = "home"
 private const val PLAYER = "player"
 
 @Composable
-fun AgniWearApp(reopened: Int) {
+fun AgniWearApp(reopened: Int, dimmed: Dimmed?) {
     val context = LocalContext.current
     val nav = rememberSwipeDismissableNavController()
     val ui by WorkoutService.ui.collectAsStateWithLifecycle()
@@ -76,15 +66,44 @@ fun AgniWearApp(reopened: Int) {
         if (active == null && route == PLAYER) nav.popBackStack()
     }
 
-    AgniWearTheme {
-        SwipeDismissableNavHost(navController = nav, startDestination = HOME) {
-            composable(HOME) { HomeScreen(onOpenPlayer = { nav.navigate(PLAYER) }) }
-            composable(PLAYER) {
-                val state = ui
-                if (state != null) PlayerScreen(state, onClose = { WorkoutService.close(context) })
+    AgniWearTheme(ui?.session?.let { dayKindOf(it.planValue) } ?: DayKind.LEGS) {
+        CompositionLocalProvider(LocalDimmed provides (dimmed != null)) {
+            Box(Modifier.fillMaxSize().background(WatchColors.Night)) {
+                // No clock of its own on the screens: the design has none, and the dimmed screen draws one.
+                AppScaffold(timeText = {}) {
+                    SwipeDismissableNavHost(navController = nav, startDestination = HOME) {
+                        composable(HOME) { HomeScreen(onOpenPlayer = { nav.navigate(PLAYER) }) }
+                        composable(PLAYER) {
+                            val state = ui
+                            if (state != null) PlayerScreen(state, onClose = { WorkoutService.close(context) })
+                        }
+                    }
+                }
+                if (dimmed != null) AmbientScreen(dimmed)
             }
         }
     }
+}
+
+/** Over everything else while the screen is dimmed, so that the screens below keep their state. */
+@Composable
+private fun AmbientScreen(dimmed: Dimmed) {
+    val ui by WorkoutService.ui.collectAsStateWithLifecycle()
+    val time = rememberClockFormat()
+    val session = ui?.session
+    // Read the clock again at each update and each change of the workout, not for each heart sample.
+    val now = remember(dimmed.tick, session) { System.currentTimeMillis() }
+    val state = ui
+    val face = if (session != null && state != null) {
+        ambientFace(
+            session, state.unit, now, time,
+            discarded = state.summary?.discarded == true, ended = state.summary != null,
+        )
+    } else {
+        val today = PhoneSync.todayWorkout()
+        AmbientFace("Agni", today?.dayKind?.label ?: "Rest", emptyList())
+    }
+    AmbientContent(face, time(now), dimmed)
 }
 
 @Composable
@@ -98,7 +117,11 @@ private fun HomeScreen(onOpenPlayer: () -> Unit) {
     // The day can change while the app stays in memory.
     var resumes by remember { mutableIntStateOf(0) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { resumes++ }
-    val today = remember(plan, resumes) { PhoneSync.todayWorkout() }
+    val today = remember(plan, resumes) {
+        PhoneSync.todayWorkout()?.let { planned ->
+            todayOf(planned, workoutFor(Plan.valueOf(planned), PhoneSync.todayPlan()) ?: planned)
+        }
+    }
     val synced = plan?.day == LocalDate.now().toEpochDay()
     val doneToday = synced && plan?.doneToday == true
 
@@ -116,102 +139,39 @@ private fun HomeScreen(onOpenPlayer: () -> Unit) {
         request = StartRequest(Plan.valueOf(w))
     }
 
-    val listState = rememberScalingLazyListState()
-    Scaffold(
-        timeText = { TimeText() },
-        vignette = { Vignette(vignettePosition = VignettePosition.TopAndBottom) },
-    ) {
-        val asking = request
-        val cut = interrupted
-        if (asking != null) {
-            Preflight(asking, onDone = { request = null; interrupted = null })
-        } else if (cut != null && running == null) {
-            AskScreen("Your ${cut.session.title} workout was interrupted. ${cut.session.setsDone} sets done.") {
-                Choice("Resume", primary = true) { request = StartRequest(null) }
-                Choice("Save") {
-                    if (saveInterrupted(cut, WorkoutService.vault(context), PhoneSync.outbox(context), System.currentTimeMillis())) {
-                        interrupted = null
-                        scope.launch {
-                            ExerciseTracker.endOurs(context)
-                            PhoneSync.flush(context)
-                        }
+    val asking = request
+    val cut = interrupted
+    if (asking != null) {
+        Preflight(asking, onDone = { request = null; interrupted = null })
+    } else if (cut != null && running == null) {
+        AskScreen("Your ${cut.session.title} workout was interrupted. ${cut.session.setsDone} sets done.") {
+            Choice("Resume", primary = true) { request = StartRequest(null) }
+            Choice("Save") {
+                if (saveInterrupted(cut, WorkoutService.vault(context), PhoneSync.outbox(context), System.currentTimeMillis())) {
+                    interrupted = null
+                    scope.launch {
+                        ExerciseTracker.endOurs(context)
+                        PhoneSync.flush(context)
                     }
-                }
-                Choice(if (confirmDiscard) "Tap again to discard" else "Discard", secondary = "Nothing is saved") {
-                    if (confirmDiscard) {
-                        WorkoutService.vault(context).clear()
-                        interrupted = null
-                        scope.launch { ExerciseTracker.endOurs(context) }
-                    }
-                    confirmDiscard = !confirmDiscard
                 }
             }
-        } else {
-            ScalingLazyColumn(modifier = Modifier.fillMaxWidth(), state = listState) {
-                item {
-                    ListHeader {
-                        Text(
-                            LocalDate.now().format(DateTimeFormatter.ofPattern("EEEE")),
-                            style = MaterialTheme.typography.title3,
-                        )
-                    }
+            Choice(if (confirmDiscard) "Tap again to discard" else "Discard", secondary = "Nothing is saved") {
+                if (confirmDiscard) {
+                    WorkoutService.vault(context).clear()
+                    interrupted = null
+                    scope.launch { ExerciseTracker.endOurs(context) }
                 }
-                if (running != null) {
-                    item {
-                        Chip(
-                            onClick = onOpenPlayer,
-                            label = { Text("Resume", maxLines = 1) },
-                            secondaryLabel = { Text(running.session.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                            colors = ChipDefaults.gradientBackgroundChipColors(),
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
-                } else if (today != null) {
-                    item {
-                        Chip(
-                            onClick = { start(today) },
-                            label = { Text(today.title, maxLines = 2, overflow = TextOverflow.Ellipsis) },
-                            secondaryLabel = {
-                                Text(if (doneToday) "Done today ✓ · again?" else "${today.minutes} min · +${today.xp} XP", maxLines = 1)
-                            },
-                            colors = if (doneToday) ChipDefaults.secondaryChipColors() else ChipDefaults.gradientBackgroundChipColors(),
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
-                } else {
-                    item {
-                        Text(
-                            "Rest day. Recover well.",
-                            style = MaterialTheme.typography.body2,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
-                        )
-                    }
-                }
-                if (running == null) {
-                    item { ListHeader { Text("Other workouts", color = MaterialTheme.colors.onSurfaceVariant) } }
-                    Plan.all.filter { it.id != Plan.activity.id && it.id != today?.id }.forEach { w ->
-                        item {
-                            Chip(
-                                onClick = { start(w) },
-                                label = { Text(w.title, maxLines = 2, overflow = TextOverflow.Ellipsis) },
-                                secondaryLabel = { Text("${w.minutes} min", maxLines = 1) },
-                                colors = ChipDefaults.secondaryChipColors(),
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                        }
-                    }
-                }
-                item {
-                    Text(
-                        if (synced) "Synced with your phone" else "Open Agni on your phone to sync your plan",
-                        style = MaterialTheme.typography.caption3,
-                        color = MaterialTheme.colors.onSurfaceVariant,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                    )
-                }
+                confirmDiscard = !confirmDiscard
             }
         }
+    } else {
+        val state = HomeState(
+            today = today,
+            running = running?.session?.title,
+            doneToday = doneToday,
+            synced = synced,
+            others = Plan.all.filter { it.id != Plan.activity.id && it.id != today?.workout?.id },
+        )
+        HomeContent(state, onStart = ::start, onResume = onOpenPlayer)
     }
 }

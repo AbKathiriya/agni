@@ -370,6 +370,15 @@ class CoachAlertsTest {
         assertNull(start.getIntArrayExtra("android-support-nav:controller:deepLinkIds"))
     }
 
+    /** A widget's Start carries no response, only the player. Recents must not start a workout by itself. */
+    @Test
+    fun openingFromRecentsDoesNotStartTheWidgetsWorkoutAgain() {
+        val start = Intent().showScreen(CoachAlerts.PLAYER, "lower_core").addFlags(Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY)
+        assertNull(alerts.opened(start))
+        assertNull(start.getBundleExtra(extras))
+        assertNull(start.getIntArrayExtra("android-support-nav:controller:deepLinkIds"))
+    }
+
     @Test
     fun aWorkoutOnTheWatchStopsTheAlertsForThreeHoursAtMost() {
         watchStarted = at(monday, 17, 30).toEpochMilli()

@@ -1,7 +1,7 @@
 name: Record generated files
 
 # Some files in the repo can only be made by a Gradle build: Room schemas (app/schemas) and screenshot
-# baselines (app/src/test/screenshots). Push a commit whose message contains "[record]" to any branch except
+# baselines (app/src/test/screenshots and wear/src/test/screenshots). Push a commit whose message contains "[record]" to any branch except
 # main and this commits them back to that branch.
 # The commit is pushed with GITHUB_TOKEN, and such a push starts no workflows. check.yml also skips the
 # "[record]" push itself, so push one more commit (an empty one will do) to have the branch checked.
@@ -42,7 +42,7 @@ jobs:
 
       - name: Commit the recorded files
         run: |
-          for dir in app/schemas app/src/test/screenshots; do
+          for dir in app/schemas app/src/test/screenshots wear/src/test/screenshots; do
             if [ -d "$dir" ]; then git add -A -- "$dir"; fi
           done
           if git diff --cached --quiet; then

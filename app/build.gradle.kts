@@ -13,15 +13,24 @@ plugins {
 
 android {
     namespace = "com.akash.agni"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.akash.agni"
         minSdk = 26
-        targetSdk = 35
+        targetSdk = 36
         versionCode = buildNumber
         versionName = "0.1.$buildNumber"
+        // The pose detector brings large native code. Your phone needs only arm64; smoke.yml passes
+        // -Pagni.emulator to add the emulator's x86_64.
+        ndk {
+            abiFilters += "arm64-v8a"
+            if (project.hasProperty("agni.emulator")) abiFilters += "x86_64"
+        }
     }
+
+    // The pose detector is 28 MB of native code. Compressed in the APK, each update is a smaller download.
+    packaging { jniLibs { useLegacyPackaging = true } }
 
     signingConfigs {
         if (keystorePassword != null) {
@@ -36,7 +45,10 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            // R8 removes unused code and resources. smoke.yml starts the result on an emulator, because a
+            // rule that R8 needs and does not have shows up only at run time.
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             // Signed with the fixed upload key when the secret is present, so each new APK installs
             // over the last one (and the same key works for Google Play). Falls back to the debug key.
@@ -48,9 +60,6 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    kotlinOptions {
-        jvmTarget = "17"
-    }
     buildFeatures {
         compose = true
     }
@@ -58,7 +67,15 @@ android {
     testOptions {
         unitTests {
             isIncludeAndroidResources = true
+            // Whole screens at a large font size run out of the default 512 MB.
+            all { it.maxHeapSize = "2g" }
         }
+    }
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
     }
 }
 
@@ -86,9 +103,16 @@ dependencies {
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.androidx.work.runtime.ktx)
     implementation(libs.androidx.health.connect)
-    implementation(libs.coil.compose)
-    implementation(libs.coil.gif)
     implementation(libs.kotlinx.coroutines.android)
+    // Home screen widgets. Glance runs its updates with WorkManager and asks only for 2.7; the newer one
+    // brings the R8 rules that a minified build needs.
+    implementation(libs.androidx.glance.appwidget)
+    implementation(libs.androidx.work.runtime)
+    // Camera form check (ui/form): the pose model is inside the library.
+    implementation(libs.androidx.camera.camera2)
+    implementation(libs.androidx.camera.lifecycle)
+    implementation(libs.androidx.camera.view)
+    implementation(libs.mlkit.pose.detection)
     debugImplementation(libs.androidx.compose.ui.tooling)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
 

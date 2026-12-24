@@ -6,6 +6,7 @@ import com.akash.agni.player.Cue
 import com.akash.agni.player.Phase
 import com.akash.agni.player.Session
 import com.akash.agni.sync.WatchPlan
+import kotlinx.coroutines.withTimeoutOrNull
 
 /* The watch's decisions, without Android, so that they can be tested. */
 
@@ -24,6 +25,12 @@ fun recordingAction(owner: Owner, resumed: Boolean, takeOver: Boolean): Recordin
     else -> Recording.START
 }
 
+/** How long to wait for Health Services to say who records. It can stay silent (seen on an emulator). */
+const val OWNER_WAIT_MS = 4_000L
+
+/** The answer of [ask], or null if none came within [ms]. */
+suspend fun ownerWithin(ms: Long = OWNER_WAIT_MS, ask: suspend () -> Owner): Owner? = withTimeoutOrNull(ms) { ask() }
+
 enum class Ask { GRANTED, REQUEST, SETTINGS }
 
 /** Android stops showing the dialog after a permanent denial: then only the app settings can help. */
@@ -32,6 +39,13 @@ fun askFor(granted: Boolean, askedBefore: Boolean, showsRationale: Boolean): Ask
     askedBefore && !showsRationale -> Ask.SETTINGS
     else -> Ask.REQUEST
 }
+
+/**
+ * The permission that guards the heart sensor. An app that targets Android 16 asks for the heart rate alone on
+ * a watch with API 36 or newer; older watches only know the old sensor permission.
+ */
+fun heartPermission(sdk: Int): String =
+    if (sdk >= 36) "android.permission.health.READ_HEART_RATE" else "android.permission.BODY_SENSORS"
 
 /** A "health" foreground service is only legal with at least one of the two (targetSdk 34 and up). */
 fun mayRunAsHealthService(heart: Boolean, activity: Boolean) = heart || activity

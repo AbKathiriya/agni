@@ -44,6 +44,7 @@ import com.akash.agni.ui.player.learnFirstFor
 import com.akash.agni.ui.player.timesDone
 import com.akash.agni.ui.poster.FigureView
 import com.akash.agni.ui.poster.FloorTextButton
+import com.akash.agni.ui.poster.PosterActions
 import com.akash.agni.ui.poster.PillButton
 import com.akash.agni.ui.poster.PillStyle
 import com.akash.agni.ui.poster.PosterBody
@@ -114,6 +115,7 @@ fun GuideContent(
     onOffer: (String) -> Unit,
     topTrailing: @Composable () -> Unit = {},
     action: (@Composable () -> Unit)? = null,
+    onCheckForm: (() -> Unit)? = null,
     startTab: Int = 0,
     startT: Float = 1f,
 ) {
@@ -168,14 +170,26 @@ fun GuideContent(
                 else -> Easier(ui, onUse)
             }
         },
-        bottomBar = action?.let {
+        bottomBar = if (action == null && onCheckForm == null) null else {
             {
                 Column(Modifier.fillMaxWidth().background(c.sheet).navigationBarsPadding().padding(20.dp, 8.dp, 20.dp, 12.dp)) {
-                    it()
+                    when {
+                        onCheckForm == null -> action?.invoke()
+                        action == null -> CheckFormButton(onCheckForm, Modifier.fillMaxWidth())
+                        else -> PosterActions(
+                            { Box(it, propagateMinConstraints = true) { action() } },
+                            { CheckFormButton(onCheckForm, it) },
+                        )
+                    }
                 }
             }
         },
     )
+}
+
+@Composable
+private fun CheckFormButton(onClick: () -> Unit, modifier: Modifier) {
+    PillButton("Check my form", onClick, modifier, PillStyle.Soft, icon = PosterIcons.Camera, fontSize = 17.sp, padding = 16.dp)
 }
 
 /** The cues beside the figure that the slider moves, each at its body part where the pose allows it. */
