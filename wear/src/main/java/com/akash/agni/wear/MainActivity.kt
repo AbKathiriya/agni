@@ -10,8 +10,19 @@ import androidx.wear.ambient.AmbientLifecycleObserver
 import com.akash.agni.wear.ui.AgniWearApp
 import com.akash.agni.wear.ui.Dimmed
 import com.akash.agni.wear.workout.WorkoutService
+import java.time.LocalDate
 
 class MainActivity : ComponentActivity() {
+
+    companion object {
+        /** The widget's Start button: run today's workout. */
+        const val ACTION_START_TODAY = "com.akash.agni.wear.START_TODAY"
+        const val EXTRA_PLAN = "plan"
+        const val EXTRA_DAY = "day"
+    }
+
+    /** The workout that the widget asked for, until the app has taken it. */
+    private val startAsked = mutableStateOf<String?>(null)
 
     /** Bumped when the ongoing-workout icon reopens the app, so it jumps back to the player. */
     private val reopened = mutableIntStateOf(0)
@@ -49,7 +60,11 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         lifecycle.addObserver(ambient)
-        setContent { AgniWearApp(reopened.intValue, dimmed.value) }
+        // A recreated activity and the recents list bring the old intent back: that is not a new tap.
+        if (savedInstanceState == null) take(intent)
+        setContent {
+            AgniWearApp(reopened.intValue, dimmed.value, startAsked.value, onStartTaken = { startAsked.value = null })
+        }
     }
 
     override fun onResume() {
@@ -61,5 +76,13 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         reopened.intValue++
+        take(intent)
+    }
+
+    private fun take(intent: Intent) {
+        if (intent.action != ACTION_START_TODAY || intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+        // A button drawn yesterday must not start yesterday's workout.
+        if (intent.getLongExtra(EXTRA_DAY, -1) != LocalDate.now().toEpochDay()) return
+        startAsked.value = intent.getStringExtra(EXTRA_PLAN)
     }
 }
