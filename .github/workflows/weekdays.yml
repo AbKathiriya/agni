@@ -10,9 +10,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        plus: [1, 2, 3, 4, 5, 6, 8, 9]
+        plus: [1, 2, 3, 4, 5, 6]
+        ref: [phase-123, phase-4]
     steps:
       - uses: actions/checkout@v4
+        with: { ref: "${{ matrix.ref }}" }
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 17 }
       - uses: gradle/actions/setup-gradle@v4
