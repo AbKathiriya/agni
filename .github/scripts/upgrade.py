@@ -28,6 +28,14 @@ REWRITTEN = {"day_records"}
 SKIPPED = {"android_metadata", "room_master_table", "sqlite_sequence"}
 
 
+def root():
+    """Reading the files of a release app needs root; without it every read would come back empty."""
+    adb("root", check=False)
+    adb("wait-for-device")
+    if "uid=0" not in adb("shell", "id"):
+        fail("This emulator image gives no root.")
+
+
 def install(apk):
     print(adb("install", "-r", apk))
 
@@ -211,9 +219,12 @@ def check_resume():
 
 
 def phone(old, new):
-    smoke.prepare_phone()
+    root()
     install(old)
     first_start(".MainActivity")
+    smoke.prepare_phone()  # after the first start, right before the data: the clock can drift back
+    if "Dec 28" not in adb("shell", "date"):
+        fail("The emulator's date did not stay on Monday 28 December.")
     enter_phone_data()
     check_alive_log("old app")
     db_before, settings_before = database(), settings()
@@ -244,8 +255,7 @@ def phone(old, new):
 # ---------- watch ----------
 
 def watch(old, new):
-    adb("root", check=False)
-    adb("wait-for-device")
+    root()
     adb("shell", "dumpsys", "battery", "unplug", check=False)
     install(old)
     adb("logcat", "-c")
