@@ -33,6 +33,8 @@ class CoachBrainTest {
     /** Today is leg day whatever weekday the test runs on, and the plan is in its third week (no beginner cut). */
     @Before fun legDay() = runBlocking {
         Schedule(t.settings).set(t.today, Plan.lowerCore)
+        // The days before are walks, so that the week's own strength days never count as missed.
+        for (n in 1L..3L) Schedule(t.settings).set(t.today.minusDays(n), Plan.inclineWalk)
         t.settings.importRaw(t.settings.exportRaw() + ("plan_start_day" to t.daysAgo(14)))
         // A recent workout for other muscles, so that no rule for a long break applies.
         val id = t.add(session(t.daysAgo(3), "upper_cond"))
