@@ -1,0 +1,28 @@
+name: Weekdays
+on:
+  push:
+    branches: [weekday-test]
+permissions:
+  contents: read
+jobs:
+  day:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        plus: [1, 2, 3, 4, 5, 6, 8, 9]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build the tests
+        run: chmod +x gradlew && ./gradlew compileDebugUnitTestKotlin --stacktrace
+      - name: Run the tests on another day
+        run: |
+          sudo timedatectl set-ntp false || true
+          sudo date -s "+${{ matrix.plus }} days"
+          date
+          ./gradlew testDebugUnitTest --continue || true
+          python3 -I .github/scripts/failed-tests.py || true
+          sudo date -s "-${{ matrix.plus }} days"
