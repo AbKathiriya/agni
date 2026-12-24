@@ -173,6 +173,18 @@ def play_to_first_set():
     fail(f"The player did not reach a set. On screen: {on_screen()}")
 
 
+def start_workout():
+    """Opens today's workout from the Today screen and logs a set. The player is left open."""
+    tap(r"Start, \d+ min")
+    time.sleep(3)
+    screenshot("learn")
+    print(f"learn: {on_screen()}")
+    play_to_first_set()
+    # The first one can be a warm-up set, which is not saved. Log one more.
+    tap(r"Start (set \d+|warm-up|now)", scrolls=0)
+    play_to_first_set()
+
+
 def phone():
     launch(".MainActivity", "first-start")
     for name in ("Week", "Food", "You", "Today"):
@@ -192,16 +204,7 @@ def phone():
         fail("The meal was not logged.")
     # The player reads the guide and draws the figures; finishing writes a workout session.
     tap("Today", scrolls=0)
-    tap(r"Start, \d+ min")
-    time.sleep(3)
-    screenshot("learn")
-    print(f"learn: {on_screen()}")
-    play_to_first_set()
-    # The first one can be a warm-up set, which is not saved. Log one more.
-    tap(r"Start (set \d+|warm-up|now)", scrolls=0)
-    play_to_first_set()
-    screenshot("rest")
-    print(f"rest: {on_screen()}")
+    start_workout()
     tap("End workout", scrolls=0)
     tap("Finish early", scrolls=0)
     time.sleep(5)
@@ -290,17 +293,15 @@ def watch_log_a_set():
     for _ in range(8):
         # The emulator has no heart rate sensor to start, and the app says so.
         tap("OK", required=False, scrolls=0)
-        if tap("Set done", required=False, scrolls=0):
+        if tap("Set done|Done set", required=False, scrolls=0):
             return
         if not (tap("Done", required=False, scrolls=0) or tap("Skip( exercise)?", required=False, scrolls=2)):
             break
     fail("The watch player did not reach a block with a set.")
 
 
-def watch():
-    # A plugged-in watch shows its charging screen over the app.
-    adb("shell", "dumpsys", "battery", "unplug", check=False)
-    launch(".wear.MainActivity", "first-start")
+def watch_start_workout():
+    """From the watch's first screen into the player of a strength workout."""
     # A strength day, whatever today is: its row below, or today's button when it is today's workout.
     # The first start asks for the sensor permissions, like on a new watch.
     if not tap(r"Legs \+ core", required=False, scrolls=8):
@@ -316,6 +317,13 @@ def watch():
     check_alive("workout started")
     screenshot("player")
     print(f"player: {on_screen()}")
+
+
+def watch():
+    # A plugged-in watch shows its charging screen over the app.
+    adb("shell", "dumpsys", "battery", "unplug", check=False)
+    launch(".wear.MainActivity", "first-start")
+    watch_start_workout()
     watch_log_a_set()
     screenshot("after-set")
     print(f"after set: {on_screen()}")
@@ -328,14 +336,35 @@ def watch():
     launch(".wear.MainActivity", "second-start")
 
 
-def main():
-    kind, apk = sys.argv[1], sys.argv[2]
-    os.makedirs(OUT, exist_ok=True)
+def watch_tile():
+    """Asks the watch to show today's tile. Not every emulator image can (it needs renderer 1.6), so only a
+    crash fails; what was on screen is in the log and the screenshot."""
+    service = f"{PKG}/.wear.widget.TodayWidgetService"
+    surface = ["shell", "am", "broadcast", "-a"]
+    print(adb(*surface, "com.google.android.wearable.app.DEBUG_SURFACE", "--es", "operation", "add-tile",
+              "--ecn", "component", service, check=False))
+    print(adb(*surface, "com.google.android.wearable.app.DEBUG_SYSUI", "--es", "operation", "show-tile",
+              "--ei", "index", "0", check=False))
+    time.sleep(8)
+    screenshot("tile")
+    print(f"tile: {on_screen()}")
+    crashes = adb("logcat", "-d", "-b", "crash", check=False)
+    if PKG in crashes:
+        fail("The app crashed (tile).")
+
+
+def wake():
     adb("wait-for-device")
     # A watch turns its screen off after seconds, and the taps then go to the watch face.
     adb("shell", "svc", "power", "stayon", "true", check=False)
     adb("shell", "settings", "put", "system", "screen_off_timeout", "1800000", check=False)
     adb("shell", "input", "keyevent", "KEYCODE_WAKEUP", check=False)
+
+
+def main():
+    kind, apk = sys.argv[1], sys.argv[2]
+    os.makedirs(OUT, exist_ok=True)
+    wake()
     adb("install", "-r", apk)
     adb("logcat", "-c")
     if kind == "phone":
@@ -345,6 +374,7 @@ def main():
         camera_check()
     else:
         watch()
+        watch_tile()
     check_alive("end")
     # A library that R8 broke can catch its own error, and then only the log shows it.
     log = adb("logcat", "-d", check=False)

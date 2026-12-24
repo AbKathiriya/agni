@@ -1,6 +1,7 @@
 package com.akash.agni.wear
 
 import com.akash.agni.sync.WearPaths
+import com.akash.agni.wear.widget.WidgetUpdates
 import com.google.android.gms.wearable.CapabilityInfo
 import com.google.android.gms.wearable.DataEvent
 import com.google.android.gms.wearable.DataEventBuffer
@@ -21,6 +22,8 @@ class PhoneListenerService : WearableListenerService() {
                 (it.type == DataEvent.TYPE_DELETED && path.startsWith(WearPaths.SESSION_PREFIX))
         }
         if (relevant) flush()
+        // A new plan. Listener callbacks run on a background thread, so blocking here is fine.
+        if (events.any { it.dataItem.uri.path == WearPaths.TODAY }) runBlocking { WidgetUpdates.update(applicationContext) }
     }
 
     override fun onCapabilityChanged(info: CapabilityInfo) {

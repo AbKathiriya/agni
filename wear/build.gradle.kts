@@ -5,14 +5,14 @@ val keystorePassword: String? = System.getenv("AGNI_KEYSTORE_PASSWORD")?.takeIf 
 
 plugins {
     alias(libs.plugins.android.application)
-    alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.roborazzi)
 }
 
 android {
     namespace = "com.akash.agni"
-    compileSdk = 36
+    // The widget libraries are compiled against 37. targetSdk stays 36.
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "com.akash.agni"
@@ -76,6 +76,12 @@ dependencies {
     implementation(libs.wear.ongoing)
     // The always-on screen. The wearable library is part of the watch, so it is only compiled against.
     implementation(libs.androidx.wear)
+    // The widget on Wear OS 7 (a tile on 4 to 6)
+    implementation(libs.androidx.glance.wear)
+    implementation(libs.androidx.glance.wear.core)
+    implementation(libs.androidx.remote.core)
+    implementation(libs.androidx.remote.creation)
+    implementation(libs.androidx.remote.creation.compose)
     compileOnly(libs.wearable.support)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.lifecycle.service)

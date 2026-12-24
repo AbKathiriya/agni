@@ -26,6 +26,7 @@ import com.akash.agni.data.DayKind
 import com.akash.agni.data.Plan
 import com.akash.agni.data.Workout
 import com.akash.agni.wear.PhoneSync
+import com.akash.agni.wear.widget.WidgetUpdates
 import com.akash.agni.wear.workout.ExerciseTracker
 import com.akash.agni.wear.workout.Recovery
 import com.akash.agni.wear.workout.WorkoutService
@@ -40,7 +41,7 @@ private const val HOME = "home"
 private const val PLAYER = "player"
 
 @Composable
-fun AgniWearApp(reopened: Int, dimmed: Dimmed?) {
+fun AgniWearApp(reopened: Int, dimmed: Dimmed?, startAsked: String? = null, onStartTaken: () -> Unit = {}) {
     val context = LocalContext.current
     val nav = rememberSwipeDismissableNavController()
     val ui by WorkoutService.ui.collectAsStateWithLifecycle()
@@ -66,13 +67,24 @@ fun AgniWearApp(reopened: Int, dimmed: Dimmed?) {
         if (active == null && route == PLAYER) nav.popBackStack()
     }
 
+    // Start on the widget. A running workout stays (the player opens above); a finished one's summary closes,
+    // and the home screen then starts the new one.
+    LaunchedEffect(startAsked) {
+        val now = WorkoutService.ui.value
+        if (startAsked != null && now != null) {
+            if (now.summary == null) onStartTaken() else WorkoutService.close(context)
+        }
+    }
+
     AgniWearTheme(ui?.session?.let { dayKindOf(it.planValue) } ?: DayKind.LEGS) {
         CompositionLocalProvider(LocalDimmed provides (dimmed != null)) {
             Box(Modifier.fillMaxSize().background(WatchColors.Night)) {
                 // No clock of its own on the screens: the design has none, and the dimmed screen draws one.
                 AppScaffold(timeText = {}) {
                     SwipeDismissableNavHost(navController = nav, startDestination = HOME) {
-                        composable(HOME) { HomeScreen(onOpenPlayer = { nav.navigate(PLAYER) }) }
+                        composable(HOME) {
+                            HomeScreen(startAsked, onStartTaken, onOpenPlayer = { nav.navigate(PLAYER) })
+                        }
                         composable(PLAYER) {
                             val state = ui
                             if (state != null) PlayerScreen(state, onClose = { WorkoutService.close(context) })
@@ -107,7 +119,7 @@ private fun AmbientScreen(dimmed: Dimmed) {
 }
 
 @Composable
-private fun HomeScreen(onOpenPlayer: () -> Unit) {
+private fun HomeScreen(startAsked: String?, onStartTaken: () -> Unit, onOpenPlayer: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val plan by PhoneSync.plan.collectAsStateWithLifecycle()
@@ -138,6 +150,15 @@ private fun HomeScreen(onOpenPlayer: () -> Unit) {
     fun start(w: Workout) {
         request = StartRequest(Plan.valueOf(w))
     }
+    // The widget's Start goes the same way as the button here. A workout that was cut off is asked about first.
+    LaunchedEffect(startAsked, ui == null) {
+        if (startAsked == null || ui != null) return@LaunchedEffect
+        // The coach's blocks and weights, also when the app has just started.
+        PhoneSync.load(context)
+        val cutOff = recover(WorkoutService.vault(context), PhoneSync.outbox(context), PhoneSync.unit())
+        if (cutOff !is Recovery.Interrupted && request == null) request = StartRequest(startAsked)
+        onStartTaken()
+    }
 
     val asking = request
     val cut = interrupted
@@ -149,6 +170,7 @@ private fun HomeScreen(onOpenPlayer: () -> Unit) {
             Choice("Save") {
                 if (saveInterrupted(cut, WorkoutService.vault(context), PhoneSync.outbox(context), System.currentTimeMillis())) {
                     interrupted = null
+                    WidgetUpdates.refresh(context)
                     scope.launch {
                         ExerciseTracker.endOurs(context)
                         PhoneSync.flush(context)
@@ -159,6 +181,7 @@ private fun HomeScreen(onOpenPlayer: () -> Unit) {
                 if (confirmDiscard) {
                     WorkoutService.vault(context).clear()
                     interrupted = null
+                    WidgetUpdates.refresh(context)
                     scope.launch { ExerciseTracker.endOurs(context) }
                 }
                 confirmDiscard = !confirmDiscard

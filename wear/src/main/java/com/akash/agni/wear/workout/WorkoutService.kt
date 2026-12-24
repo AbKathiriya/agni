@@ -35,6 +35,7 @@ import com.akash.agni.player.warmupWeightKg
 import com.akash.agni.sync.ExerciseHint
 import com.akash.agni.wear.MainActivity
 import com.akash.agni.wear.PhoneSync
+import com.akash.agni.wear.widget.WidgetUpdates
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -223,6 +224,7 @@ class WorkoutService : LifecycleService() {
         record(workout, resumed, takeOver)
         val app = applicationContext
         cleanup.launch { PhoneSync.running(app, session.startedAt, session.planValue) }
+        WidgetUpdates.refresh(app)
         loop?.cancel()
         loop = lifecycleScope.launch {
             while (isActive) {
@@ -324,6 +326,8 @@ class WorkoutService : LifecycleService() {
         tracker?.let { t -> cleanup.launch { t.stop() } }
         tracker = null
         _ui.value = _ui.value?.copy(session = s, summary = summary, notice = null)
+        if (summary.completed && !discarded) WidgetUpdates.completed(this, end)
+        WidgetUpdates.refresh(this)
         if (kept) {
             val app = applicationContext
             cleanup.launch { PhoneSync.flush(app) }

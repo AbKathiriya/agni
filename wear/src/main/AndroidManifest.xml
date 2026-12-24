@@ -18,6 +18,9 @@
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
 
+    <!-- The widget's midnight alarm does not survive a restart -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
     <application
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher"
@@ -64,5 +67,40 @@
                 <data android:scheme="wear" android:host="*" android:pathPrefix="/agni_phone" />
             </intent-filter>
         </service>
+        <!-- Today's workout: a widget on Wear OS 7, the same as a tile on Wear OS 4 to 6 -->
+        <service
+            android:name=".wear.widget.TodayWidgetService"
+            android:exported="true"
+            android:label="@string/widget_label"
+            android:permission="com.google.android.wearable.permission.BIND_TILE_PROVIDER">
+            <intent-filter>
+                <action android:name="androidx.glance.wear.action.BIND_WIDGET_PROVIDER" />
+                <action android:name="androidx.wear.tiles.action.BIND_TILE_PROVIDER" />
+            </intent-filter>
+            <meta-data
+                android:name="androidx.glance.wear.widget.provider"
+                android:resource="@xml/today_widget" />
+            <meta-data
+                android:name="androidx.wear.tiles.PREVIEW"
+                android:resource="@drawable/widget_preview_tile" />
+            <!-- Older renderers than 1.6 can't draw it, and skip it -->
+            <meta-data
+                android:name="tiles_schema_major_version"
+                android:value="1" />
+            <meta-data
+                android:name="tiles_schema_minor_version"
+                android:value="600" />
+        </service>
+
+        <receiver
+            android:name=".wear.widget.WidgetReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+        </receiver>
     </application>
 </manifest>
