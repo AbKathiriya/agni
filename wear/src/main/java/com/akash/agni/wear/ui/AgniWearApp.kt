@@ -95,7 +95,10 @@ private fun AmbientScreen(dimmed: Dimmed) {
     val now = remember(dimmed.tick, session) { System.currentTimeMillis() }
     val state = ui
     val face = if (session != null && state != null) {
-        ambientFace(session, state.unit, now, time)
+        ambientFace(
+            session, state.unit, now, time,
+            discarded = state.summary?.discarded == true, ended = state.summary != null,
+        )
     } else {
         val today = PhoneSync.todayWorkout()
         AmbientFace("Agni", today?.dayKind?.label ?: "Rest", emptyList())

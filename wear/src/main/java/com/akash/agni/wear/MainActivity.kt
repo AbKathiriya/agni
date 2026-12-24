@@ -28,7 +28,11 @@ class MainActivity : ComponentActivity() {
         object : AmbientLifecycleObserver.AmbientLifecycleCallback {
             override fun onEnterAmbient(ambientDetails: AmbientLifecycleObserver.AmbientDetails) {
                 // Without a workout the watch face comes back, as with any other app.
-                if (WorkoutService.ui.value == null) moveTaskToBack(true)
+                if (WorkoutService.ui.value == null) {
+                    // Nothing is left to dim, and the app must not come back looking dimmed.
+                    moveTaskToBack(true)
+                    return
+                }
                 dimmed.value = Dimmed(burnIn = ambientDetails.burnInProtectionRequired)
             }
 
@@ -46,6 +50,12 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         lifecycle.addObserver(ambient)
         setContent { AgniWearApp(reopened.intValue, dimmed.value) }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // In front and in use, whatever the last ambient callback said.
+        dimmed.value = null
     }
 
     override fun onNewIntent(intent: Intent) {

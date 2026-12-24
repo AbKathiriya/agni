@@ -7,6 +7,12 @@ import com.akash.agni.player.Session
 import com.akash.agni.player.SessionEngine
 import com.akash.agni.player.SetStart
 import com.akash.agni.wear.ui.RotarySteps
+import com.akash.agni.wear.ui.TapGuard
+import com.akash.agni.wear.workout.Owner
+import com.akash.agni.wear.workout.ownerWithin
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertNull
 import com.akash.agni.wear.ui.ambientFace
 import com.akash.agni.wear.ui.clock
 import com.akash.agni.wear.ui.todayOf
@@ -100,15 +106,47 @@ class WatchFacesTest {
     @Test
     fun oneClickOfTheBezelIsOneStepAndSmallMovesAddUp() {
         val steps = RotarySteps(50f)
-        assertEquals(1, steps.add(136f))
-        assertEquals(-1, steps.add(-136f))
-        assertEquals(0, steps.add(20f))
-        assertEquals(0, steps.add(20f))
-        assertEquals(1, steps.add(20f))
+        assertEquals(1, steps.add(136f, 0))
+        assertEquals(-1, steps.add(-136f, 10))
+        assertEquals(0, steps.add(20f, 20))
+        assertEquals(0, steps.add(20f, 30))
+        assertEquals(1, steps.add(20f, 40))
         // Turning back starts over, so a wobble does not step.
-        assertEquals(0, steps.add(30f))
-        assertEquals(0, steps.add(-30f))
-        assertFalse(steps.add(-10f) != 0)
+        assertEquals(0, steps.add(30f, 50))
+        assertEquals(0, steps.add(-30f, 60))
+        assertEquals(0, steps.add(-10f, 70))
+    }
+
+    @Test
+    fun partOfAStepIsForgottenAfterAPause() {
+        val steps = RotarySteps(50f)
+        assertEquals(0, steps.add(40f, 1_000))
+        assertEquals(0, steps.add(40f, 1_600))
+        assertEquals(1, steps.add(40f, 1_700))
+    }
+
+    @Test
+    fun aDoubleTapDoesNotReachTheNextScreen() {
+        val guard = TapGuard(500)
+        guard.shows("set 1", 1_000)
+        assertTrue(guard.open(1_000))
+        guard.shows("rest", 2_000)
+        assertFalse(guard.open(2_200))
+        // Redrawing the same screen does not start the wait again.
+        guard.shows("rest", 2_400)
+        assertTrue(guard.open(2_500))
+    }
+
+    @Test
+    fun aDiscardedWorkoutSaysSoOnTheDimmedScreen() {
+        val face = ambientFace(firstSet(), WeightUnit.LB, t0 + 400_000, at, discarded = true, ended = true)
+        assertEquals("Nothing saved", face.label)
+    }
+
+    @Test
+    fun aSilentHealthServicesIsNotWaitedForEver() = runBlocking {
+        assertNull(ownerWithin(20) { awaitCancellation() })
+        assertEquals(Owner.OTHER, ownerWithin(20) { Owner.OTHER })
     }
 
     @Test

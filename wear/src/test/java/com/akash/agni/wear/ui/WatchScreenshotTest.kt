@@ -127,7 +127,7 @@ abstract class WatchScreenshots(private val size: String) {
     }
 
     private fun ambient(name: String, s: Session, now: Long, fontScale: Float = 1f) = shoot(name, fontScale = fontScale) {
-        val face = ambientFace(s, LB, now) { if (it > now + 60_000) "10:49" else "10:42" }
+        val face = ambientFace(s, LB, now, { if (it > now + 60_000) "10:49" else "10:42" })
         AmbientContent(face, "10:41", Dimmed(burnIn = true))
     }
 

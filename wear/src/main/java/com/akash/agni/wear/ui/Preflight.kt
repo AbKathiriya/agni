@@ -25,8 +25,9 @@ import com.akash.agni.wear.workout.ExerciseTracker
 import com.akash.agni.wear.workout.Owner
 import com.akash.agni.wear.workout.WorkoutService
 import com.akash.agni.wear.workout.askFor
+import com.akash.agni.wear.workout.ownerWithin
+import com.akash.agni.wear.workout.heartPermission
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeoutOrNull
 
 /** A workout about to run: a new one for [planValue], or the stored one when it is null. */
 data class StartRequest(val planValue: String?)
@@ -34,11 +35,9 @@ data class StartRequest(val planValue: String?)
 private class Sensor(val permission: String, val reason: String)
 
 private val sensors = listOf(
-    Sensor(Manifest.permission.BODY_SENSORS, "Sensor access is needed for your heart rate."),
+    Sensor(heartPermission(Build.VERSION.SDK_INT), "Sensor access is needed for your heart rate."),
     Sensor(Manifest.permission.ACTIVITY_RECOGNITION, "Activity access is needed for calories."),
 )
-
-private const val OWNER_WAIT_MS = 4_000L
 
 private fun preferences(context: Context) = context.getSharedPreferences("permissions", Context.MODE_PRIVATE)
 
@@ -74,7 +73,7 @@ fun Preflight(request: StartRequest, onDone: () -> Unit) {
         scope.launch {
             // Health Services can stay silent (seen on an emulator). The workout must start all the same.
             val owner = if (WorkoutService.canMeasure(context)) {
-                withTimeoutOrNull(OWNER_WAIT_MS) { ExerciseTracker.owner(context) }
+                ownerWithin { ExerciseTracker.owner(context) }
             } else {
                 null
             }

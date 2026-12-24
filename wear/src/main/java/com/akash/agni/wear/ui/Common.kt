@@ -87,7 +87,7 @@ fun HeroPage(
                     .fillMaxSize()
                     .onRotaryScrollEvent { event ->
                         if (onStep != null && scroll.value == 0) {
-                            val step = steps.add(event.verticalScrollPixels)
+                            val step = steps.add(event.verticalScrollPixels, event.uptimeMillis)
                             if (step != 0) {
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 onStep(step)
