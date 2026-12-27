@@ -17,6 +17,11 @@ import org.json.JSONObject
  * - Watch -> phone: a [REFRESH] message when the watch app opens, so a new day's plan arrives even if the
  *   phone app has not been opened today.
  *
+ * - Both ways, while a workout runs: each device keeps one data item at [LIVE] with the workout as it is there,
+ *   and takes over the other's when that is newer (see [LiveSync]). So both show the same exercise and timer.
+ * - Watch -> phone, while a workout runs: a [PULSE] message with the heart rate every few seconds. It is only
+ *   for the open player, so nothing wakes up for it.
+ *
  * The two apps can be different builds for some days. So fields are only ever added, and always optional:
  * an old build ignores them, and a new build copes without them.
  *
@@ -29,6 +34,12 @@ object WearPaths {
     const val REFRESH = "/agni/refresh"
     /** Present while the watch records a workout: [KEY_STARTED] and [KEY_PLAN]. */
     const val RUNNING = "/agni/running"
+    const val LIVE = "/agni/live"
+    const val PULSE = "/agni/pulse"
+    /** The phone opens this on the watch, so that a workout started on the phone shows there at once. */
+    const val OPEN_WORKOUT = "agni://workout"
+    /** What the watch app says it can do (res/values/wear.xml), so that the phone finds it. */
+    const val WATCH_APP = "agni_watch"
     const val KEY_STARTED = "startedAt"
     const val KEY_PLAN = "plan"
     const val KEY_JSON = "json"

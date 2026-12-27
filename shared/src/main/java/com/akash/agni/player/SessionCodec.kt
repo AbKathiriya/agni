@@ -32,6 +32,7 @@ object SessionCodec {
             .put("reps", s.reps).put("kg", s.weightKg)
             .put("nextBlock", s.nextBlockIndex).put("nextSet", s.nextSet)
             .put("sets", sets).put("cueMark", s.cueMark)
+            .put("rev", s.rev).put("auto", s.auto)
             .toString()
     }
 
@@ -65,6 +66,8 @@ object SessionCodec {
             nextSet = o.optInt("nextSet", 1),
             sets = sets(o),
             cueMark = o.optLong("cueMark", -1),
+            rev = o.optInt("rev"),
+            auto = o.optInt("auto"),
         )
         require(starts.size == blocks.size)
         // A session with no blocks is only valid once it is over.

@@ -6,6 +6,8 @@ import com.akash.agni.coach.SetDone
 import com.akash.agni.data.Block
 import com.akash.agni.data.DayKind
 import com.akash.agni.data.Exercises
+import com.akash.agni.data.Feel
+import com.akash.agni.data.Feels
 import com.akash.agni.data.Guide
 import com.akash.agni.data.Kind
 import com.akash.agni.data.Load
@@ -93,6 +95,8 @@ data class LiveUi(
     val heartRate: Int?,
     val canSwap: Boolean,
     val painNote: String?,
+    /** Where you feel it when it is right, and where it must not hurt. */
+    val feel: Feel? = null,
 )
 
 fun liveUi(m: Moment, guide: Guide): LiveUi {
@@ -154,6 +158,7 @@ fun liveUi(m: Moment, guide: Guide): LiveUi {
         heartRate = m.heartRate,
         canSwap = b.swaps.isNotEmpty(),
         painNote = painNote(m, guide, b.exerciseId),
+        feel = Feels.byId[b.exerciseId],
     )
 }
 
@@ -176,6 +181,7 @@ data class RestUi(
     val moves: Int,
     val paused: Boolean,
     val painNote: String?,
+    val nextFeel: Feel? = null,
 )
 
 fun restUi(m: Moment, guide: Guide): RestUi {
@@ -244,6 +250,7 @@ fun restUi(m: Moment, guide: Guide): RestUi {
         moves = s.blocks.size,
         paused = s.isPaused,
         painNote = painNote(m, guide, next.exerciseId),
+        nextFeel = Feels.byId[next.exerciseId],
     )
 }
 

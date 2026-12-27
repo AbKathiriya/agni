@@ -12,12 +12,10 @@ data class Mistake(val see: String, val fix: String)
 /** A careful first-day guess in pounds, because the gym's weights are in lb. [each] means per hand. */
 data class StartWeight(val minLb: Int, val maxLb: Int, val each: Boolean)
 
-/** How to do one exercise. [easier] and [harder] are an exercise id or a short text. */
+/** How to do one exercise (where you feel it is in [Feels]). [easier] and [harder] are an exercise id or a short text. */
 data class ExerciseGuide(
     val id: String,
     val why: String,
-    val feel: String,
-    val notFeel: String,
     val setup: List<String>,
     val steps: List<String>,
     val breathe: String,
@@ -77,8 +75,6 @@ data class Guide(
         private fun exercise(o: JSONObject) = ExerciseGuide(
             id = o.getString("id"),
             why = o.getString("why"),
-            feel = o.getString("feel"),
-            notFeel = o.getString("notFeel"),
             setup = o.getJSONArray("setup").strings(),
             steps = o.getJSONArray("steps").strings(),
             breathe = o.getString("breathe"),

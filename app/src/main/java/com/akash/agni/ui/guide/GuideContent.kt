@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.akash.agni.data.ExerciseGuide
 import com.akash.agni.data.Exercises
+import com.akash.agni.data.Feels
 import com.akash.agni.data.Guide
 import com.akash.agni.data.WeightUnit
 import com.akash.agni.figure.ExercisePoses
@@ -42,6 +43,8 @@ import com.akash.agni.ui.player.Past
 import com.akash.agni.ui.player.firstDayWeight
 import com.akash.agni.ui.player.learnFirstFor
 import com.akash.agni.ui.player.timesDone
+import com.akash.agni.ui.poster.BodyMapView
+import com.akash.agni.ui.poster.FeelLines
 import com.akash.agni.ui.poster.FigureView
 import com.akash.agni.ui.poster.FloorTextButton
 import com.akash.agni.ui.poster.PosterActions
@@ -260,6 +263,17 @@ private fun ColumnScope.How(ui: GuideUi, onVideo: () -> Unit, onOffer: (String) 
             PillButton("Show the $first", { onOffer(id) }, Modifier.padding(top = 8.dp), height = 56.dp, fontSize = 17.sp)
         }
     }
+    Feels.byId[ui.exerciseId]?.let { feel ->
+        SheetCard(Modifier.fillMaxWidth()) {
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                FeelLines(feel, Modifier.weight(1f))
+                BodyMapView(feel, 150.dp)
+            }
+            if (g != null) {
+                Text(g.stop, Modifier.padding(top = 10.dp), color = PosterTheme.colors.onSheetVariant, style = PosterType.detail)
+            }
+        }
+    }
     ui.firstDay?.let { Text(it, style = PosterType.strong) }
     if (g == null) {
         ui.cues.forEach { Step(it) }
@@ -275,8 +289,6 @@ private fun ColumnScope.How(ui: GuideUi, onVideo: () -> Unit, onOffer: (String) 
                     val still = if (it.pauseSec > 0) ", ${it.pauseSec} still" else ""
                     Step("Pace", "${it.downSec} seconds down$still, ${it.upSec} up.")
                 }
-                Step("Feel it here", g.feel)
-                Step("Not here", g.notFeel)
             }
         }
     }

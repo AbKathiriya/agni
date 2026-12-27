@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.akash.agni.ui.poster.BigTimer
 import com.akash.agni.ui.poster.EffortTiles
+import com.akash.agni.ui.poster.FeelRow
 import com.akash.agni.ui.poster.InfoLine
 import com.akash.agni.ui.poster.PillButton
 import com.akash.agni.ui.poster.PillStyle
@@ -86,6 +87,7 @@ fun RestContent(ui: RestUi, canSwap: Boolean, voiceOn: Boolean, actions: RestAct
                                     contentAlignment = Alignment.Center,
                                 ) { ExerciseGlyph(ui.nextExerciseId, PosterColors.Ink, Modifier.size(46.dp)) }
                             }
+                            ui.nextFeel?.let { FeelRow(it, Modifier.padding(top = 12.dp)) }
                             ui.painNote?.let { Text(it, Modifier.padding(top = 8.dp), style = PosterType.strong) }
                         }
                     }

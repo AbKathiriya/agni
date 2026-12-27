@@ -33,7 +33,7 @@ import com.akash.agni.figure.ViewBox
 
 private val StandardBox = ViewBox(-55f, -112f, 110f, 118f)
 
-private fun PathData.into(path: Path) = replay(object : PathSink {
+internal fun PathData.into(path: Path) = replay(object : PathSink {
     override fun moveTo(x: Float, y: Float) = path.moveTo(x, y)
     override fun lineTo(x: Float, y: Float) = path.lineTo(x, y)
     override fun quadTo(cx: Float, cy: Float, x: Float, y: Float) = path.quadraticTo(cx, cy, x, y)

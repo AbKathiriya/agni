@@ -14,7 +14,7 @@ import com.akash.agni.figure.FigureColors
 import com.akash.agni.figure.PathData
 import com.akash.agni.figure.PathSink
 
-private fun PathData.toPath(): Path = Path().also { path ->
+internal fun PathData.toPath(): Path = Path().also { path ->
     replay(object : PathSink {
         override fun moveTo(x: Float, y: Float) = path.moveTo(x, y)
         override fun lineTo(x: Float, y: Float) = path.lineTo(x, y)

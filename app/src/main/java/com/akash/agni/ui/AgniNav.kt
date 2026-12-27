@@ -2,10 +2,14 @@ package com.akash.agni.ui
 
 import android.net.Uri
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
@@ -13,6 +17,8 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.akash.agni.container
+import com.akash.agni.player.Phase
 import com.akash.agni.ui.adjust.AdjustScreen
 import com.akash.agni.ui.food.FoodTab
 import com.akash.agni.ui.form.FormScreen
@@ -24,6 +30,7 @@ import com.akash.agni.ui.today.TodayTab
 import com.akash.agni.ui.week.WeekTab
 import com.akash.agni.ui.you.TipsScreen
 import com.akash.agni.ui.you.YouTab
+import kotlinx.coroutines.flow.combine
 
 /** Whether the dark theme is on (Settings, or the phone's own setting). Pass it to PosterTheme. */
 val LocalDark = staticCompositionLocalOf { false }
@@ -60,6 +67,7 @@ val PosterTab.route: String get() = name.lowercase()
 fun AgniNav() {
     val controller = rememberNavController()
     val nav = remember(controller) { AppNav(controller) }
+    FollowWatch(nav)
     NavHost(controller, startDestination = PosterTab.TODAY.route) {
         composable(PosterTab.TODAY.route) { TodayTab(nav) }
         composable(PosterTab.WEEK.route) { WeekTab(nav) }
@@ -76,6 +84,26 @@ fun AgniNav() {
         }
         composable("player/{plan}", listOf(navArgument("plan") { type = NavType.StringType })) { e ->
             WorkoutPlayer(e.arguments?.getString("plan").orEmpty(), nav)
+        }
+    }
+}
+
+/**
+ * A workout that starts on the watch opens the player here, once. Only from Today: anywhere else you may be in the
+ * middle of something, and Today shows "Resume" when you get back to it.
+ */
+@Composable
+private fun FollowWatch(nav: AppNav) {
+    val c = LocalContext.current.container
+    val owner = LocalLifecycleOwner.current
+    LaunchedEffect(nav, owner) {
+        owner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            combine(c.startedOnWatch, nav.controller.currentBackStackEntryFlow, ::Pair).collect { (startedAt, entry) ->
+                if (startedAt == null || entry.destination.route != PosterTab.TODAY.route) return@collect
+                c.startedOnWatch.value = null
+                val running = c.workout.session.value?.takeIf { it.startedAt == startedAt && it.phase != Phase.DONE }
+                if (running != null) nav.player(running.planValue)
+            }
         }
     }
 }

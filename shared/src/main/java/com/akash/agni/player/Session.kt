@@ -65,6 +65,10 @@ data class Session(
     val sets: List<DoneSet>,
     /** How far into the current timer (ms) cues have been given; -1 for none. */
     val cueMark: Long,
+    /** Counts what you did, on either device, so that the newer state wins (see sync/LiveSync). */
+    val rev: Int = 0,
+    /** Counts the timers that ended by themselves since [rev] changed. */
+    val auto: Int = 0,
 ) {
     val isPaused: Boolean get() = pausedAt != null
     val block: Block get() = blocks[blockIndex]

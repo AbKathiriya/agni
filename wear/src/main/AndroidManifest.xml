@@ -47,6 +47,14 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- The phone opens this when a workout starts there. It carries nothing: the workout comes over the
+                 Data Layer, so an app that opens it only opens Agni. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="agni" android:host="workout" />
+            </intent-filter>
         </activity>
 
         <service

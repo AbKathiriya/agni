@@ -15,8 +15,6 @@
   {
    "id": "goblet_squat",
    "why": "It teaches you to squat and works your whole legs.",
-   "feel": "Thighs, buttocks and stomach.",
-   "notFeel": "Lower back or the front of your knees.",
    "setup": [
     "Stand with your feet about shoulder width apart.",
     "Turn your toes a little out.",
@@ -67,8 +65,6 @@
   {
    "id": "db_rdl",
    "why": "It strengthens the back of your legs, which sitting does not train.",
-   "feel": "Back of your thighs and buttocks.",
-   "notFeel": "Lower back. It holds still and does not do the lifting.",
    "setup": [
     "Stand with your feet about hip width apart.",
     "Hold a dumbbell in each hand in front of your thighs.",
@@ -119,8 +115,6 @@
   {
    "id": "split_squat",
    "why": "It trains each leg alone and helps your balance.",
-   "feel": "Front thigh and buttock.",
-   "notFeel": "The front knee joint or your lower back.",
    "setup": [
     "Take one long step. Your feet stay in these places.",
     "Keep your feet hip width apart, not on one line.",
@@ -171,8 +165,6 @@
   {
    "id": "trx_split_squat",
    "why": "The strap gives you balance while you learn the split squat.",
-   "feel": "Front thigh and buttock.",
-   "notFeel": "The front knee joint, your arms or your shoulders.",
    "setup": [
     "Face the TRX anchor and hold the strap with one or both hands.",
     "Take one long step. Your feet stay in these places.",
@@ -215,8 +207,6 @@
   {
    "id": "cable_pull_through",
    "why": "It teaches you to bend at the hips with little load on your back.",
-   "feel": "Buttocks and back of your thighs.",
-   "notFeel": "Lower back or arms.",
    "setup": [
     "Set the rope on the low pulley of one tower.",
     "Face away, straddle the cable and hold the rope between your legs.",
@@ -267,8 +257,6 @@
   {
    "id": "leg_curl",
    "why": "It trains the back of your thighs on a guided path.",
-   "feel": "Back of your thighs.",
-   "notFeel": "Behind the knee joint or your lower back.",
    "setup": [
     "Line your knee joints up with the pivot of the machine.",
     "Put the lower pad just above your heels.",
@@ -317,8 +305,6 @@
   {
    "id": "leg_press",
    "why": "It trains your legs hard with no weight to balance.",
-   "feel": "Thighs and buttocks.",
-   "notFeel": "Lower back or knee joints.",
    "setup": [
     "Sit with your back and hips flat on the pad.",
     "Put your feet shoulder width apart in the middle of the platform.",
@@ -368,8 +354,6 @@
   {
    "id": "glute_bridge",
    "why": "It wakes up your buttocks after a day of sitting.",
-   "feel": "Buttocks and back of your thighs.",
-   "notFeel": "Lower back.",
    "setup": [
     "Lie on your back with your knees bent.",
     "Put your feet flat, hip width apart, near your hips.",
@@ -419,8 +403,6 @@
   {
    "id": "walking_lunge",
    "why": "It trains each leg alone and helps your balance.",
-   "feel": "Thighs and buttocks.",
-   "notFeel": "Knee joints or lower back.",
    "setup": [
     "Find a clear, straight path.",
     "Stand tall with your feet hip width apart.",
@@ -465,8 +447,6 @@
   {
    "id": "step_up",
    "why": "It builds the leg strength that you use on stairs.",
-   "feel": "Front thigh and buttock.",
-   "notFeel": "Knee joint or lower back.",
    "setup": [
     "Use a firm box or low step that cannot move.",
     "Start with a box about as high as the middle of your shin.",
@@ -515,8 +495,6 @@
   {
    "id": "lat_pulldown",
    "why": "It strengthens your upper back and helps your posture.",
-   "feel": "Sides of your back and front of your upper arms.",
-   "notFeel": "Neck, front of your shoulders or lower back.",
    "setup": [
     "Set the thigh pad so it holds your legs down.",
     "Hold the bar a little wider than your shoulders.",
@@ -567,8 +545,6 @@
   {
    "id": "band_pulldown",
    "why": "It trains your back when the pulldown machine is busy.",
-   "feel": "Sides of your back.",
-   "notFeel": "Neck or lower back.",
    "setup": [
     "Fix the band high on something that cannot move.",
     "Check the band for cuts and check the anchor.",
@@ -609,8 +585,6 @@
   {
    "id": "chest_supported_row",
    "why": "The bench holds your body, so your back muscles work and your lower back rests.",
-   "feel": "Middle and sides of your back.",
-   "notFeel": "Lower back or neck.",
    "setup": [
     "Set the bench at about 30 to 45 degrees.",
     "Lie face down with your chest on the pad and feet on the floor.",
@@ -656,8 +630,6 @@
   {
    "id": "db_row",
    "why": "It strengthens each side of your back.",
-   "feel": "Side of your back and front of your upper arm.",
-   "notFeel": "Lower back or neck.",
    "setup": [
     "Put one knee and the same side hand on the bench.",
     "Put the other foot firmly on the floor.",
@@ -707,8 +679,6 @@
   {
    "id": "trx_row",
    "why": "It trains your back with your own body weight.",
-   "feel": "Middle of your back and front of your upper arms.",
-   "notFeel": "Lower back or neck.",
    "setup": [
     "Check that the TRX anchor is secure.",
     "Face the anchor and hold the handles.",
@@ -750,8 +720,6 @@
   {
    "id": "cable_row",
    "why": "It balances hours of bending over a desk.",
-   "feel": "Middle of your back and front of your upper arms.",
-   "notFeel": "Lower back.",
    "setup": [
     "Sit with your feet on the plate and knees a little bent.",
     "Hold the handle with straight arms.",
@@ -801,8 +769,6 @@
   {
    "id": "db_bench",
    "why": "It is your main push for chest, shoulders and arms.",
-   "feel": "Chest, back of your upper arms and front of your shoulders.",
-   "notFeel": "Shoulder joints or lower back.",
    "setup": [
     "Sit with the dumbbells on your thighs, then lie back.",
     "Put your feet flat on the floor.",
@@ -853,8 +819,6 @@
   {
    "id": "machine_chest_press",
    "why": "The machine guides the weight, so you can push safely alone.",
-   "feel": "Chest and back of your upper arms.",
-   "notFeel": "Shoulder joints or lower back.",
    "setup": [
     "Set the seat so the handles are at the middle of your chest.",
     "Put your feet flat on the floor.",
@@ -904,8 +868,6 @@
   {
    "id": "incline_pushup",
    "why": "It builds push strength at a height that you can control.",
-   "feel": "Chest, back of your upper arms and stomach.",
-   "notFeel": "Lower back or wrists.",
    "setup": [
     "Push the bench against the wall so it cannot slide.",
     "Put your hands on the edge, a little wider than your shoulders.",
@@ -951,8 +913,6 @@
   {
    "id": "knee_pushup",
    "why": "It is a floor push-up with less of your weight.",
-   "feel": "Chest, back of your upper arms and stomach.",
-   "notFeel": "Lower back or wrists.",
    "setup": [
     "Kneel on a mat.",
     "Put your hands a little wider than your shoulders.",
@@ -994,8 +954,6 @@
   {
    "id": "pushup",
    "why": "It trains your chest, arms and stomach with no equipment.",
-   "feel": "Chest, back of your upper arms and stomach.",
-   "notFeel": "Lower back or wrists.",
    "setup": [
     "Put your hands flat, a little wider than your shoulders.",
     "Put your shoulders above your hands.",
@@ -1037,8 +995,6 @@
   {
    "id": "db_shoulder_press",
    "why": "It builds the strength to lift things above your head.",
-   "feel": "Shoulders and back of your upper arms.",
-   "notFeel": "Lower back or neck.",
    "setup": [
     "Sit with your head and back on an upright bench.",
     "Put your feet flat on the floor.",
@@ -1089,8 +1045,6 @@
   {
    "id": "machine_shoulder_press",
    "why": "The machine guides the weight above your head.",
-   "feel": "Shoulders and back of your upper arms.",
-   "notFeel": "Lower back or neck.",
    "setup": [
     "Set the seat so the handles start at about ear height.",
     "Put your back on the pad and your feet flat.",
@@ -1136,8 +1090,6 @@
   {
    "id": "dead_bug",
    "why": "It teaches your stomach to hold still while arms and legs move.",
-   "feel": "Deep stomach muscles.",
-   "notFeel": "Lower back or neck.",
    "setup": [
     "Lie on your back with your arms pointing at the ceiling.",
     "Lift your knees over your hips, bent 90 degrees.",
@@ -1183,8 +1135,6 @@
   {
    "id": "plank",
    "why": "It builds a firm middle that protects you in other lifts.",
-   "feel": "Stomach and buttocks.",
-   "notFeel": "Lower back or shoulder joints.",
    "setup": [
     "Lie face down on a mat.",
     "Put your elbows under your shoulders.",
@@ -1227,8 +1177,6 @@
   {
    "id": "side_plank",
    "why": "It strengthens the sides of your middle.",
-   "feel": "Side of your stomach and side of your hip.",
-   "notFeel": "Lower back or shoulder joint.",
    "setup": [
     "Lie on your side on a mat.",
     "Put your elbow under your shoulder.",
@@ -1270,8 +1218,6 @@
   {
    "id": "pallof_press",
    "why": "It teaches your middle to stop a twist.",
-   "feel": "Stomach and sides of your middle.",
-   "notFeel": "Lower back or shoulders.",
    "setup": [
     "Set the pulley on one tower at chest height.",
     "Stand side-on, feet hip width apart, knees soft.",
@@ -1322,8 +1268,6 @@
   {
    "id": "bird_dog",
    "why": "It trains back and hip control with very little load.",
-   "feel": "Buttocks and the muscles along your spine, lightly.",
-   "notFeel": "Lower back pain or neck.",
    "setup": [
     "Get on your hands and knees.",
     "Put hands under shoulders and knees under hips.",
@@ -1369,8 +1313,6 @@
   {
    "id": "bike_warmup",
    "why": "It warms your legs and raises your heart rate before you lift.",
-   "feel": "Your legs get warm.",
-   "notFeel": "Sharp pain in any joint, or in your chest.",
    "setup": [
     "Set the seat near hip height.",
     "Keep a small knee bend at the bottom."
@@ -1406,8 +1348,6 @@
   {
    "id": "treadmill_warmup",
    "why": "It warms your legs and raises your heart rate before you lift.",
-   "feel": "Your legs get warm.",
-   "notFeel": "Sharp pain in any joint, or in your chest.",
    "setup": [
     "Clip on the safety key.",
     "Start at a slow walk on a flat belt."
@@ -1443,8 +1383,6 @@
   {
    "id": "bike_intervals",
    "why": "Short hard parts raise your fitness in little time.",
-   "feel": "Thighs, heart and lungs.",
-   "notFeel": "Sharp pain in any joint, or in your chest.",
    "setup": [
     "Set the seat near hip height.",
     "Warm up first on light resistance."
@@ -1480,8 +1418,6 @@
   {
    "id": "elliptical_intervals",
    "why": "Short hard parts raise your fitness and are gentle on your joints.",
-   "feel": "Legs, heart and lungs.",
-   "notFeel": "Sharp pain in any joint, or in your chest.",
    "setup": [
     "Hold the fixed handles as you step on.",
     "Start on a low level."
@@ -1517,8 +1453,6 @@
   {
    "id": "stair_climber",
    "why": "It builds stamina and leg strength.",
-   "feel": "Buttocks, thighs and calves.",
-   "notFeel": "Sharp pain in any joint, or in your chest.",
    "setup": [
     "Hold the rails as you step on.",
     "Start on a low level and find the stop button."
@@ -1556,8 +1490,6 @@
   {
    "id": "incline_walk",
    "why": "It is steady cardio that is gentle on your joints.",
-   "feel": "Calves, buttocks, heart.",
-   "notFeel": "Sharp pain in any joint, or in your chest.",
    "setup": [
     "Clip on the safety key.",
     "Start flat at an easy walk, then raise to 3 to 5 percent."
@@ -1593,8 +1525,6 @@
   {
    "id": "free_activity",
    "why": "Movement that you like helps you continue.",
-   "feel": "Heart and lungs.",
-   "notFeel": "Sharp pain in any joint, or in your chest.",
    "setup": [
     "Pick an activity that you can do for 30 minutes.",
     "Start your watch workout, or log it later."
@@ -1630,8 +1560,6 @@
   {
    "id": "long_walk",
    "why": "Easy movement adds up and helps you recover.",
-   "feel": "Legs and heart.",
-   "notFeel": "Sharp pain in any joint, or in your chest.",
    "setup": [
     "Wear comfortable shoes.",
     "Take water if it is warm."

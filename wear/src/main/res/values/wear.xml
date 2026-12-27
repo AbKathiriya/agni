@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <!-- Lets the phone find a watch that has Agni, to open a workout there (see the phone's WearSync). -->
+    <string-array name="android_wear_capabilities" tools:ignore="UnusedResources">
+        <item>agni_watch</item>
+    </string-array>
+</resources>

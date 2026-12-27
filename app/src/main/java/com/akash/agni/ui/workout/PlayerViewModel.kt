@@ -90,6 +90,8 @@ class PlayerViewModel(
     private val loadWorkout: suspend (String) -> Workout? = { Plan.fromValue(it) },
     private val pain: PainLog = PainLog(db),
     private val overrides: suspend () -> Map<Long, String> = { emptyMap() },
+    /** The pulse that the watch measures right now; null when it sends none. */
+    private val liveHeartRate: () -> Int? = { null },
 ) : ViewModel() {
 
     /** The workout that was asked for, once loaded. */
@@ -147,7 +149,7 @@ class PlayerViewModel(
         viewModelScope.launch {
             while (isActive) {
                 val bpm = heartRate()
-                _state.update { it.copy(heartRate = bpm) }
+                _state.update { it.copy(heartRate = liveHeartRate() ?: bpm) }
                 delay(30_000)
             }
         }
@@ -155,7 +157,9 @@ class PlayerViewModel(
 
     private suspend fun open() {
         val planned = Plan.fromValue(planValue)
-        val asked = loadWorkout(planValue)
+        // One that already runs (say, from the watch) is shown as it is, whatever the coach thinks of it now.
+        val running = active.session.value?.takeIf { it.phase != Phase.DONE && it.planValue == planValue }
+        val asked = if (running != null && planned != null) planned else loadWorkout(planValue)
         if (asked == null) {
             _state.update { if (planned == null) it.copy(gone = true) else it.copy(unsafe = true, title = planned.title, planValue = planValue) }
             return
@@ -195,7 +199,8 @@ class PlayerViewModel(
 
     /** Before the first set of an exercise that you hardly know, or when you ask. */
     private fun autoLearn(s: Session, history: List<Past>): Boolean =
-        s.phase == Phase.WORK && s.set <= 1 && key(s) !in learned &&
+        // Not while you train with the watch: it would hide the progress, and stop the timer on both.
+        !active.following.value && s.phase == Phase.WORK && s.set <= 1 && key(s) !in learned &&
             s.sets.none { it.blockIndex == s.blockIndex && it.exerciseId == s.block.exerciseId } &&
             needsLearn(history, s.block.exerciseId)
 
@@ -310,6 +315,7 @@ class PlayerViewModel(
     fun tick() {
         active.tick()
         refresh()
+        liveHeartRate()?.let { bpm -> _state.update { it.copy(heartRate = bpm) } }
     }
 
     val block: Block? get() = state.value.session?.shownBlock

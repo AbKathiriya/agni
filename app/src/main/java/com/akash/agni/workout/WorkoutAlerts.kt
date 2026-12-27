@@ -40,6 +40,9 @@ class WorkoutAlerts(private val context: Context) {
     private val notifications = NotificationManagerCompat.from(context)
     private val alarms = context.getSystemService(AlarmManager::class.java)
 
+    /** The watch runs the same workout and buzzes by itself, so the phone's alert is not repeated there. */
+    @Volatile var watchShowsIt = false
+
     init {
         notifications.createNotificationChannelsCompat(
             listOf(
@@ -123,6 +126,7 @@ class WorkoutAlerts(private val context: Context) {
             return
         }
         val builder = base(CHANNEL_REST).setContentTitle(title).setAutoCancel(true).setTimeoutAfter(ALERT_MS)
+            .setLocalOnly(watchShowsIt)
         if (s.phase != Phase.DONE) builder.setContentText("${s.shownBlock.exercise.name}. ${line(s, unit)}")
         post(ID_ALERT, builder)
     }

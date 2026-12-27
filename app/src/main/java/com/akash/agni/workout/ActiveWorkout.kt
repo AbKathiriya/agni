@@ -19,6 +19,11 @@ import com.akash.agni.player.SessionStore
 import com.akash.agni.player.SetStart
 import com.akash.agni.player.stepped
 import com.akash.agni.player.warmupWeightKg
+import com.akash.agni.sync.Device
+import com.akash.agni.sync.EndedWorkouts
+import com.akash.agni.sync.LiveState
+import com.akash.agni.sync.LiveSync
+import com.akash.agni.sync.LiveSync.Decision
 import java.time.Instant
 import java.time.ZoneId
 import java.util.concurrent.ConcurrentHashMap
@@ -52,6 +57,9 @@ data class Finished(val startedAt: Long, val summary: Summary? = null, val faile
  * [session] is not null as long as the file holds a workout. Its phase is DONE while it is being saved (or
  * after a save failed); the file is removed only after the database commit.
  *
+ * The watch can show and change the same workout: every change here goes to [publish], and [receive] takes the
+ * watch's changes (see LiveSync for which one wins).
+ *
  * Writes are synchronous on the caller's thread on purpose: a set must be on disk before the screen shows it.
  */
 class ActiveWorkout(
@@ -65,6 +73,9 @@ class ActiveWorkout(
     private val now: () -> Long = System::currentTimeMillis,
     /** A block's start values: unit, block, the workout's plan value, and the plan's exercise if it is a swap. */
     private val prefill: suspend (WeightUnit, Block, String, String) -> Prefill = { u, b, _, _ -> prefillFor(db, u, b) },
+    private val ended: EndedWorkouts? = null,
+    /** Sends the new state to the watch; must return at once. */
+    private val publish: (LiveState) -> Unit = {},
 ) {
     sealed interface Opened {
         data class Running(val startedAt: Long) : Opened
@@ -82,6 +93,10 @@ class ActiveWorkout(
     @Volatile private var weightUnit = WeightUnit.LB
     @Volatile private var visible = false
     private var saveJob: Job? = null
+
+    /** The last change came from the watch: you train there now, and this screen only follows. */
+    private val _following = MutableStateFlow(false)
+    val following: StateFlow<Boolean> = _following.asStateFlow()
     private val opening = Mutex()
 
     /** Finishes when the stored workout has been read back into memory with all it needs. */
@@ -120,8 +135,53 @@ class ActiveWorkout(
         weightUnit = unit.first()
         loadPrefills(workout.blocks, Plan.valueOf(workout))
         val fresh = SessionEngine.start(workout, Plan.valueOf(workout), now(), ::startFor)
-        synchronized(this) { apply(fresh, lastReps = false) }
+        synchronized(this) {
+            alerts.watchShowsIt = false
+            _following.value = false
+            apply(fresh, lastReps = false)
+        }
         Opened.Running(fresh.startedAt)
+    }
+
+    /** The watch's state of the workout. True if this started a workout here that was not running before. */
+    suspend fun receive(remote: LiveState): Boolean = opening.withLock {
+        restored.join()
+        if (_session.value?.phase == Phase.DONE) saveJob?.join()
+        if (decide(remote) == Decision.REPLACE) {
+            // Saved first. If that fails it stays here, and the new one is not taken.
+            finish()
+            saveJob?.join()
+        }
+        val started = synchronized(this) {
+            when (decide(remote)) {
+                Decision.TAKE -> take(remote.session)
+                Decision.DROP -> {
+                    drop(remote.session.startedAt)
+                    false
+                }
+                Decision.KEEP, Decision.REPLACE -> {
+                    if (_session.value?.startedAt == remote.session.startedAt) alerts.watchShowsIt = !remote.discarded
+                    false
+                }
+            }
+        }
+        if (started) loadPrefills(remote.session.blocks, remote.session.planValue)
+        started
+    }
+
+    private fun decide(remote: LiveState) =
+        LiveSync.decide(_session.value, remote, now()) { ended?.contains(it) == true }
+
+    /** Must hold the lock. */
+    private fun take(remote: Session): Boolean {
+        val old = _session.value
+        val s = LiveSync.adopt(old, remote)
+        alerts.watchShowsIt = true
+        _following.value = true
+        keep(s)
+        // Its timer may have ended while it was on its way.
+        tick()
+        return old?.startedAt != s.startedAt
     }
 
     // ---------- actions ----------
@@ -174,6 +234,14 @@ class ActiveWorkout(
     fun discard() {
         val s = _session.value ?: return
         if (s.phase == Phase.DONE && saveJob?.isActive == true) return
+        // A failed save that is given up: the watch has it as ended already.
+        if (s.phase != Phase.DONE) publish(LiveState(Device.PHONE, s.copy(rev = s.rev + 1), discarded = true))
+        drop(s.startedAt)
+    }
+
+    /** Must hold the lock. */
+    private fun drop(startedAt: Long) {
+        ended?.add(startedAt)
         store.clear()
         _session.value = null
         refreshAlerts()
@@ -196,7 +264,7 @@ class ActiveWorkout(
         val s = _session.value ?: return
         if (s.phase == Phase.DONE) return
         val step = SessionEngine.advance(s, now())
-        if (step.session != s) apply(step.session)
+        if (step.session != s) apply(step.session, auto = true)
         alerts.cue(step.cues, step.session, visible, weightUnit)
     }
 
@@ -236,13 +304,26 @@ class ActiveWorkout(
         val s = _session.value ?: return
         if (s.phase == Phase.DONE) return
         val new = change(s)
-        if (new != s) apply(new, lastReps)
+        if (new != s) {
+            _following.value = false
+            apply(new, lastReps)
+        }
         alerts.clearAlert()
     }
 
     /** Must hold the lock. */
-    private fun apply(new: Session, lastReps: Boolean = true) {
-        val s = if (lastReps) withLastReps(_session.value, new) else new
+    private fun apply(new: Session, lastReps: Boolean = true, auto: Boolean = false) {
+        val old = _session.value
+        val s = LiveSync.stamp(old, if (lastReps) withLastReps(old, new) else new, auto)
+        if (old == null || !LiveSync.same(old, s)) {
+            publish(LiveState(Device.PHONE, s, discarded = s.phase == Phase.DONE && s.setsDone == 0))
+        }
+        keep(s)
+    }
+
+    /** Stores and shows [s], and saves it when it is over. Must hold the lock. */
+    private fun keep(s: Session) {
+        if (s.phase == Phase.DONE) ended?.add(s.startedAt)
         if (s.phase == Phase.DONE && s.setsDone == 0) {
             store.clear()
             _session.value = null
