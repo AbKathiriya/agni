@@ -397,7 +397,7 @@ class WorkoutService : LifecycleService() {
         if (_ui.value?.summary != null) return
         val s = LiveSync.stamp(old, new, auto)
         if (!LiveSync.same(old, s)) {
-            send(this, LiveState(Device.WATCH, s, discarded = s.phase == Phase.DONE && s.setsDone == 0))
+            send(this, LiveState(Device.WATCH, s, discarded = s.phase == Phase.DONE && s.sets.isEmpty()))
         }
         show(s, now)
     }
@@ -424,7 +424,7 @@ class WorkoutService : LifecycleService() {
     private fun replaceWith(new: Session, old: LiveWorkout, now: Long) {
         val vault = vault(this)
         val done = SessionEngine.finish(old.session, now)
-        if (done.setsDone == 0) vault.clear()
+        if (done.sets.isEmpty()) vault.clear()
         // The disk refused: stay, or the sets are lost.
         else if (!handOver(done, old.meta, vault, PhoneSync.outbox(this))) return
         ended(this).add(done.startedAt)
@@ -453,9 +453,9 @@ class WorkoutService : LifecycleService() {
         _ui.value = _ui.value?.copy(session = new)
         keepTime(new, now)
         if (new.phase != Phase.DONE) return
-        // Ended before the first real set: there is nothing to keep, as on the phone.
-        if (new.setsDone == 0) vault(this).clear()
-        conclude(workout, discarded = new.setsDone == 0)
+        // Ended before the first set: there is nothing to keep. A light set alone is kept.
+        if (new.sets.isEmpty()) vault(this).clear()
+        conclude(workout, discarded = new.sets.isEmpty())
     }
 
     private fun discardWorkout() {
