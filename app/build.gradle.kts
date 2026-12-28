@@ -85,6 +85,8 @@ ksp {
 dependencies {
     implementation(project(":shared"))
     implementation(libs.play.services.wearable)
+    // Opens Agni on the watch when a workout starts on the phone
+    implementation(libs.wear.remote.interactions)
     implementation(libs.kotlinx.coroutines.play.services)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)

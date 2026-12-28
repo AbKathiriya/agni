@@ -69,6 +69,7 @@ fun WorkoutPlayer(planValue: String, nav: AppNav) {
             loadWorkout = { c.brain.workoutFor(it) },
             pain = c.pain,
             overrides = { c.settings.settings.first().planOverrides },
+            liveHeartRate = c.wear::liveHeartRate,
         )
     }
     val state by vm.state.collectAsStateWithLifecycle()
@@ -113,14 +114,19 @@ fun WorkoutPlayer(planValue: String, nav: AppNav) {
     val speaking by rememberUpdatedState(voiceOn && !state.learn && panel == Panel.NONE)
     LaunchedEffect(owner) {
         owner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            while (true) {
-                vm.tick()
-                if (speaking) {
-                    vm.state.value.moment(vm.unit.value)?.let {
-                        voice.say(schedule.next(voiceMoment(it, guide), SystemClock.elapsedRealtime()))
+            c.wear.listenForPulse(true)
+            try {
+                while (true) {
+                    vm.tick()
+                    if (speaking) {
+                        vm.state.value.moment(vm.unit.value)?.let {
+                            voice.say(schedule.next(voiceMoment(it, guide), SystemClock.elapsedRealtime()))
+                        }
                     }
+                    delay(250)
                 }
-                delay(250)
+            } finally {
+                c.wear.listenForPulse(false)
             }
         }
     }

@@ -19,6 +19,7 @@ wearCompose = "1.5.6"
 healthServices = "1.0.0"
 playServicesWearable = "18.2.0"
 wearOngoing = "1.0.0"
+wearRemoteInteractions = "1.2.0"
 concurrentFutures = "1.2.0"
 work = "2.10.5"
 guava = "33.3.1-android"
@@ -57,6 +58,7 @@ play-services-wearable = { group = "com.google.android.gms", name = "play-servic
 wear-compose-foundation = { group = "androidx.wear.compose", name = "compose-foundation", version.ref = "wearCompose" }
 wear-compose-navigation = { group = "androidx.wear.compose", name = "compose-navigation", version.ref = "wearCompose" }
 wear-ongoing = { group = "androidx.wear", name = "wear-ongoing", version.ref = "wearOngoing" }
+wear-remote-interactions = { group = "androidx.wear", name = "wear-remote-interactions", version.ref = "wearRemoteInteractions" }
 health-services = { group = "androidx.health", name = "health-services-client", version.ref = "healthServices" }
 guava = { group = "com.google.guava", name = "guava", version.ref = "guava" }
 concurrent-futures-ktx = { group = "androidx.concurrent", name = "concurrent-futures-ktx", version.ref = "concurrentFutures" }

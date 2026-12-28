@@ -18,6 +18,12 @@ import com.akash.agni.domain.SessionSaver
 import com.akash.agni.health.HealthConnectManager
 import com.akash.agni.player.Phase
 import com.akash.agni.player.Session
+import com.akash.agni.player.SessionEngine
+import com.akash.agni.player.SetStart
+import com.akash.agni.sync.Device
+import com.akash.agni.sync.EndedWorkouts
+import com.akash.agni.sync.LiveState
+import com.akash.agni.sync.LiveSync
 import com.akash.agni.player.SessionCodec
 import com.akash.agni.player.SessionStore
 import com.akash.agni.ui.workout.PlayerViewModel
@@ -168,6 +174,94 @@ class ActiveWorkoutTest {
         assertTrue(a.begin(Plan.inclineWalk) is ActiveWorkout.Opened.Running)
         clock += 29 * 60_000L
         assertEquals(ActiveWorkout.Opened.Busy(Plan.inclineWalk.title, saveFailed = false), a.begin(Plan.lowerCore))
+    }
+
+    // ---------- with the watch ----------
+
+    private val sent = mutableListOf<LiveState>()
+    private lateinit var ended: EndedWorkouts
+
+    private fun linked(): ActiveWorkout {
+        ended = EndedWorkouts(File(file.parentFile, "ended.txt"))
+        return ActiveWorkout(
+            SessionStore(file), t.db, flowOf(WeightUnit.LB), saver, WorkoutAlerts(app), scope, now = { clock },
+            ended = ended, publish = { sent += it },
+        ).also { runBlocking { it.awaitSave() } }
+    }
+
+    /** What the watch sends after [change] to the state it has. */
+    private fun watch(s: Session, change: (Session) -> Session) =
+        LiveState(Device.WATCH, LiveSync.stamp(s, change(s), auto = false))
+
+    private fun ActiveWorkout.take(state: LiveState) = runBlocking { receive(state) }
+
+    @Test
+    fun everyChangeGoesToTheWatchOnce() {
+        val a = linked()
+        a.begin()
+        a.completeSet()
+        clock += 1_000
+        a.tick() // nothing happens in a rep set
+        assertEquals(listOf(1, 2), sent.map { it.session.rev })
+        assertEquals(a.s, sent.last().session)
+    }
+
+    @Test
+    fun aSetLoggedOnTheWatchShowsHereAndIsNotSentBack() {
+        val a = linked()
+        a.toSquats()
+        sent.clear()
+        val state = watch(a.s) { SessionEngine.completeSet(it, clock) }
+        assertFalse(a.take(state))
+        assertEquals(state.session, a.s)
+        assertTrue(a.following.value)
+        assertTrue(sent.isEmpty())
+        a.skipRest()
+        assertFalse(a.following.value)
+        assertEquals(state.session.rev + 1, sent.single().session.rev)
+        assertFalse("an old copy", a.take(state) || a.s == state.session)
+    }
+
+    @Test
+    fun aWorkoutStartedOnTheWatchRunsHereAndSurvivesAKill() {
+        val fresh = SessionEngine.start(Plan.lowerCore, "lower_core", clock) { SetStart(weightKg = 10.0) }
+        val state = LiveState(Device.WATCH, LiveSync.stamp(null, fresh, auto = false))
+        val a = linked()
+        assertTrue(a.take(state))
+        assertFalse(a.take(state))
+        assertEquals(state.session, linked().s)
+        assertNotNull(alarms.singleOrNull())
+    }
+
+    @Test
+    fun endingOnTheWatchSavesOnceAndAnOldCopyDoesNotBringItBack() {
+        val a = linked()
+        a.toSquats()
+        a.completeSet()
+        a.skipRest()
+        a.completeSet()
+        val old = LiveState(Device.WATCH, a.s)
+        clock += 60_000
+        a.take(watch(a.s) { SessionEngine.finish(it, clock) })
+        a.await()
+        assertNull(a.session.value)
+        assertEquals(1, rows().size)
+        assertFalse(a.take(old))
+        assertNull(a.session.value)
+    }
+
+    @Test
+    fun discardingOnOneSideSavesNothing() {
+        val a = linked()
+        a.toSquats()
+        val before = a.s
+        a.discard()
+        assertTrue(sent.last().discarded && sent.last().session.rev > before.rev)
+        clock += 1_000
+        a.toSquats()
+        a.take(watch(a.s) { it }.let { it.copy(session = it.session.copy(rev = it.session.rev + 1), discarded = true) })
+        assertNull(a.session.value)
+        assertEquals(0, rows().size)
     }
 
     // ---------- saving ----------

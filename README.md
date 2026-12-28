@@ -37,6 +37,7 @@ Every push to `main` builds an APK and a Play bundle (.aab) on GitHub Actions an
 | Today | The workout for today and the reason for it, one Start button, calories left, the week, protein, steps, bank and streak |
 | Adjust | You have 20, 30 or 45 minutes, and you are tired, okay or strong: the workout changes at once |
 | Player | How to do the move before the first set, reps and weights from your last session, the next goal, rest timer, coach voice, swaps for a busy machine, "Something hurts". It goes on after a call, a restart or an update |
+| Feel | Each exercise says in one line where you feel it when it is right and in one line where it must not hurt, with a body picture of the target muscles. During the set, the rest and in the guide, on both devices |
 | Form guide | Setup, steps, breathing, common mistakes and an easier version of each exercise, with a figure that you move with a slider |
 | Camera check | A test, off by default (Settings): films a set of six moves from the side, counts the reps and looks for large faults. No video is saved or sent |
 | Widgets | Phone: today's workout with Start, and the calories left with Log food. Watch: today's workout with Start (a widget on Wear OS 7, a tile on Wear OS 4 to 6) |
@@ -65,7 +66,7 @@ The guide and the coach do not replace a trainer or a doctor.
 ## Things to know
 
 - **Your data** is only on your phone. Settings › Your data exports everything to one file and restores it. The weekly backup writes to a folder that you choose. A folder on the phone is lost with the phone, so export to Drive now and then.
-- **Heart rate during workouts**: the phone reads it from Health Connect, which Samsung Health fills in batches, so it can lag a few minutes. For live heart rate, run the workout on the watch.
+- **Heart rate during workouts**: the phone reads it from Health Connect, which Samsung Health fills in batches, so it can lag a few minutes. When the watch runs the same workout, the phone shows its live heart rate instead.
 - **Exercise photos** come from [free-exercise-db](https://github.com/yuhonas/free-exercise-db) (public domain). The figures are drawn by the app.
 - **Food values are home-cooking averages.** Adjust a food in the app, or make a recipe from its ingredients.
 - **Speech** for food uses the phone's speech service in Indian English.
@@ -96,6 +97,7 @@ Workouts recorded on the Galaxy Watch (or anything else that writes to Health Co
 - Opens on today's workout from the phone (including swaps and activities); other workouts are one swipe down. Without the phone nearby it falls back to the default weekly plan.
 - Same player as the phone: reps and weight steppers pre-filled from your last session with the same progression hint, rest timer with buzzes, timed sets with "switch sides", cardio countdowns.
 - Live heart rate about once a second from the watch sensors (Health Services), plus total calories.
+- **Phone and watch show the same workout.** Start on either one: the other shows the same exercise, set and timer, and buttons on both work. A workout that starts on the phone opens Agni on the watch (or shows a notification there). Ending or discarding it on one ends it on the other. Out of reach, each goes on alone, and the newer state wins when they meet again. The rules are in `shared/.../sync/LiveSync.kt`.
 - Keeps running with the screen off; an icon on the watch face brings you back.
 - When you finish, the workout goes to the phone app: sets and weights (so next time's pre-fill is right), average heart rate, active calories, XP, streak and the Health Connect exercise entry. If the phone isn't connected, the watch holds it and sends it later.
 
@@ -123,6 +125,7 @@ The app checks GitHub for a newer build when you open Today, and Settings has a 
 - Camera check: `shared/.../form/` (angles, reps, faults), `ui/form/` (screens)
 - Widgets: `widget/`
 - Exercise guide: `assets/guide.json`; figures: `shared/.../figure/`
+- Where you feel each exercise: `shared/.../data/Feel.kt`; the body picture: `shared/.../figure/BodyMap.kt`
 - Coach rules: `shared/src/main/java/com/akash/agni/coach/`
 - Colors, type and shared screen parts: `ui/poster/`
 - App icon: `res/drawable/ic_launcher_foreground.xml`

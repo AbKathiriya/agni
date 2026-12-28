@@ -1,8 +1,11 @@
 package com.akash.agni.wear
 
 import android.content.Context
+import android.content.Intent
 import android.net.Uri
+import android.os.SystemClock
 import androidx.room.withTransaction
+import androidx.wear.remote.interactions.RemoteActivityHelper
 import com.akash.agni.data.AgniDatabase
 import com.akash.agni.data.Block
 import com.akash.agni.data.Guide
@@ -19,17 +22,26 @@ import com.akash.agni.domain.Today
 import com.akash.agni.domain.prefillFor
 import com.akash.agni.domain.sameAgniWorkout
 import com.akash.agni.player.timerSec
+import com.akash.agni.sync.Device
 import com.akash.agni.sync.ExerciseHint
+import com.akash.agni.sync.LiveState
+import com.akash.agni.sync.LiveSync
+import com.akash.agni.sync.Pulse
 import com.akash.agni.sync.WatchPlan
 import com.akash.agni.sync.WatchSession
 import com.akash.agni.sync.WearCodec
 import com.akash.agni.sync.WearPaths
+import com.google.android.gms.wearable.CapabilityClient
 import com.google.android.gms.wearable.DataClient
 import com.google.android.gms.wearable.DataMapItem
+import com.google.android.gms.wearable.MessageClient
 import com.google.android.gms.wearable.PutDataMapRequest
 import com.google.android.gms.wearable.Wearable
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.asExecutor
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.tasks.await
@@ -117,6 +129,70 @@ class WearSync(
         }
     }
 
+    // ---------- the running workout, on both devices (see LiveSync) ----------
+
+    private val outgoing = Channel<LiveState>(Channel.UNLIMITED)
+
+    /** Hands the workout's new state to [sendLive]; returns at once. */
+    fun publish(state: LiveState) {
+        outgoing.trySend(state)
+    }
+
+    /** Sends what [publish] gets, in order, for as long as the app runs. */
+    suspend fun sendLive() {
+        for (state in outgoing) {
+            // The watch may have it with sets, and send them when it is back: they must not be saved then.
+            if (state.discarded) importLock.withLock { remember(state.session.startedAt) }
+            runCatching {
+                val req = PutDataMapRequest.create(WearPaths.LIVE)
+                req.dataMap.putString(WearPaths.KEY_JSON, LiveSync.encode(state))
+                Wearable.getDataClient(context).putDataItem(req.asPutDataRequest().setUrgent()).await()
+            }
+            if (state.session.rev == 1 && !state.discarded) openOnWatch()
+        }
+    }
+
+    /** Opens Agni on the watch, which then finds the workout. Without a watch in reach nothing happens. */
+    private suspend fun openOnWatch() {
+        runCatching {
+            val watches = Wearable.getCapabilityClient(context)
+                .getCapability(WearPaths.WATCH_APP, CapabilityClient.FILTER_REACHABLE).await().nodes
+            val open = Intent(Intent.ACTION_VIEW, Uri.parse(WearPaths.OPEN_WORKOUT)).addCategory(Intent.CATEGORY_BROWSABLE)
+            val helper = RemoteActivityHelper(context, Dispatchers.IO.asExecutor())
+            watches.forEach { helper.startRemoteActivity(open, it.id) }
+        }
+    }
+
+    /** The watch's state of the workout as the Data Layer has it, for when the app was not running. */
+    suspend fun watchState(): LiveState? = runCatching {
+        val items = Wearable.getDataClient(context).getDataItems(Uri.parse("wear://*" + WearPaths.LIVE)).await()
+        try {
+            items.mapNotNull { DataMapItem.fromDataItem(it).dataMap.getString(WearPaths.KEY_JSON)?.let(LiveSync::decode) }
+                .filter { it.from == Device.WATCH }.maxByOrNull { it.session.startedAt }
+        } finally {
+            items.release()
+        }
+    }.getOrNull()
+
+    /** The last pulse from the watch and when it came. */
+    @Volatile private var pulse: Pair<Pulse, Long>? = null
+
+    /** The heart rate that the watch measures right now, or null when it sends none. */
+    fun liveHeartRate(): Int? =
+        pulse?.takeIf { SystemClock.elapsedRealtime() - it.second < PULSE_FRESH_MS }?.first?.bpm
+
+    private val pulseListener = MessageClient.OnMessageReceivedListener { event ->
+        if (event.path == WearPaths.PULSE) Pulse.decode(event.data)?.let { pulse = it to SystemClock.elapsedRealtime() }
+    }
+
+    /** Listen only while the player is on the screen. */
+    fun listenForPulse(on: Boolean) {
+        runCatching {
+            val client = Wearable.getMessageClient(context)
+            if (on) client.addListener(pulseListener) else client.removeListener(pulseListener)
+        }
+    }
+
     /** When the workout that the watch is recording now started, or null. */
     suspend fun runningSince(): Long? = runCatching {
         val items = Wearable.getDataClient(context).getDataItems(Uri.parse("wear://*" + WearPaths.RUNNING)).await()
@@ -185,10 +261,14 @@ class WearSync(
         when {
             same == null -> save(s, active)
             s.sets.count { it.setIndex > 0 } > db.workouts().realSetCount(same.id) -> takeSets(same, s, active)
+            // Both showed this one workout: the watch measured it, the phone only had what Health Connect knew by then.
+            same.startedAt == s.startedAt -> db.workouts().update(same.copy(kcal = active ?: same.kcal, avgHr = s.avgHr ?: same.avgHr))
             else -> db.workouts().update(same.copy(kcal = same.kcal ?: active, avgHr = same.avgHr ?: s.avgHr))
         }
-        imported.appendText(id + "\n")
+        remember(s.startedAt)
     }
+
+    private fun remember(startedAt: Long) = imported.appendText("$startedAt\n")
 
     /** You logged one set on the phone and did the rest on the watch: the watch's sets are the workout. */
     private suspend fun takeSets(same: WorkoutSession, s: WatchSession, active: Double?) {
@@ -240,4 +320,8 @@ class WearSync(
             val done = s.sets.count { it.setIndex > 0 }
             done > 0 && done * 2 >= workout.blocks.sumOf { it.sets }
         }
+
+    private companion object {
+        const val PULSE_FRESH_MS = 15_000L
+    }
 }

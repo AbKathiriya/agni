@@ -5,6 +5,10 @@ import android.net.Uri
 import com.akash.agni.data.Plan
 import com.akash.agni.data.WeightUnit
 import com.akash.agni.data.Workout
+import com.akash.agni.sync.Device
+import com.akash.agni.sync.LiveState
+import com.akash.agni.sync.LiveSync
+import com.akash.agni.sync.Pulse
 import com.akash.agni.sync.WatchPlan
 import com.akash.agni.sync.WearCodec
 import com.akash.agni.sync.WearPaths
@@ -15,12 +19,15 @@ import com.google.android.gms.wearable.DataClient
 import com.google.android.gms.wearable.DataEvent
 import com.google.android.gms.wearable.DataMapItem
 import com.google.android.gms.wearable.PutDataMapRequest
+import com.akash.agni.wear.workout.WorkoutService
 import com.google.android.gms.wearable.Wearable
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.time.LocalDate
 
@@ -62,6 +69,54 @@ object PhoneSync {
             }
         }
     }
+
+    // ---------- the running workout, on both devices (see LiveSync) ----------
+
+    /** Sends the workout as it is here now. Calls from the main thread keep their order. */
+    suspend fun sendLive(context: Context, state: LiveState) {
+        runCatching {
+            val req = PutDataMapRequest.create(WearPaths.LIVE)
+            req.dataMap.putString(WearPaths.KEY_JSON, LiveSync.encode(state))
+            Wearable.getDataClient(context).putDataItem(req.asPutDataRequest().setUrgent()).await()
+        }
+    }
+
+    /** A workout may have started on the phone before this app ran. */
+    suspend fun loadLive(context: Context) {
+        val state = runCatching {
+            val items = Wearable.getDataClient(context).getDataItems(Uri.parse("wear://*" + WearPaths.LIVE)).await()
+            try {
+                items.mapNotNull { phoneState(DataMapItem.fromDataItem(it).dataMap.getString(WearPaths.KEY_JSON)) }
+                    .maxByOrNull { it.session.startedAt }
+            } finally {
+                items.release()
+            }
+        }.getOrNull() ?: return
+        withContext(Dispatchers.Main.immediate) { WorkoutService.receive(context.applicationContext, state) }
+    }
+
+    fun phoneState(json: String?): LiveState? = json?.let(LiveSync::decode)?.takeIf { it.from == Device.PHONE }
+
+    private var pulseAt = 0L
+    private var phones: List<String> = emptyList()
+    private var phonesAt = 0L
+
+    /** The heart rate for the open player on the phone, at most every few seconds. */
+    suspend fun sendPulse(context: Context, bpm: Int, now: Long) {
+        if (now - pulseAt in 0 until PULSE_EVERY_MS) return
+        pulseAt = now
+        runCatching {
+            if (now - phonesAt !in 0 until PHONES_FOR_MS) {
+                phones = Wearable.getNodeClient(context).connectedNodes.await().map { it.id }
+                phonesAt = now
+            }
+            val messages = Wearable.getMessageClient(context)
+            phones.forEach { messages.sendMessage(it, WearPaths.PULSE, Pulse(bpm).encode()).await() }
+        }
+    }
+
+    private const val PULSE_EVERY_MS = 4_000L
+    private const val PHONES_FOR_MS = 60_000L
 
     /** Asks the phone to send a fresh plan (it wakes the phone app in the background). */
     suspend fun requestRefresh(context: Context) {

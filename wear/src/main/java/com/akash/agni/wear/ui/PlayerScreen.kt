@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.sp
 import androidx.wear.compose.material3.Text
 import com.akash.agni.data.Block
 import com.akash.agni.data.Exercises
+import com.akash.agni.data.Feels
 import com.akash.agni.data.Kind
 import com.akash.agni.data.oneDp
 import com.akash.agni.player.Phase
@@ -193,6 +194,7 @@ private fun RepsScreen(ui: WorkoutUi, act: PlayerActions, open: (Overlay) -> Uni
     HeroPage(
         onStep = act::reps,
         more = {
+            Feels.byId[b.exerciseId]?.let { FeelBlock(it) }
             val hint = ui.hints[b.exerciseId]?.hint
             if (hint != null) Text(hint, style = WatchType.text(14.sp, 500), color = WatchColors.Genda)
             Text(targetLabel(s.set, b), style = WatchType.text(14.sp, 500), color = WatchColors.Lilac)
@@ -218,6 +220,16 @@ private fun RepsScreen(ui: WorkoutUi, act: PlayerActions, open: (Overlay) -> Uni
                 Modifier.fillMaxWidth().padding(horizontal = screen * .13f).heightIn(max = screen * .22f),
                 maxLines = 2,
             )
+            // Small watches and large text keep the room for the number; there it is one swipe up.
+            if (screen >= 210.dp && LocalDensity.current.fontScale <= 1.1f) Feels.byId[b.exerciseId]?.let {
+                FitText(
+                    "Feel: " + it.feel.replaceFirstChar(Char::lowercase),
+                    WatchType.text(15.sp, 600),
+                    Modifier.fillMaxWidth().padding(horizontal = screen * .1f),
+                    WatchColors.Lilac,
+                    13.sp,
+                )
+            }
             FitText(
                 "${s.reps}",
                 WatchType.poster(92.sp),
@@ -372,6 +384,7 @@ private fun RestScreen(ui: WorkoutUi, now: Long, act: PlayerActions, open: (Over
             if (askRepsLeft) {
                 PillButton("How many more could you do?", { open(Overlay.REPS_LEFT) }, Modifier.fillMaxWidth())
             }
+            Feels.byId[next.exerciseId]?.let { FeelBlock(it) }
             if (next.swaps.isNotEmpty()) PillButton("Busy?", { open(Overlay.BUSY) }, Modifier.fillMaxWidth())
             PillButton("End workout", { open(Overlay.END) }, Modifier.fillMaxWidth())
         },
@@ -427,6 +440,8 @@ private fun TimedScreen(ui: WorkoutUi, now: Long, act: PlayerActions, open: (Ove
         modifier = Modifier.background(background),
         indicator = false,
         more = {
+            // On the bright interval screen the picture would be lost.
+            if (!hard) Feels.byId[b.exerciseId]?.let { FeelBlock(it) }
             if (b.swaps.isNotEmpty()) PillButton("Busy?", { open(Overlay.BUSY) }, Modifier.fillMaxWidth())
             PillButton("Skip exercise", { act.skipExercise() }, Modifier.fillMaxWidth())
             if (s.blockIndex > 0) PillButton("Previous exercise", { act.previousExercise() }, Modifier.fillMaxWidth())

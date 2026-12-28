@@ -28,6 +28,8 @@ import com.akash.agni.domain.planWeek
 import com.akash.agni.domain.prefillFor
 import com.akash.agni.health.HealthConnectManager
 import com.akash.agni.update.Updater
+import com.akash.agni.sync.EndedWorkouts
+import com.akash.agni.sync.LiveState
 import com.akash.agni.wear.WearSync
 import com.akash.agni.widget.followWidgets
 import com.akash.agni.workout.ActiveWorkout
@@ -39,6 +41,7 @@ import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
@@ -76,7 +79,19 @@ class AppContainer(context: Context) {
                 guide.exercises[block.exerciseId]?.startLb, shiftFor, brain.plan.first().advice.ease,
             )
         },
+        ended = EndedWorkouts(File(context.filesDir, "ended-workouts.txt")),
+        publish = wear::publish,
     )
+
+    /** The start time of a workout that began on the watch and that the player has not shown yet (see AgniNav). */
+    val startedOnWatch = MutableStateFlow<Long?>(null)
+
+    suspend fun takeFromWatch(state: LiveState) {
+        if (workout.receive(state)) startedOnWatch.value = state.session.startedAt
+    }
+
+    /** The app came to the screen: take what the watch did while this process was gone. */
+    fun catchUpWithWatch() = scope.launch { wear.watchState()?.let { takeFromWatch(it) } }
     /** Gym alerts and reminders. */
     val coachAlerts = CoachAlerts(
         context, db, settings, brain, schedule, today, scope,
@@ -85,6 +100,7 @@ class AppContainer(context: Context) {
     )
 
     init {
+        scope.launch { wear.sendLive() }
         scope.launch { settings.ensurePlanStart() }
         scope.launch { settings.takeOverCoachVoice(context.getSharedPreferences("coach", Context.MODE_PRIVATE)) }
         scope.launch {
@@ -121,7 +137,12 @@ class AgniApp : Application() {
         super.onCreate()
         container = AppContainer(this)
         watchTheDate()
-        registerActivityLifecycleCallbacks(AppVisibility(container.workout::setVisible))
+        registerActivityLifecycleCallbacks(
+            AppVisibility { visible ->
+                container.workout.setVisible(visible)
+                if (visible) container.catchUpWithWatch()
+            },
+        )
     }
 
     /** Reads the date again when the app comes to the foreground and when the clock or time zone changes. */

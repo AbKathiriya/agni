@@ -80,6 +80,8 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun take(intent: Intent) {
+        // A workout has just started on the phone: show it, also when the wrist is down.
+        if (intent.action == Intent.ACTION_VIEW) setTurnScreenOn(true)
         if (intent.action != ACTION_START_TODAY || intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
         // A button drawn yesterday must not start yesterday's workout.
         if (intent.getLongExtra(EXTRA_DAY, -1) != LocalDate.now().toEpochDay()) return

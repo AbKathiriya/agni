@@ -120,6 +120,13 @@ abstract class WatchScreenshots(private val size: String) {
     @Test fun swap() = player("swap", squats, overlay = Overlay.BUSY)
     @Test fun end() = player("end", squats, overlay = Overlay.END)
 
+    /** One swipe up from the set. */
+    @Test fun feel() = shoot("feel") {
+        Box(Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.Center) {
+            FeelBlock(com.akash.agni.data.Feels.byId.getValue("goblet_squat"))
+        }
+    }
+
     @Test fun summary() = shoot("summary") {
         val done = SessionEngine.finish(resting, T0 + 2_520_000)
         val summary = Summary(42, 18, 124, 156, 310, completed = true, discarded = false, kept = true)

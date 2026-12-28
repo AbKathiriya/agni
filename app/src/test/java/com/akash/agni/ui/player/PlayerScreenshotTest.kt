@@ -2,16 +2,25 @@ package com.akash.agni.ui.player
 
 import android.app.Application
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.akash.agni.coach.RepAim
 import com.akash.agni.data.DayKind
+import com.akash.agni.data.Exercises
+import com.akash.agni.data.Feels
 import com.akash.agni.data.Guide
 import com.akash.agni.data.Plan
 import com.akash.agni.data.WeightUnit
@@ -20,10 +29,13 @@ import com.akash.agni.player.SessionEngine
 import com.akash.agni.player.SetStart
 import com.akash.agni.ui.guide.GuideContent
 import com.akash.agni.ui.guide.guideUi
+import com.akash.agni.ui.poster.FeelRow
 import com.akash.agni.ui.poster.LocalReducedMotion
 import com.akash.agni.ui.poster.PillButton
 import com.akash.agni.ui.poster.PosterIcons
 import com.akash.agni.ui.poster.PosterTheme
+import com.akash.agni.ui.poster.PosterType
+import com.akash.agni.ui.poster.SheetCard
 import com.github.takahirom.roborazzi.captureRoboImage
 import java.io.File
 import java.time.LocalDate
@@ -162,6 +174,33 @@ class PlayerScreenshotTest {
     @Test fun livePaused() = shoot("player_live_paused") {
         Live(moment(SessionEngine.togglePause(at("plank"), 0), secondsLeft = 30))
     }
+
+    // ---------- where you feel it ----------
+
+    /** Every exercise, to look at the picture and the two lines. */
+    @Composable
+    private fun AllFeels() = androidx.compose.foundation.layout.Column(
+        Modifier.background(PosterTheme.colors.sheet).padding(12.dp), Arrangement.spacedBy(10.dp),
+    ) {
+        Feels.byId.entries.chunked(3).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                row.forEach { (id, feel) ->
+                    SheetCard(Modifier.width(350.dp)) {
+                        Text(Exercises.byId.getValue(id).name, style = PosterType.label)
+                        FeelRow(feel)
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w1110dp-h1750dp-xhdpi")
+    fun allFeels() = shoot("feel_all") { AllFeels() }
+
+    @Test
+    @Config(qualifiers = "w1110dp-h1750dp-xhdpi")
+    fun allFeelsDark() = shoot("feel_all_dark", dark = true) { AllFeels() }
 
     // ---------- rest ----------
 

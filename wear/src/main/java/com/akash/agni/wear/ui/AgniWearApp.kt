@@ -31,7 +31,6 @@ import com.akash.agni.wear.workout.ExerciseTracker
 import com.akash.agni.wear.workout.Recovery
 import com.akash.agni.wear.workout.WorkoutService
 import com.akash.agni.wear.workout.recover
-import com.akash.agni.wear.workout.saveInterrupted
 import com.akash.agni.wear.workout.workoutFor
 import com.google.android.gms.wearable.Wearable
 import kotlinx.coroutines.launch
@@ -51,6 +50,7 @@ fun AgniWearApp(reopened: Int, dimmed: Dimmed?, startAsked: String? = null, onSt
     // Plan from the phone: stored copy first (offline), then ask the phone for a fresh one.
     LaunchedEffect(Unit) {
         PhoneSync.load(context)
+        PhoneSync.loadLive(context)
         PhoneSync.requestRefresh(context)
         PhoneSync.flush(context)
     }
@@ -58,6 +58,13 @@ fun AgniWearApp(reopened: Int, dimmed: Dimmed?, startAsked: String? = null, onSt
         val client = Wearable.getDataClient(context)
         client.addListener(PhoneSync.listener)
         onDispose { client.removeListener(PhoneSync.listener) }
+    }
+
+    // A workout that runs on the phone runs here too, as soon as the app is open. A finished one's summary gives way.
+    val offered by WorkoutService.offered.collectAsStateWithLifecycle()
+    LaunchedEffect(offered?.session?.startedAt) {
+        val now = WorkoutService.ui.value
+        if (offered != null && (now == null || now.summary != null)) WorkoutService.follow(context)
     }
 
     // A running workout always opens on the player; a finished one returns home.
@@ -155,6 +162,12 @@ private fun HomeScreen(startAsked: String?, onStartTaken: () -> Unit, onOpenPlay
         if (startAsked == null || ui != null) return@LaunchedEffect
         // The coach's blocks and weights, also when the app has just started.
         PhoneSync.load(context)
+        PhoneSync.loadLive(context)
+        if (WorkoutService.offered.value != null) {
+            // It runs on the phone already, and the app follows it.
+            onStartTaken()
+            return@LaunchedEffect
+        }
         val cutOff = recover(WorkoutService.vault(context), PhoneSync.outbox(context), PhoneSync.unit())
         if (cutOff !is Recovery.Interrupted && request == null) request = StartRequest(startAsked)
         onStartTaken()
@@ -168,7 +181,7 @@ private fun HomeScreen(startAsked: String?, onStartTaken: () -> Unit, onOpenPlay
         AskScreen("Your ${cut.session.title} workout was interrupted. ${cut.session.setsDone} sets done.") {
             Choice("Resume", primary = true) { request = StartRequest(null) }
             Choice("Save") {
-                if (saveInterrupted(cut, WorkoutService.vault(context), PhoneSync.outbox(context), System.currentTimeMillis())) {
+                if (WorkoutService.endInterrupted(context, cut, discard = false)) {
                     interrupted = null
                     WidgetUpdates.refresh(context)
                     scope.launch {
@@ -179,7 +192,7 @@ private fun HomeScreen(startAsked: String?, onStartTaken: () -> Unit, onOpenPlay
             }
             Choice(if (confirmDiscard) "Tap again to discard" else "Discard", secondary = "Nothing is saved") {
                 if (confirmDiscard) {
-                    WorkoutService.vault(context).clear()
+                    WorkoutService.endInterrupted(context, cut, discard = true)
                     interrupted = null
                     WidgetUpdates.refresh(context)
                     scope.launch { ExerciseTracker.endOurs(context) }
